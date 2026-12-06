@@ -422,7 +422,7 @@ function buildFixtures() {
   flickMeshes.push(...fm);
 }
 function flickerVal(t, id) { const ph = (t * 0.7 + id * 1.73) % 4.7; return ph < 0.1 ? 0.08 : ph < 0.17 ? 1 : ph < 0.26 ? 0.25 : ph < 0.31 ? 0.9 : 1; }
-const LIGHTS = {};
+const LIGHTS = { power: 1 };
 function buildLights() {
   scene.add(new THREE.HemisphereLight(0xa898ff, 0x40203c, 1.0));
   const moon = LIGHTS.moon = new THREE.DirectionalLight(0xb8a8ff, 2.4); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
@@ -447,10 +447,10 @@ function updateLights(dt, time, pp) {
     if (s.drop) { s.k -= dt * 5; if (s.k <= 0) { s.k = 0; s.drop = false; held.delete(s.fix); s.fix = null; } }
     if (!s.fix) { const nf = want.find(f => !held.has(f)); if (nf) { s.fix = nf; held.add(nf); s.l.position.set(nf.x, nf.y - 0.15, nf.z); if (s.spot) s.l.target.position.set(nf.x, nf.floor, nf.z); } }
     else if (!s.drop) s.k = Math.min(1, s.k + dt * 4);
-    const fl = s.fix ? (s.fix.state === 'flick' ? flickerVal(time, s.fix.id) : 1) : 0; s.l.intensity = s.base * s.k * fl;
+    const fl = s.fix ? (s.fix.state === 'flick' ? flickerVal(time, s.fix.id) : 1) : 0; s.l.intensity = s.base * s.k * fl * LIGHTS.power;
   }
-  const a = flickerVal(time, 3), b = flickerVal(time, 11); flickMeshes[0].color.setRGB(3.2 * a, 3.5 * a, 3.0 * a); flickMeshes[1].color.setRGB(3.0 * b, 3.4 * b, 3.0 * b);
-  FLICK_SIGNS.forEach((m, i) => { m.emissiveIntensity = 1.7 * flickerVal(time, 20 + i * 5); });
+  const a = flickerVal(time, 3) * LIGHTS.power, b = flickerVal(time, 11) * LIGHTS.power; flickMeshes[0].color.setRGB(3.2 * a, 3.5 * a, 3.0 * a); flickMeshes[1].color.setRGB(3.0 * b, 3.4 * b, 3.0 * b);
+  FLICK_SIGNS.forEach((m, i) => { m.emissiveIntensity = 1.7 * flickerVal(time, 20 + i * 5) * LIGHTS.power; });
 }
 // drop spawn / display / pickup candidates that are inside geometry or hover over a void (checked against the collision grid)
 function validateTables() {

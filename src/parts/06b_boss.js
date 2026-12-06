@@ -7,7 +7,7 @@
 // Attacks are always telegraphed (wind-up pose + floor warning + HUD call-out, >= 1.1 s): ground-slam shockwave rings (jump them),
 // neon sweep blades thrown at the player's balcony / position (move out of the red zone), and mannequin summons (phases 2-3).
 // Solid: it is a (big) cylinder in `enemies`, so collidePlayerMannequins() keeps the player out of it. No gore: it shatters into neon shards.
-const BOSS_TRAILER_S = 7.6;   // captured trailer march pose: leave this scale alone (the trailer sets state to 'march' and must not shrink)
+const BOSS_TRAILER_S = 2.6;   // same as BOSS.S so the trailer march and the in-game fight share the 4.81 m body
 const BOSS = { X: 114, Z: 0, S: 2.6, HP: 6500, NAME: 'THE COLOSSUS', SUB: 'FLAGSHIP DISPLAY MODEL  ·  FOOD COURT ATRIUM', CINE: 7.2 };
 const BOSS_PH = [null,
   { at: 1.0, exp: ['lKn', 'rKn'], cad: 5.0, col: 0x3ff0ff, slam: 16, blade: 20, tele: 1.45 },
@@ -274,7 +274,7 @@ class Boss extends Mannequin {
     if (this.state === 'march') {
       const to = this.marchTo || [BOSS.X - 28, BOSS.Z], dx = to[0] - this.pos.x, dz = to[1] - this.pos.z, d = Math.hypot(dx, dz) || 1, spd = this.marchSpd || 7.2;
       if (d > 0.5) { resolveBossMove(this, this.pos.x + dx / d * spd * dt, this.pos.z + dz / d * spd * dt); this.facing = turnTo(this.facing, Math.atan2(dx, dz), dt * 3); }
-      const prev = this.gait || 0; this.gait = prev + (spd * dt) / 6.4; this.phase = this.gait; this.flare = 0.55;
+      const prev = this.gait || 0; this.gait = prev + (spd * dt) / Math.max(1.5, 0.7 * this.scale); this.phase = this.gait; this.flare = 0.55;
       if (Math.floor(this.gait) > Math.floor(prev)) { SFX.bossStomp(this.pos.distanceTo(player.pos)); player.shake = Math.max(player.shake, 0.7); }
       this.animate(dt); this.sync(); return;
     }

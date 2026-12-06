@@ -57,8 +57,6 @@ kbd{justify-self:start;font:700 11px var(--mono);color:var(--w);background:rgba(
 .blasters span{color:var(--w);font-weight:600;letter-spacing:.5px}
 .blasters i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:10px;background:currentColor;box-shadow:0 0 10px currentColor;vertical-align:1px}
 .blasters em{font-style:normal;font-weight:400;color:var(--g);font-size:12px;margin-left:6px}
-.credit{position:absolute;left:6vw;bottom:24px;font-size:12px;letter-spacing:4px;text-transform:uppercase;color:var(--g)}
-.credit b{color:var(--w);font-weight:700;text-shadow:0 0 10px rgba(255,63,180,.6)}
 .ver{position:absolute;right:6vw;bottom:24px;font:11px var(--mono);letter-spacing:2px;color:rgba(220,212,245,.4)}
 .panelc{min-width:min(440px,90vw);max-width:92vw;padding:34px 40px;text-align:center;background:rgba(16,7,36,.8);border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 70px rgba(0,0,0,.55),0 0 60px rgba(166,107,255,.15)}
 .panelc.wide{min-width:min(640px,94vw)}
@@ -167,6 +165,75 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 #hud.cine>*:not(#bossCard):not(#bossHud):not(#banner){opacity:0!important}
 .madeby{display:none;margin-top:18px;font-size:15px;letter-spacing:6px;text-transform:uppercase;color:var(--w);text-shadow:0 0 16px rgba(255,63,180,.75),0 0 4px rgba(63,240,255,.4)}
 .madeby.on{display:block}
+
+/* ---------- v15 main menu ---------- */
+#title{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:0 7vw;background:linear-gradient(90deg,rgba(8,2,20,.9) 0%,rgba(8,2,20,.62) 46%,rgba(8,2,20,.28) 100%);-webkit-backdrop-filter:blur(2.5px) brightness(.62) saturate(1.1);backdrop-filter:blur(2.5px) brightness(.62) saturate(1.1);overflow:hidden}
+#title .mgrid{position:absolute;left:-30%;right:-30%;bottom:-8%;height:40%;pointer-events:none;opacity:.55;transform:perspective(380px) rotateX(62deg);transform-origin:50% 100%;background:linear-gradient(transparent 0,rgba(255,63,180,.7) 2px,transparent 2px) 0 0/100% 44px,linear-gradient(90deg,transparent 0,rgba(63,240,255,.55) 2px,transparent 2px) 0 0/64px 100%;-webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);animation:gridmove 1.6s linear infinite}
+#title .mscan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px);mix-blend-mode:multiply;opacity:.55}
+#title .mvig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 40% 50%,transparent 45%,rgba(3,0,10,.7) 100%)}
+.mlogo{position:relative;z-index:2}
+.meyebrow{font:600 12px var(--f);letter-spacing:6px;text-transform:uppercase;color:var(--cyan);text-shadow:0 0 10px rgba(63,240,255,.55);margin-bottom:14px}
+h1.neon{display:block;margin:0;font:900 italic clamp(44px,8.2vw,128px)/.9 var(--disp);letter-spacing:3px}
+h1.neon span{display:block;width:max-content;padding:0 .14em .04em 0;background:linear-gradient(180deg,#ffffff 0%,#dfe6ff 22%,#aab6d8 38%,#ffffff 46%,#ff7ccb 56%,#ff3fb4 72%,#8a35ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(255,63,180,.65)) drop-shadow(0 0 40px rgba(255,63,180,.35)) drop-shadow(0 4px 2px rgba(0,0,0,.6))}
+h1.neon .l1{background:linear-gradient(180deg,#ffffff 0%,#e6ecff 24%,#9aa8cf 40%,#ffffff 48%,#8feaff 62%,#3ff0ff 78%,#6a7cff 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 14px rgba(63,240,255,.6)) drop-shadow(0 0 40px rgba(63,240,255,.3)) drop-shadow(0 4px 2px rgba(0,0,0,.6))}
+h1.neon .l2{animation:tubeflick 9s linear infinite}
+.tube{display:inline-block;margin-top:16px;font:700 clamp(15px,1.7vw,24px) var(--f);letter-spacing:.55em;text-transform:uppercase;color:#d9fbff;text-shadow:0 0 6px #3ff0ff,0 0 16px #3ff0ff,0 0 38px rgba(63,240,255,.8);animation:tubeflick2 6.5s linear infinite}
+@keyframes tubeflick{0%,100%{opacity:1}41%{opacity:1}41.6%{opacity:.35}42.2%{opacity:1}42.8%{opacity:.5}43.4%{opacity:1}88%{opacity:1}88.5%{opacity:.6}89%{opacity:1}}
+@keyframes tubeflick2{0%,100%{opacity:1}22%{opacity:1}22.5%{opacity:.25}23%{opacity:1}23.6%{opacity:.4}24.2%{opacity:1}71%{opacity:1}71.4%{opacity:.5}72%{opacity:1}}
+.gate{position:absolute;left:0;right:0;bottom:21%;text-align:center;z-index:3;font:700 15px var(--f);letter-spacing:.5em;color:rgba(235,225,255,.85);text-shadow:0 0 12px rgba(255,63,180,.7);animation:gatepulse 1.8s ease-in-out infinite;transition:opacity .4s}
+@keyframes gatepulse{50%{opacity:.35}}
+.mitems{position:relative;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:34px;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .5s .1s,transform .5s .1s}
+#title.ready .mitems{opacity:1;transform:none;pointer-events:auto}
+#title.ready .gate{opacity:0;visibility:hidden;animation:none}
+.mi{position:relative;background:none;border:0;cursor:pointer;padding:9px 18px 9px 30px;font:800 clamp(18px,2.1vw,28px) var(--disp);font-style:italic;letter-spacing:.2em;text-transform:uppercase;color:rgba(220,212,245,.78);text-shadow:0 2px 6px rgba(0,0,0,.8);transition:color .15s,text-shadow .15s,transform .15s}
+.mi::before{content:'';position:absolute;left:6px;top:50%;width:10px;height:10px;margin-top:-5px;transform:rotate(45deg) scale(0);background:var(--cyan);box-shadow:0 0 12px var(--cyan);transition:transform .15s}
+.mi.sel,.mi:hover{color:#fff;transform:translateX(8px);text-shadow:0 0 10px #ff3fb4,0 0 26px rgba(255,63,180,.8),0 2px 6px rgba(0,0,0,.8)}
+.mi.sel::before,.mi:hover::before{transform:rotate(45deg) scale(1)}
+.mi:focus{outline:none}
+#title .best{position:relative;z-index:3;margin-top:26px}
+.panelc.left{text-align:left}
+.panelc .keys{margin-top:18px}
+.panelc .blasters{margin-top:6px}
+.panelc h4{margin:22px 0 4px;font-size:11px;letter-spacing:5px;text-transform:uppercase;color:var(--pink);text-shadow:0 0 10px rgba(255,63,180,.5)}
+.tog{display:inline-flex;gap:0;border:1px solid rgba(63,240,255,.45);border-radius:7px;overflow:hidden}
+.tog button{padding:8px 22px;background:rgba(255,255,255,.03);border:0;color:var(--g);font:700 12px var(--f);letter-spacing:3px;text-transform:uppercase;cursor:pointer}
+.tog button.on{background:var(--cyan);color:#0b0618;box-shadow:0 0 16px rgba(63,240,255,.5)}
+@media (max-width:760px){#title{align-items:center;text-align:center;padding:0 5vw}.mitems{align-items:center}.mlogo{text-align:center}h1.neon span{margin:0 auto}.gate{font-size:12px;letter-spacing:.3em}}
+@media (max-height:520px){.mitems{margin-top:14px}.mi{padding:4px 18px 4px 30px}.meyebrow{margin-bottom:6px}.tube{margin-top:8px}}
+/* ---------- v15 intro cinematic ---------- */
+#intro{position:fixed;inset:0;z-index:40;pointer-events:none;visibility:hidden}
+#intro.on{visibility:visible;pointer-events:auto}
+#intro .bar{position:absolute;left:0;right:0;height:12.5vh;background:#000;transition:transform 1.1s cubic-bezier(.3,.7,.2,1)}
+#intro .bt{top:0;transform:translateY(-101%)}#intro .bb{bottom:0;transform:translateY(101%)}
+#intro.on .bar{transform:none}
+#intro .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.62) 100%)}
+#iGrain{position:absolute;inset:0;width:100%;height:100%;opacity:.1}
+#iFade{position:absolute;inset:0;background:#000;opacity:1;transition:opacity 1.2s ease}
+#iFlash{position:absolute;inset:0;background:radial-gradient(circle,#ffd6f6 0%,#ff3fb4 60%,#3ff0ff 100%);opacity:0;transition:opacity .45s ease-out}
+#iCap{position:absolute;left:0;right:0;bottom:calc(12.5vh + 34px);text-align:center;opacity:0;transition:opacity .6s;font:700 clamp(13px,1.5vw,20px) var(--mono);letter-spacing:.32em;color:#ffe9fa;text-shadow:0 0 10px rgba(255,63,180,.8),0 1px 3px #000;text-transform:uppercase;padding:0 6vw}
+#iCap small{display:block;margin-top:10px;font-size:.72em;letter-spacing:.24em;color:var(--cyan);text-shadow:0 0 10px rgba(63,240,255,.7)}
+#iCap.show{opacity:1}
+#iCard{position:absolute;left:0;right:0;top:40%;text-align:center;opacity:0;transform:scale(.97);transition:opacity .9s,transform 2.5s;padding:0 5vw}
+#iCard.show{opacity:1;transform:scale(1)}
+#iCard span{display:inline-block;padding:0 .14em;white-space:nowrap;font:900 italic clamp(20px,4.2vw,64px)/1.05 var(--disp);letter-spacing:.08em;text-transform:uppercase;background:linear-gradient(180deg,#fff 0%,#ffd6f0 42%,#ff4fb8 68%,#8a35ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 20px rgba(255,63,180,.6))}
+#iSkip{position:absolute;right:3vw;bottom:calc(6.25vh - 8px);font:700 12px var(--mono);letter-spacing:.28em;color:rgba(235,225,255,.8);text-shadow:0 1px 4px #000;opacity:0;transition:opacity .8s;text-transform:uppercase}
+#iSkip.show{opacity:.85}
+#iSkip kbd{margin:0 6px}
+
+/* v15 cinematic extras: rack-focus overlay, title slam, letterbox retract */
+#iDof{position:absolute;inset:0;pointer-events:none;opacity:0;-webkit-backdrop-filter:blur(var(--db,0px));backdrop-filter:blur(var(--db,0px));-webkit-mask-image:radial-gradient(ellipse var(--fr,40%) calc(var(--fr,40%) * .72) at var(--fx,50%) var(--fy,50%),transparent 55%,#000 100%);mask-image:radial-gradient(ellipse var(--fr,40%) calc(var(--fr,40%) * .72) at var(--fx,50%) var(--fy,50%),transparent 55%,#000 100%)}
+#iDof.on{opacity:1}
+#intro.out .bar.bt{transform:translateY(-100%)}#intro.out .bar.bb{transform:translateY(100%)}
+#intro.out .bar{transition:transform 1.3s cubic-bezier(.5,0,.2,1)}
+#iTitle{position:absolute;left:0;right:0;top:50%;margin-top:-17vh;text-align:center;pointer-events:none;opacity:0}
+#iTitle h1{margin:0;font:900 italic clamp(34px,9.4vw,150px)/.92 var(--disp);letter-spacing:.015em;text-transform:uppercase}
+#iTitle h1 span{display:block;background:linear-gradient(180deg,#fff 0%,#d8f4ff 36%,#35e6ff 62%,#6a8cff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 26px rgba(63,240,255,.7)) drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+#iTitle h1 span+span{background:linear-gradient(180deg,#fff 0%,#ffd6f0 34%,#ff4fb8 64%,#8a35ff 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 26px rgba(255,63,180,.75)) drop-shadow(0 4px 0 rgba(0,0,0,.5))}
+#iTitle small{display:block;margin-top:2.2vh;font:700 clamp(11px,1.5vw,22px) var(--mono);letter-spacing:.7em;color:#bff8ff;text-shadow:0 0 14px rgba(63,240,255,.9);text-transform:uppercase;padding-left:.7em}
+#iTitle.slam{animation:islam 6s cubic-bezier(.2,.8,.2,1) forwards}
+#iTitle.slam small{animation:isub 6s ease forwards}
+@keyframes islam{0%{opacity:0;transform:scale(2.7);filter:blur(16px)}5%{opacity:1;transform:scale(.94);filter:blur(0)}9%{transform:scale(1.025)}15%{transform:scale(1)}78%{opacity:1;transform:scale(1.045)}100%{opacity:0;transform:scale(1.07)}}
+@keyframes isub{0%,14%{opacity:0;letter-spacing:1.3em}34%{opacity:1;letter-spacing:.7em}100%{opacity:1}}
 </style>
 </head>
 <body>
@@ -193,32 +260,43 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
   <div id="bossCard"><div class="eb">Final boss &middot; Food court atrium</div><div class="nm">THE COLOSSUS</div><div class="st">Flagship display model &middot; 14 m of fiberglass</div></div>
 </div>
 <div class="screen show" id="title">
-  <div class="tcol in">
-    <div class="eyebrow">Starlight Galleria &middot; After Hours &middot; 1986</div>
-    <h1 class="logo">MANNEQUIN<br>MAYHEM</h1>
-    <div class="sub">Neon Edition</div>
-    <p class="tag">After hours at the Starlight Galleria, the display mannequins have powered up. Draw a plasma weapon, hold the concourse, and shut every last one down.</p>
-    <div class="btns"><button class="btn" id="playBtn">Play</button><button class="btn ghost" id="settingsBtn">Settings</button></div>
-    <div class="best" id="bestTitle"></div>
+  <div class="mgrid"></div><div class="mscan"></div><div class="mvig"></div>
+  <div class="mlogo">
+    <div class="meyebrow">Starlight Galleria &middot; After Hours &middot; 1986</div>
+    <h1 class="neon" aria-label="Mannequin Mayhem"><span class="l1">MANNEQUIN</span><span class="l2">MAYHEM</span></h1>
+    <div class="tube">Neon Edition</div>
   </div>
-  <div class="cards in d2">
-    <div class="card"><h3>Controls</h3><div class="keys">
+  <div class="gate" id="gate">Click or press any key to start</div>
+  <nav class="mitems" id="mItems">
+    <button class="mi" id="playBtn" data-act="start">Start Game</button>
+    <button class="mi" id="ctrlBtn" data-act="controls">Controls</button>
+    <button class="mi" id="settingsBtn" data-act="settings">Settings</button>
+  </nav>
+  <div class="best" id="bestTitle"></div>
+  <div class="ver">NEON EDITION &middot; v15</div>
+</div>
+<div class="screen center" id="controls">
+  <div class="panelc wide left in">
+    <div class="eyebrow c">How to play</div>
+    <h2>Controls</h2>
+    <div class="keys">
       <kbd>W A S D</kbd><span>Move</span><kbd>Mouse</kbd><span>Look around</span>
       <kbd>Left click</kbd><span>Fire</span><kbd>Right click</kbd><span>Aim / scope</span>
       <kbd>Shift</kbd><span>Sprint</span><kbd>Space</kbd><span>Jump</span>
       <kbd>R</kbd><span>Reload</span><kbd>1&ndash;6 &middot; Q &middot; Wheel</kbd><span>Switch weapon</span>
       <kbd>Esc / P</kbd><span>Pause</span><kbd>M</kbd><span>Mute</span>
-    </div></div>
-    <div class="card"><h3>Arsenal</h3><div class="blasters">
+    </div>
+    <h4>Arsenal</h4>
+    <div class="blasters">
       <kbd>1</kbd><span><i style="color:#35e6ff"></i>Photon Rifle<em>auto</em></span>
       <kbd>2</kbd><span><i style="color:#9dff3a"></i>Arc Cannon<em>heavy auto</em></span>
       <kbd>3</kbd><span><i style="color:#ff7a1f"></i>Scatter Laser<em>spread</em></span>
       <kbd>4</kbd><span><i style="color:#ff3fb4"></i>Ion Sidearm<em>semi</em></span>
       <kbd>5</kbd><span><i style="color:#9a6bff"></i>Lancer Beam Rifle<em>charged beam</em></span>
       <kbd>6</kbd><span><i style="color:#ffd23a"></i>Plasma Mortar<em>plasma arc</em></span>
-    </div></div>
+    </div>
+    <div class="btns"><button class="btn" id="ctrlBack" data-act="back">Back</button></div>
   </div>
-  <div class="ver">NEON EDITION &middot; v1.0</div>
 </div>
 <div class="screen center" id="pause">
   <div class="panelc in">
@@ -248,10 +326,17 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
     <div class="set"><label for="sSens">Mouse sensitivity <output id="oSens"></output></label><input type="range" id="sSens" min="0.2" max="3" step="0.05"></div>
     <div class="set"><label for="sVol">Master volume <output id="oVol"></output></label><input type="range" id="sVol" min="0" max="1" step="0.01"></div>
     <div class="set"><label for="sMus">Music volume <output id="oMus"></output></label><input type="range" id="sMus" min="0" max="1" step="0.01"></div>
+    <div class="set"><label for="sSfx">Sound effects volume <output id="oSfx"></output></label><input type="range" id="sSfx" min="0" max="1" step="0.01"></div>
     <div class="set"><label>Graphics quality <output id="oQual"></output></label><div class="seg" id="sQual"><button data-q="auto">Auto</button><button data-q="0">High</button><button data-q="1">Medium</button><button data-q="2">Low</button></div><div class="hintq">Auto starts on High and steps down if the frame rate drops.</div></div>
+    <div class="set"><label>Invert Y axis</label><div class="tog" id="tInvert"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <div class="set"><label>Always skip intro</label><div class="tog" id="tSkip"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="btns"><button class="btn" id="setBack">Done</button></div>
   </div>
 </div>
+<div id="intro"><div id="iDof"></div><div class="vig"></div><canvas id="iGrain" width="384" height="216"></canvas><div class="bar bt"></div><div class="bar bb"></div>
+  <div id="iCap"></div><div id="iCard"><span id="iCardT"></span></div>
+  <div id="iSkip">Press <kbd>Space</kbd> to skip</div><div id="iTitle"><h1><span>Mannequin</span><span>Mayhem</span></h1><small>Neon Edition</small></div>
+<div id="iFlash"></div><div id="iFade"></div></div>
 <script>void 0,
 /**
  * @license
@@ -271,7 +356,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const $ = id => document.getElementById(id);
 // NEON EDITION: shared palette + player preferences (persisted)
 const NEON_COLS = [0xff3fb4, 0x3ff0ff, 0xffd84a, 0xa66bff, 0x6dff8a, 0xff8a3a];
-const PREF = Object.assign({ sens: 1, vol: 0.85, music: 0.8, quality: 'auto' }, (() => { try { return JSON.parse(localStorage.getItem('mmneon_prefs') || '{}') || {}; } catch (e) { return {}; } })());
+const PREF = Object.assign({ sens: 1, vol: 0.85, music: 0.8, sfx: 1, quality: 'auto', invertY: false, skipIntro: false }, (() => { try { return JSON.parse(localStorage.getItem('mmneon_prefs') || '{}') || {}; } catch (e) { return {}; } })());
 function savePrefs() { try { localStorage.setItem('mmneon_prefs', JSON.stringify(PREF)); } catch (e) { } }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -983,7 +1068,7 @@ function buildFixtures() {
   flickMeshes.push(...fm);
 }
 function flickerVal(t, id) { const ph = (t * 0.7 + id * 1.73) % 4.7; return ph < 0.1 ? 0.08 : ph < 0.17 ? 1 : ph < 0.26 ? 0.25 : ph < 0.31 ? 0.9 : 1; }
-const LIGHTS = {};
+const LIGHTS = { power: 1 };
 function buildLights() {
   scene.add(new THREE.HemisphereLight(0xa898ff, 0x40203c, 1.0));
   const moon = LIGHTS.moon = new THREE.DirectionalLight(0xb8a8ff, 2.4); moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
@@ -1008,10 +1093,10 @@ function updateLights(dt, time, pp) {
     if (s.drop) { s.k -= dt * 5; if (s.k <= 0) { s.k = 0; s.drop = false; held.delete(s.fix); s.fix = null; } }
     if (!s.fix) { const nf = want.find(f => !held.has(f)); if (nf) { s.fix = nf; held.add(nf); s.l.position.set(nf.x, nf.y - 0.15, nf.z); if (s.spot) s.l.target.position.set(nf.x, nf.floor, nf.z); } }
     else if (!s.drop) s.k = Math.min(1, s.k + dt * 4);
-    const fl = s.fix ? (s.fix.state === 'flick' ? flickerVal(time, s.fix.id) : 1) : 0; s.l.intensity = s.base * s.k * fl;
+    const fl = s.fix ? (s.fix.state === 'flick' ? flickerVal(time, s.fix.id) : 1) : 0; s.l.intensity = s.base * s.k * fl * LIGHTS.power;
   }
-  const a = flickerVal(time, 3), b = flickerVal(time, 11); flickMeshes[0].color.setRGB(3.2 * a, 3.5 * a, 3.0 * a); flickMeshes[1].color.setRGB(3.0 * b, 3.4 * b, 3.0 * b);
-  FLICK_SIGNS.forEach((m, i) => { m.emissiveIntensity = 1.7 * flickerVal(time, 20 + i * 5); });
+  const a = flickerVal(time, 3) * LIGHTS.power, b = flickerVal(time, 11) * LIGHTS.power; flickMeshes[0].color.setRGB(3.2 * a, 3.5 * a, 3.0 * a); flickMeshes[1].color.setRGB(3.0 * b, 3.4 * b, 3.0 * b);
+  FLICK_SIGNS.forEach((m, i) => { m.emissiveIntensity = 1.7 * flickerVal(time, 20 + i * 5) * LIGHTS.power; });
 }
 // drop spawn / display / pickup candidates that are inside geometry or hover over a void (checked against the collision grid)
 function validateTables() {
@@ -1239,7 +1324,7 @@ function initAudio() {
   const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
   comp.connect(lim); lim.connect(ctx.destination);
   A.master = ctx.createGain(); A.master.gain.value = A.muted ? 0 : PREF.vol; A.master.connect(comp);
-  A.sfx = ctx.createGain(); A.sfx.gain.value = 1.0; A.sfx.connect(A.master);
+  A.sfx = ctx.createGain(); A.sfx.gain.value = PREF.sfx; A.sfx.connect(A.master);
   A.music = ctx.createGain(); A.music.gain.value = musicLevel(); A.music.connect(A.master);
   // sfx reverb (large indoor atrium) + slapback
   A.rev = ctx.createConvolver(); A.rev.buffer = makeIR(ctx, 2.8, 2.6, 0.55); A.revG = ctx.createGain(); A.revG.gain.value = 0.85; A.rev.connect(A.revG); A.revG.connect(A.master);
@@ -1254,7 +1339,7 @@ function initAudio() {
   A.old = []; A.cur = null; playTrack(A.wantTrack != null ? A.wantTrack : 0, 0.8);
   setInterval(musicTick, 40);
 }
-function musicLevel() { return (state === 'paused' || state === 'over' ? 0.1 : 0.26) * PREF.music; }
+function musicLevel() { if (state === 'intro' && !INTRO.music) return 0; return (state === 'paused' || state === 'over' ? 0.1 : 0.26) * PREF.music; }
 function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
 function tone(type, f0, f1, t, dur, peak, dest, attack = 0.003, cutoff = 0) {
   const ctx = A.ctx, o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -1391,6 +1476,9 @@ const SFX = {
   ok() { return A.ctx && !A.muted; },
   shot(id) { blaster(id); },
   ui() { if (!this.ok()) return; const t = A.ctx.currentTime; tone('sine', 1100, 1650, t, .05, .07, null, .002); },
+  hover() { if (!this.ok()) return; const t = A.ctx.currentTime; tone('triangle', 520, 780, t, .07, .09, null, .003, 3200); tone('sine', 1560, 1560, t + .02, .05, .03, null, .002); },
+  select() { if (!this.ok()) return; const t = A.ctx.currentTime; [523.25, 784, 1046.5].forEach((f, i) => tone('square', f, 0, t + i * .05, .09, .06, null, .002, 3600)); noise(t, .16, .1, 'bandpass', 1500, 4200, null, 1.4); },
+  menuStart() { if (!this.ok()) return; const t = A.ctx.currentTime; tone('sawtooth', 110, 880, t, .7, .1, null, .02, 2400); tone('sine', 80, 38, t, .6, .5, null, .004); noise(t, .9, .22, 'highpass', 800, 6000, null, .8); [392, 523.25, 659.25, 784].forEach((f, i) => tone('square', f, 0, t + .1 + i * .07, .2, .05, null, .002, 3000)); },
   casing(d) { if (!this.ok()) return; const t = A.ctx.currentTime + d, f = rand(3200, 5200); for (let k = 0; k < 3; k++) tone('sine', f * (1 + k * .08), f * .96, t + k * (.07 + k * .05), .05, .09 / (k + 1), null, 0.001); },
   thoomp() { if (!this.ok()) return; initBlasters(); const ctx = A.ctx, t = ctx.currentTime + .004, pv = rand(.95, 1.05), bus = shotBus({ rev: .6, slap: .38 }, .95);
     // artillery launch: heavy crack, deep folded boom, low-mid blast, harmonics + sub, rolling thunder
@@ -1448,7 +1536,9 @@ const TRACKS = [
   { name: 'Mezzanine Black Ice', bpm: 142, key: 48, keyName: 'C minor', chords: [[0, 'm'], [8, 'M'], [5, 'm'], [7, 'm']], bass: 'straight', arp: [0, 2, 4, 2, 1, 3, 1, 2], lead: 'bell', seed: 59, dist: 4 },
   { name: 'Closing Time Protocol', bpm: 150, key: 55, keyName: 'G minor', chords: [[0, 'm'], [1, 'M'], [8, 'M'], [7, 'M']], bass: 'gallop', arp: [0, 1, 2, 1, 3, 1, 2, 1], lead: 'super', seed: 71, dist: 7, fills: true },
   // boss: darker, heavier darksynth (phrygian i - bII - VI - v, overdriven rolling bass, low drone, minor-2nd stabs); starts two bars before the drop
-  { name: 'Colossus (Final Display)', bpm: 108, key: 49, keyName: 'C# phrygian', chords: [[0, 'm'], [1, 'M'], [8, 'M'], [7, 'm']], bass: 'roll', arp: [0, 1, 2, 4, 2, 1, 3, 1], lead: 'dist', seed: 97, dist: 10, fills: true, boss: true, startBar: 6 }
+  { name: 'Colossus (Final Display)', bpm: 108, key: 49, keyName: 'C# phrygian', chords: [[0, 'm'], [1, 'M'], [8, 'M'], [7, 'm']], bass: 'roll', arp: [0, 1, 2, 4, 2, 1, 3, 1], lead: 'dist', seed: 97, dist: 10, fills: true, boss: true, startBar: 6 },
+  // v15 main-menu music: slow, warm darksynth (Bb minor, 98 BPM, bell lead over a straight bass). Index 7, never used by a level.
+  { name: 'Neon Arcade Lobby', bpm: 98, key: 46, keyName: 'Bb minor', chords: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], bass: 'straight', arp: [0, 2, 1, 3, 2, 4, 1, 3], lead: 'bell', seed: 113, dist: 2.2, title: true, menu: true }
 ];
 function mulberry(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function compose(tr) {
@@ -1486,7 +1576,7 @@ function playTrack(i, fade = 2.5) {
 }
 function musicTick() {
   if (!A.ctx) return; const now = A.ctx.currentTime;
-  for (const st of [A.cur, ...A.old]) { if (!st) continue; while (st.next < now - 0.03) { st.next += st.s16; st.step++; } /* skip past a main-thread hitch instead of bursting late notes */ while (st.next < now + 0.35) { if (!A.muted && !(st.endAt && st.next > st.endAt)) { try { schedule(st, st.step, st.next); } catch (e) { } } st.next += st.s16; st.step++; } }
+  for (const st of [A.cur, ...A.old]) { if (!st) continue; while (st.next < now - 0.03) { st.next += st.s16; st.step++; } /* skip past a main-thread hitch instead of bursting late notes */ while (st.next < now + 0.35) { if (!A.muted && !(state === 'intro' && !INTRO.music) && !(st.endAt && st.next > st.endAt)) { try { schedule(st, st.step, st.next); } catch (e) { A.lastErr = e.message + " @" + st.i; } } st.next += st.s16; st.step++; } }
   if (A.old.length) A.old = A.old.filter(o => { if (now > o.endAt + 1) { try { o.out.disconnect(); o.revS.disconnect(); o.gateS.disconnect(); } catch (e) { } return false; } return true; });
 }
 function saw(f, t, dur, peak, dest, cut, det = 0, atk = 0.005) { tone('sawtooth', f, 0, t, dur, peak, dest, atk, cut); if (det) tone('sawtooth', f * Math.pow(2, det / 1200), 0, t, dur, peak * .8, dest, atk, cut); }
@@ -3116,7 +3206,7 @@ function restartLevel(noLock) {
   if (!noLock) lockPointer();
 }
 const getBest = () => { try { return +localStorage.getItem('mmneon_best') || 0; } catch (e) { return 0; } }, setBest = v => { try { localStorage.setItem('mmneon_best', v); } catch (e) { } };
-function showScreen(id) { for (const s of ['title', 'pause', 'over', 'settings']) $(s).classList.toggle('show', s === id); $('hud').classList.toggle('show', state === 'playing' || state === 'paused'); }
+function showScreen(id) { for (const s of ['title', 'controls', 'pause', 'over', 'settings']) $(s).classList.toggle('show', s === id); $('hud').classList.toggle('show', state === 'playing' || state === 'paused'); }
 function lockPointer() { const el = renderer.domElement; if (!el.requestPointerLock) return; try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => toast('CLICK THE SCREEN TO CAPTURE THE MOUSE')); } catch (e) { } }
 function startGame(noLock) { initAudio(); playTrack(1); resetGame(); state = 'playing'; showScreen(null); if (!noLock) lockPointer(); }
 function pauseGame() { if (state !== 'playing') return; state = 'paused'; mouseDown = false; adsHeld = false; for (const k in keys) keys[k] = false; SCOPE_EL.style.display = 'none'; showScreen('pause'); if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); } }
@@ -3139,7 +3229,7 @@ function gameOver(win) {
   $('bestLine').textContent = 'Wave ' + Math.max(G.wave, 1) + '  ·  Best score ' + fmt(best); $('newBest').classList.toggle('on', G.score > prevBest && G.score > 0);
   showScreen('over'); if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
 }
-$('playBtn').addEventListener('click', () => startGame()); $('againBtn').addEventListener('click', () => { if (G.won) startGame(); else restartLevel(); }); $('resumeBtn').addEventListener('click', () => resumeGame());
+$('againBtn').addEventListener('click', () => { if (G.won) startGame(); else restartLevel(); }); $('resumeBtn').addEventListener('click', () => resumeGame());
 renderer.domElement.addEventListener('click', () => { if (state === 'playing' && document.pointerLockElement !== renderer.domElement) lockPointer(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== renderer.domElement && state === 'playing') pauseGame(); });
 addEventListener('keydown', e => {
@@ -3161,7 +3251,7 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; adsHeld = false; });
 addEventListener('mousemove', e => { if (state !== 'playing' || document.pointerLockElement !== renderer.domElement) return;
   const sens = 0.0022 * PREF.sens * Math.tan(camera.fov * Math.PI / 360) / Math.tan(37.5 * Math.PI / 180), mx = clamp(e.movementX || 0, -300, 300), my = clamp(e.movementY || 0, -300, 300);
-  player.yaw -= mx * sens; player.pitch = clamp(player.pitch - my * sens, -1.5, 1.5); mouseDX += mx; mouseDY += my; });
+  player.yaw -= mx * sens; player.pitch = clamp(player.pitch - my * sens * (PREF.invertY ? -1 : 1), -1.5, 1.5); mouseDX += mx; mouseDY += my; });
 addEventListener('mousedown', e => { if (state !== 'playing') return; if (e.button === 0) { mouseDown = true; gun.queued = true; gun.queuedT = 0.25; } if (e.button === 2) adsHeld = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; if (e.button === 2) adsHeld = false; });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -3245,8 +3335,10 @@ function step(dt, noRender) {
     for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.dead) e.update(dt); } separateMannequins(); if (!G.cine) collidePlayerMannequins();
     updateWaves(dt); updatePickups(dt); updateNades(dt); updateHUD(dt); drawMinimap(); updateLights(dt, G.time, player.pos);
   } else if (state === 'title') {
-    const t = G.time, x = -62 + Math.sin(t * 0.05) * 14; camera.position.set(x, 1.75 + Math.sin(t * 0.3) * 0.1, -5 + Math.sin(t * 0.09) * 2.5); camera.lookAt(0, 2.6 + Math.sin(t * 0.13) * 0.5, 2 + Math.sin(t * 0.07) * 4);
-    if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); } drawWeapon = false; for (const e of enemies) e.update(dt); updateLights(dt, G.time, camera.position);
+    // v15 menu backdrop: a slow aerial drift over the food-court atrium at night (carousel, three balcony rings, a few mannequins)
+    const t = G.time; camera.position.set(103 + Math.sin(t * 0.043) * 5, 11.6 + Math.sin(t * 0.071) * 0.7, 16 + Math.sin(t * 0.05) * 2.2); camera.lookAt(89 + Math.sin(t * 0.037) * 4, 3.3, -1.5 + Math.sin(t * 0.061) * 2.5);
+    if (camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); } drawWeapon = false; for (const e of enemies) e.update(dt); updateLights(dt, G.time, camera.position);
+  } else if (state === 'intro') { introUpdate(dt);
   } else if (state === 'over') { updateLights(dt, G.time, player.pos); }
   if (state !== 'paused') { updateDebris(dt); updateParticles(dt); updateBooms(dt); }
   if (state === 'paused' || state === 'over') drawWeapon = false; else if (state === 'playing') { }
@@ -3254,9 +3346,13 @@ function step(dt, noRender) {
 }
 function refreshBest() { const b = getBest(); $('bestTitle').textContent = b ? 'Best score  ' + b.toLocaleString('en-US') : ''; }
 refreshBest();
-function spawnTitleDisplay() { G.wave = 1; for (const [x, z, y] of [[-46, 2.4, 0], [-39, -2.8, 0], [-33, 5.8, 0], [-26, -5.5, 0], [-18, 3.5, 0], [-52, -4, 0], [-10, -3, 0], [-2, 6, 0]]) { const e = spawnEnemy(true, [x, y, z]); if (e) e.wakeTimer = 1e9; } G.wave = 0; }
+function spawnTitleDisplay() {   // a few mannequins standing around the food-court floor, in view of the menu camera
+  G.wave = 1; let n = 0;
+  for (let k = 0; k < 90 && n < 9; k++) { const x = 80 + (k * 37) % 22, z = ((k * 53) % 20) - 9; if (Math.hypot(x - CAR_X, z) < 8 || blocked(x, z, 0, 1.9, 0.55)) continue; const e = spawnEnemy(true, [x, 0, z]); if (e) { e.wakeTimer = 1e9; e.wakeDist = 0; n++; } }
+  G.wave = 0;
+}
 spawnTitleDisplay();
-updateWeaponList(); camera.position.set(-62, 1.75, -4); frame();
+updateWeaponList(); camera.position.set(103, 11.6, 16); camera.lookAt(89, 3.3, -1.5); camera.fov = 58; camera.updateProjectionMatrix(); frame();
 // test / debug hooks
 window.__game = {
   startGame, pauseGame, resumeGame, restartLevel, snapshotLevel, get levelSnap() { return G.levelSnap; }, step, doRender, applyQuality, selectWeapon, startReload, explode, fire: () => fire(curW(), curW().st),
@@ -3269,15 +3365,257 @@ window.__game = {
   gameOver: () => gameOver(), victory, startWave, startBoss, get boss() { return boss; }, BOSS, BOSS_PH, BOSS_TRAILER_S, BOSS_WAVES, BOSS_MINION_CAP, bossFx, FINAL_WAVE, levelOf, LEVELS, SPAWNS, DISPLAY, navPath, blocked, groundAt, FLOORS, START, CONNS, BRIDGES, WINGS, WING_DIM: { WHW, WVH, WZ, WZE, WZ1 }, get MERGE_STATS() { return MERGE_STATS; }, get DCULL() { return [DCULL.length, DCULL_N]; }, collidePlayerMannequins, PICK_SPOTS, WM, wScene, wCamera, vm, wFlash, drawW(v) { drawWeapon = v; }, RAILS, SLABS, SIGN_MESHES, auditSigns, CAR_X, CAR_R, bossPropHit, resolveBossMove, unstickBoss, isLargeBossProp, bossNavPath, bossBlockedAt, isOverpassCell, bossFitsLevel, BOSS_R, BOSS_H, BOSS_NAV_R, BOSS_WALK, pointInSolidProj, segmentSolidProj, RAIL_VIS_H, mmCanvas: MM.c, heavy() { return { solids: solids.length, meshes: levelMeshes.length, fix: FIX.length }; }
 };
 
+// ================= v15 INTRO CINEMATIC: rendered live in the engine (no video). ~46 s, skippable, letterboxed, film grain =================
+// Shot list (all camera moves are code-driven, lights/signs/mannequins are the real game objects):
+//  S1  0.4- 8.2  closing time: low lateral dolly past the lit shop windows, focus pull, mall muzak
+//  S2  8.2-12.6  tilt up to the ceiling lights while the PA chime + announcement play (synthesised)           --match cut on the light panels-->
+//  S3 12.6-21.2  crane up through the three-storey atrium; sections of the mall lose power east -> west, neon tubes flicker out, main breaker
+//  S4 21.2-27.6  emergency lighting; shop-window mannequins twitch, one turns to look at the lens (rack focus), the whole row steps down together
+//  S5 27.6-31.9  tease: the giant display model standing in the food court, in silhouette, at his in-game size
+//  S6 31.9-38.3  the hall: heads turn, figures step toward us, riser
+//  S7 38.3-46.0  power surge, TITLE SLAM + bass hit, glide into the player's start view (letterbox retracts, control handed over)
+const INTRO = { on: false, t: 0, dur: 46, actors: [], hero: null, signs: [], mats: [], fixLit: null, hemi: null, base: null, zone: -1, key: '', skipping: false, last: -1, music: false, boss: null, dof: true, post: null, slam: false, out: false };
+const IZ = [[13.4, 90], [14.8, 40], [16.2, -10], [17.6, -55], [19.0, -1e9]];   // [time, x0]: zone k = everything east of x0 that is still lit
+const IGP = [0.8, 0.62, 0.46, 0.32, 0.2], I_BRK = 20.2, I_EM = 20.7, I_SURGE = 38.3, I_END = 46;
+const ssm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, lin = (a, b, u) => a + (b - a) * u;
+const iwrap = d => ((d + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+const HALL = [   // hall figures: x, z, pose, head-turn start, step start (0 = stays), step distance
+  [-84, 4.4, 1, 32.8, 0, 0], [-78.5, -4.6, 2, 33.4, 0, 0], [-73, 5.4, 0, 32.4, 35.4, 1.7],
+  [-63, 4.6, 3, 33.6, 0, 0], [-61, -4.2, 0, 32.6, 36.0, 1.9], [-57.5, 3.2, 2, 34.2, 0, 0], [-56, -5.4, 1, 33.2, 0, 0], [-50.5, 5.0, 0, 34.6, 36.2, 1.6], [-48.5, -3.8, 3, 33.8, 0, 0]
+];
+const HERO_HALL = [-53.0, 1.3], WROW = [-98, -90, -82, -74, -66, -58, -50, -42], WZ_ROW = 25.5;   // storefront-window displays (the level's own DISPLAY spots)
+const ICAP = [[0.9, 5.4, 'Starlight Galleria', 'Saturday  \u00b7  7:58 PM'], [9.5, 11.0, 'Attention shoppers', ''], [11.0, 12.6, 'The mall is now closed', ''], [12.6, 14.5, 'Please make your way to the nearest exit', '']];
+const ICARD = [[14.9, 18.7, "THE MALL CLOSED AT 8 O'CLOCK"], [32.4, 36.8, 'THEY CAME ALIVE AT MIDNIGHT']];
+function introFree(x, z) { for (const dz of [0, 1, -1, 2, -2, 3, -3]) { const zz = z + dz; if (!blocked(x, zz, 0, 1.9, 0.5)) return zz; } return z; }
+function introCollect() {
+  INTRO.signs.length = 0; INTRO.mats.length = 0; const signSet = new Set(SIGN_MESHES), skip = new Set([...flickMeshes, ...FLICK_SIGNS]), seen = new Set(), v = new V3();
+  scene.traverse(o => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const m = o.material;
+    if (signSet.has(o)) { if (m.emissiveIntensity > 0) { const c = m.clone(); o.getWorldPosition(v); const x = v.x, j = ((Math.abs(Math.sin(x * 12.9898 + v.z * 78.233)) * 43758.5453) % 1); let k = 0; while (k < IZ.length - 1 && !(x > IZ[k][1])) k++; INTRO.signs.push({ o, orig: m, mat: c, base: m.emissiveIntensity, k, j }); o.material = c; } return; }
+    if (seen.has(m) || skip.has(m) || m === hitMat || !o.visible) return; seen.add(m);
+    if (m.isMeshStandardMaterial && m.emissiveIntensity > 0.05) INTRO.mats.push({ m, std: true, base: m.emissiveIntensity });
+    else if (m.isMeshBasicMaterial && m.color) INTRO.mats.push({ m, std: false, base: m.color.clone() });
+  });
+  const h = scene.children.find(o => o.isHemisphereLight); INTRO.hemi = h;
+  INTRO.base = { hemi: h ? h.intensity : 1, moon: LIGHTS.moon.intensity, hc: h ? h.color.clone() : null, hg: h ? h.groundColor.clone() : null }; INTRO.fixLit = FIX.map(f => f.lit); INTRO.zone = -1;
+  const u = matFinal.uniforms; INTRO.post = { ca: u.uCA.value, vig: u.uVig.value, grain: u.uGrain.value, exp: u.uExp.value };
+}
+function introRestore() {
+  for (const s of INTRO.signs) { s.o.material = s.orig; s.mat.dispose(); } INTRO.signs.length = 0;
+  for (const r of INTRO.mats) { if (r.std) r.m.emissiveIntensity = r.base; else r.m.color.copy(r.base); } INTRO.mats.length = 0;
+  LIGHTS.power = 1; if (INTRO.hemi && INTRO.base) { INTRO.hemi.intensity = INTRO.base.hemi; INTRO.hemi.color.copy(INTRO.base.hc); INTRO.hemi.groundColor.copy(INTRO.base.hg); LIGHTS.moon.intensity = INTRO.base.moon; }
+  if (INTRO.fixLit) FIX.forEach((f, i) => { f.lit = INTRO.fixLit[i]; }); INTRO.fixLit = null;
+  if (INTRO.post) { const u = matFinal.uniforms; u.uCA.value = INTRO.post.ca; u.uVig.value = INTRO.post.vig; u.uGrain.value = INTRO.post.grain; u.uExp.value = INTRO.post.exp; INTRO.post = null; }
+  if (INTRO.boss) { scene.remove(INTRO.boss.root); INTRO.boss = null; } if (INTRO.glow) { scene.remove(INTRO.glow); INTRO.glow.material.map.dispose(); INTRO.glow.material.dispose(); INTRO.glow.geometry.dispose(); INTRO.glow = null; }
+  const d = $('iDof'); d.classList.remove('on'); const T = $('iTitle'); T.classList.remove('slam'); INTRO.slam = false; INTRO.out = false; $('intro').classList.remove('out');
+}
+function introPower(t) {
+  if (t >= I_SURGE) { const u = ssm((t - I_SURGE) / 1.4); let p = 0.06 + 0.94 * u; if (t < I_SURGE + 0.9) p *= Math.sin(t * 95) > 0.55 ? 0.45 : 1; return p; }
+  const L = [1, ...IGP, 0.06], T = [...IZ.map(z => z[0]), I_BRK]; let p = 1;
+  for (let i = 0; i < T.length; i++) if (t >= T[i]) p = L[i] + (L[i + 1] - L[i]) * ssm((t - T[i]) / (i === T.length - 1 ? 0.45 : 0.5));
+  return p;
+}
+function introSignF(s, t) {
+  if (t >= I_SURGE) { const a = t - I_SURGE - s.j * 0.7; return a < 0 ? 0 : a < 0.5 ? (Math.sin(a * 70) > 0 ? 1 : 0.15) : 1; }
+  const off = IZ[s.k][0] + s.j * 0.45; if (t < off - 0.4) return 1; if (t < off) return Math.sin((t - off) * 60) > 0 ? 1 : 0.15; return 0;
+}
+const RED = new THREE.Color(0xff2433), _gc = new THREE.Color();
+function introEmergency(t) { return t < I_EM ? 0 : t < I_SURGE ? ssm((t - I_EM) / 1.3) : 1 - ssm((t - I_SURGE) / 0.6); }
+function introApplyLight(t) {
+  const p = introPower(t), em = introEmergency(t), beacon = 0.75 + 0.25 * Math.sin(t * 2.6); LIGHTS.power = p;
+  for (const s of INTRO.signs) { let f = introSignF(s, t), red = em > 0 && s.j < 0.3; if (red && f === 0) { f = em * 0.55 * (0.6 + 0.4 * Math.sin(t * 2.2 + s.j * 20)); s.mat.emissive.setHex(0xff2030); } else s.mat.emissive.copy(s.orig.emissive); s.mat.emissiveIntensity = s.base * f; }
+  for (const r of INTRO.mats) { if (r.std) r.m.emissiveIntensity = r.base * p; else r.m.color.copy(r.base).multiplyScalar(p); }
+  if (INTRO.hemi) { INTRO.hemi.intensity = INTRO.base.hemi * (0.1 + 0.9 * p + 0.5 * em * beacon); INTRO.hemi.color.copy(INTRO.base.hc).lerp(RED, 0.8 * em); INTRO.hemi.groundColor.copy(INTRO.base.hg).lerp(_gc.setHex(0x3a0610), 0.8 * em); }
+  LIGHTS.moon.intensity = INTRO.base.moon * (0.08 + 0.92 * p);
+  if (t < I_SURGE) for (let k = INTRO.zone + 1; k < IZ.length; k++) { if (t < IZ[k][0]) break; INTRO.zone = k; const x0 = IZ[k][1]; for (const f of FIX) if (f.x > x0) f.lit = false; }
+  else if (INTRO.fixLit && t >= I_SURGE + 0.2) { FIX.forEach((f, i) => { f.lit = INTRO.fixLit[i]; }); }
+}
+function introMake(x, z, pose, facing, exact) {
+  if (!exact) z = introFree(x, z); const e = spawnEnemy(false, [x, 0, z]); if (!e) return null; e.pos.set(x, 0, z); e.state = 'frozen'; e.wakeTimer = 1e9; e.wakeDist = 0; e.facing = facing; e.pose(pose); e.sync(); return e;
+}
+function introActors() {
+  INTRO.actors.length = 0; INTRO.hero = null;
+  const add = (e, o) => { if (!e) return null; const P = e.P; e.setEmissive(0.02); const a = Object.assign({ e, x0: e.pos.x, z0: e.pos.z, f0: e.facing, h0: o.h0 != null ? o.h0 : P.head.rotation.y, tt: 0, td: 2.6, ts: 0, sd: 0, dx: 0, dz: 0, sdur: 2.8, faceCam: false, bodyT: 0, bodyD: 1.6, tw: 0, hero: false, rEl0: P.rEl.rotation.x, lEl0: P.lEl.rotation.x, ph: 0 }, o); INTRO.actors.push(a); return a; };
+  for (const [x, z, pose, tt, ts, sd] of HALL) add(introMake(x, z, pose, (z > 0 ? Math.PI : 0) + ((x * 7) % 5 - 2) * 0.12), { tt, ts, sd, faceCam: true, dx: 0, dz: 0, h0: clamp(((x * 13) % 7 - 3) * 0.2, -0.6, 0.6) });
+  const he = add(introMake(HERO_HALL[0], HERO_HALL[1], 0, Math.PI * 0.9), { tt: 34.2, td: 3.6, bodyT: 36.3, bodyD: 1.7, hero: true, kind: 'hall', h0: -0.75 }); if (he) INTRO.hero = he;
+  WROW.forEach((x, i) => { const hero = i === 4; add(introMake(x, WZ_ROW, [0, 1, 2, 3][(i * 3 + 1) % 4], Math.PI, true), { h0: hero ? -1.0 : (i % 2 ? 0.7 : -0.6), tw: hero ? 0 : 22.0 + (i % 3) * 0.28, tt: hero ? 24.6 : 25.0 + (i % 4) * 0.1, td: hero ? 2.7 : 3.4, ts: hero ? 0 : 26.0, sd: 0.85, dx: 0, dz: -1, sdur: 1.35, hero: false, win: true, winHero: hero }); });
+  const b = new Boss(BOSS.X, BOSS.Z); b.skinMat.color.setHex(0x0a0710); b.skinMat.envMapIntensity = 0.12; b.mats[1].color.setHex(0x0b0912); b.mats[1].envMapIntensity = 0.2; b.mats[1].roughness = 0.5; b.root.visible = false; INTRO.boss = b; b.setEmissive = function (v) { for (const m of this.mats) if (m === this.skinMat || m === this.mats[1]) m.emissive.setRGB(0.05 + v, 0.02 + v * 0.4, 0.09 + v * 0.8); };
+  b.mats[1].emissive.setRGB(0.05, 0.02, 0.09); b.skinMat.emissive.setRGB(0.05, 0.02, 0.09);
+  { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 2, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,80,190,.75)'); gr.addColorStop(0.6, 'rgba(110,60,255,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const tx = new THREE.CanvasTexture(c), gl = new THREE.Mesh(new THREE.PlaneGeometry(34, 20), new THREE.MeshBasicMaterial({ map: tx, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); gl.position.set(BOSS.X + 9, 5.2, BOSS.Z); gl.rotation.y = -Math.PI / 2; gl.visible = false; scene.add(gl); INTRO.glow = gl; } b.nb = [b.neon.emissiveIntensity, b.neon2.emissiveIntensity];
+}
+function introActor(a, t, cx, cz) {
+  const e = a.e, P = e.P; let f = a.f0, px = a.x0, pz = a.z0, walking = 0; const toCam = () => Math.atan2(cx - px, cz - pz);
+  if (a.ts && t >= a.ts) { const u = clamp((t - a.ts) / a.sdur, 0, 1), s = ssm(u); if (a.faceCam) { f = a.f0 + iwrap(toCam() - a.f0) * ssm(u * 1.7); const d = Math.hypot(cx - a.x0, cz - a.z0) || 1; px = a.x0 + (cx - a.x0) / d * a.sd * s; pz = a.z0 + (cz - a.z0) / d * a.sd * s; } else { px = a.x0 + a.dx * a.sd * s; pz = a.z0 + a.dz * a.sd * s; } walking = u > 0 && u < 1 ? u : 0; a.ph = u * a.sd / 0.42; }
+  else if (a.bodyT && t >= a.bodyT) f = a.f0 + iwrap(toCam() - a.f0) * ssm((t - a.bodyT) / a.bodyD);
+  e.pos.set(px, 0, pz); e.facing = f;
+  const hu = ssm((t - a.tt) / a.td); let ang = clamp(iwrap(Math.atan2(cx - px, cz - pz) - f), -1.35, 1.35);
+  P.head.rotation.y = a.h0 + (ang - a.h0) * hu; P.head.rotation.x = -0.1 * hu; P.head.rotation.z = 0.13 * hu * (a.hero || a.winHero ? 1.3 : 1);
+  if (a.ts && t >= a.ts && (a.faceCam || a.win)) {
+    const sw = walking ? Math.sin(a.ph * Math.PI) : 0;
+    P.lHip.rotation.x = -sw * 0.55; P.rHip.rotation.x = sw * 0.55; P.lKn.rotation.x = Math.max(0, sw) * 0.8; P.rKn.rotation.x = Math.max(0, -sw) * 0.8; P.lSh.rotation.set(sw * 0.3, 0, -0.1); P.rSh.rotation.set(-sw * 0.3, 0, 0.1); P.lEl.rotation.x = -0.15; P.rEl.rotation.x = -0.15; P.torso.rotation.x = 0.05; P.hips.position.y = 0.98 - Math.abs(sw) * 0.03;
+    if (!walking && t > a.ts + a.sdur) { P.lHip.rotation.x = P.rHip.rotation.x = P.lKn.rotation.x = P.rKn.rotation.x = 0; P.lSh.rotation.set(0, 0, -0.1); P.rSh.rotation.set(0, 0, 0.1); P.lEl.rotation.x = -0.1; P.rEl.rotation.x = -0.1; P.hips.position.y = 0.98; }
+  } else if (a.tw) {   // fingers/forearms twitch: a few quick, uneven flicks
+    let k = 0, k2 = 0; for (const [ev, w] of [[0, 1], [0.42, 0.8], [0.56, 0.6], [1.1, 1], [1.28, 0.7]]) { const d = t - (a.tw + ev + (a.x0 % 3) * 0.07); if (d > 0 && d < 0.16) { const s = Math.sin(d / 0.16 * Math.PI) * w; if (ev < 1) k = Math.max(k, s); else k2 = Math.max(k2, s); } }
+    P.rEl.rotation.x = a.rEl0 - 0.32 * k; P.lEl.rotation.x = a.lEl0 - 0.26 * k2; P.rSh.rotation.z += 0; 
+  }
+  const surge = t >= I_SURGE ? Math.max(0, 1 - (t - I_SURGE) / 2.4) : 0;
+  e.setEmissive(0.02 + 0.1 * hu * (a.hero || a.winHero ? 1.5 : 1) + (a.hero ? 0.3 : 0.12) * surge); e.sync();
+}
+function introBoss(t, cx, cz) {
+  const b = INTRO.boss; if (!b) return; const vis = t >= 27.2 && t < 32.2; b.root.visible = vis; if (INTRO.glow) { INTRO.glow.visible = vis; INTRO.glow.material.opacity = 0.34 + 0.12 * Math.sin(t * 2.1); } if (!vis) return;
+  const hu = ssm((t - 29.0) / 2.0), ang = clamp(iwrap(Math.atan2(cx - BOSS.X, cz - BOSS.Z) - b.facing), -1.2, 1.2); b.P.head.rotation.y = ang * hu; b.P.head.rotation.x = -0.05 * hu;
+  const fl = t > 30.6 ? Math.exp(-(t - 30.6) * 2.2) : 0, pulse = 0.7 + 0.3 * Math.sin(t * 3.3); b.neon.emissiveIntensity = b.nb[0] * (0.35 + 0.4 * pulse * hu) + fl * 2.2; b.neon2.emissiveIntensity = b.nb[1] * (0.3 + 0.5 * hu) + fl * 3; b.sync();
+}
+function introCamera(t) {
+  let x, y, z, yaw, pitch, fov, roll = 0, sh = 0.0035; const aim = (tx, ty, tz) => { yaw = Math.atan2(-(tx - x), -(tz - z)); pitch = Math.atan2(ty - y, Math.hypot(tx - x, tz - z)); };
+  if (t < 8.2) { const u = clamp((t - 0.4) / 7.8, 0, 1), e = ssm(u) * 0.3 + u * 0.7; x = lin(-101, -82, e); z = 10; y = lin(1.0, 1.28, u); yaw = Math.PI + lin(0.36, 0.2, ssm(u)); pitch = lin(-0.005, 0.035, u); fov = lin(46, 40, u); }
+  else if (t < 12.6) { const u = clamp((t - 8.2) / 4.4, 0, 1), e = ssm(u); x = lin(-81, -77, u); z = -1; y = lin(1.3, 1.1, e); yaw = Math.PI / 2 + lin(0.15, 0, e); pitch = lin(0.1, 0.78, ssm(clamp(u * 1.05, 0, 1))); fov = lin(54, 50, u); roll = lin(0, 0.02, e); }
+  else if (t < 21.2) { const u = clamp((t - 12.6) / 8.6, 0, 1), e = ssm(u); x = lin(86, 90, u); z = lin(6, 0.5, e); y = lin(0.45, 12.4, e); yaw = Math.PI / 2 + Math.sin(u * Math.PI) * 0.14; pitch = lin(0.8, -0.14, ssm(clamp(u * 1.12, 0, 1))); fov = lin(55, 60, u); roll = lin(0.02, 0, ssm(u * 2)); }
+  else if (t < 27.6) { const u = clamp((t - 21.2) / 6.4, 0, 1), e = ssm(u); x = lin(-72, -67.5, u); z = lin(10, 17.5, e); y = 1.42 + Math.sin(t * 0.9) * 0.01; aim(-66 + lin(-1.5, 0, e), 1.25, WZ_ROW); fov = lin(50, 30, e); }
+  else if (t < 31.9) { const u = clamp((t - 27.6) / 4.3, 0, 1); x = lin(92, 100, u); z = -10.5; y = lin(0.55, 0.8, u); aim(BOSS.X, lin(2.6, 3.4, u), BOSS.Z); fov = lin(46, 40, u); roll = 0.035; sh = 0.012; }
+  else if (t < I_SURGE) { const u = clamp((t - 31.9) / 6.4, 0, 1), e = ssm(u) * 0.45 + u * 0.55; x = lin(-84, -67, e); z = 0.3; y = 1.52 + Math.sin(x * 2.3) * 0.022 * (1 - u); yaw = -Math.PI / 2 + Math.sin(t * 0.37) * 0.035 + 0.06 * ssm((t - 33) / 4); pitch = -0.015 + Math.sin(t * 0.29) * 0.012; fov = lin(60, 67, u); }
+  else { const u = clamp((t - I_SURGE) / (I_END - I_SURGE), 0, 1), e = ssm(u); x = lin(-67, START[0], e); z = lin(0.3, START[2], e); y = lin(1.52, START[1] + EYE, e); yaw = -Math.PI / 2; pitch = lin(-0.015, 0, e); fov = lin(67, 75, e); sh = 0.004 * (1 - e); }
+  // impact shakes: zone relays, main breaker, boss tease, sting
+  for (let k = 0; k < IZ.length; k++) { const d = t - IZ[k][0]; if (d > 0 && d < 0.4) sh += 0.012 * (1 - d / 0.4); }
+  let d = t - I_BRK; if (d > 0 && d < 0.8) sh += 0.045 * (1 - d / 0.8); d = t - I_SURGE; if (d > 0 && d < 0.9) sh += 0.07 * (1 - d / 0.9); d = t - 27.6; if (d > 0 && d < 0.5) sh += 0.03 * (1 - d / 0.5);
+  if (t >= I_SURGE && t < I_SURGE + 0.5) fov -= 7 * Math.sin(Math.PI * (t - I_SURGE) / 0.5);
+  const n = (s) => Math.sin(t * s) * Math.sin(t * s * 0.63 + 1.7);
+  camera.position.set(x + n(31) * sh, y + n(37) * sh, z + n(29) * sh); camera.rotation.set(pitch + n(23) * sh * 0.3, yaw + n(19) * sh * 0.3, roll);
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+}
+// rack focus / depth-of-field feel: edge defocus mask (CSS backdrop blur), centre + radius + strength animated per shot
+function introDof(t) {
+  const d = $('iDof'); let on = INTRO.dof && POST.quality <= 1, fx = 50, fy = 50, fr = 46, bl = 3;
+  if (t < 8.2) { const u = clamp((t - 0.4) / 1.9, 0, 1); fr = lin(0, 46, ssm(u)); bl = lin(7, 2.2, ssm(u)); const r = ssm((t - 4.6) / 1.8); fx = lin(26, 70, r); if (t < 4.6) fx = 26; fy = 55; }
+  else if (t < 12.6) { fy = 30; fr = 46; bl = 2.6; }
+  else if (t < 21.2) { fy = lin(75, 38, ssm((t - 12.6) / 8.6)); fr = 46; bl = 2.4; }
+  else if (t < 27.6) { const u = ssm((t - 21.2) / 4); fx = 50; fy = 55; fr = lin(62, 20, u); bl = lin(2.4, 5.5, u); if (t > 26.4) { fr = lin(20, 52, ssm((t - 26.4) / 1.2)); bl = lin(5.5, 2.6, ssm((t - 26.4) / 1.2)); } }
+  else if (t < 31.9) { const u = ssm((t - 27.6) / 1.2); fx = 52; fy = 48; fr = lin(2, 34, u); bl = lin(8, 4.5, u); }
+  else if (t < I_SURGE) { fx = 55; fy = 52; fr = lin(38, 28, ssm((t - 31.9) / 6.4)); bl = 3; }
+  else { const u = clamp((t - I_SURGE) / 4.5, 0, 1); fr = 40; bl = lin(4, 0, ssm(u)); if (u >= 1) on = false; }
+  d.classList.toggle('on', on); if (on) { d.style.setProperty('--db', bl.toFixed(2) + 'px'); d.style.setProperty('--fr', Math.max(1, fr).toFixed(1) + '%'); d.style.setProperty('--fx', fx.toFixed(1) + '%'); d.style.setProperty('--fy', fy.toFixed(1) + '%'); }
+}
+function introPost(t) {
+  const u = matFinal.uniforms, b = INTRO.post; if (!b) return; let ca = b.ca;
+  for (const [tt, a, k] of [[I_BRK, 0.012, 3], [27.6, 0.01, 4], [31.9, 0.006, 5], [I_SURGE, 0.022, 2.2]]) { const d = t - tt; if (d > 0) ca += a * Math.exp(-d * k); }
+  for (let k = 0; k < IZ.length; k++) { const d = t - IZ[k][0]; if (d > 0 && d < 0.4) ca += 0.005 * (1 - d / 0.4); }
+  u.uCA.value = ca; u.uVig.value = b.vig + 0.16; u.uGrain.value = b.grain * 1.5; u.uExp.value = b.exp * (1 + 0.3 * (1 - clamp(LIGHTS.power / 0.5, 0, 1))) * (t >= I_SURGE ? 1 + 0.3 * Math.exp(-(t - I_SURGE) * 4) : 1);
+}
+const I_GRAIN = (() => { const c = $('iGrain'), g = c.getContext('2d'), im = g.createImageData(c.width, c.height); return { c, g, im, n: 0 }; })();
+function introDOM(t, dt) {
+  I_GRAIN.n++; if (I_GRAIN.n % 2 === 0) { const d = I_GRAIN.im.data; for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255 | 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 120; } I_GRAIN.g.putImageData(I_GRAIN.im, 0, 0); }
+  let cap = null; for (const c of ICAP) if (t >= c[0] && t < c[1]) cap = c; let card = null; for (const c of ICARD) if (t >= c[0] && t < c[1]) card = c;
+  const key = (cap ? cap[2] : '') + '|' + (card ? card[2] : '') + '|' + (t > 1.5 && !INTRO.skipping && t < I_SURGE ? 1 : 0);
+  if (key !== INTRO.key) { INTRO.key = key; const el = $('iCap'); if (cap) { el.innerHTML = cap[2] + (cap[3] ? '<small>' + cap[3] + '</small>' : ''); el.classList.add('show'); } else el.classList.remove('show');
+    const cd = $('iCard'); if (card) { $('iCardT').textContent = card[2]; cd.classList.add('show'); } else cd.classList.remove('show'); $('iSkip').classList.toggle('show', t > 1.5 && !INTRO.skipping && t < I_SURGE); }
+  if (t >= I_SURGE && !INTRO.slam) { INTRO.slam = true; $('iTitle').classList.add('slam'); const f = $('iFlash'); f.style.transition = 'none'; f.style.opacity = '0.85'; void f.offsetWidth; f.style.transition = 'opacity .7s ease-out'; f.style.opacity = '0'; }
+  if (t >= 44.7 && !INTRO.out) { INTRO.out = true; $('intro').classList.add('out'); }
+  INTRO.last = t;
+}
+function introUpdate(dt) {
+  if (!INTRO.on) return; INTRO.t += dt; const t = INTRO.t;
+  if (t >= I_SURGE && !INTRO.music) { INTRO.music = true; if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); } TRACKS[1].startBar = 8; playTrack(1, 0.04); TRACKS[1].startBar = 0; if (A.ctx && A.cur && A.cur.i === 1) A.cur.next = A.ctx.currentTime + 0.03; }   // the level theme enters on its DROP section, on the title slam
+
+  introApplyLight(t); introCamera(t); const cx = camera.position.x, cz = camera.position.z;
+  for (const a of INTRO.actors) introActor(a, t, cx, cz); introBoss(t, cx, cz);
+  updateLights(dt, G.time, camera.position);
+  { const em = introEmergency(t); if (em > 0 && t < I_SURGE) { const pu = 0.65 + 0.35 * Math.sin(t * 2.6); flickMeshes[0].color.setRGB(2.4 * em * pu, 0.12 * em, 0.18 * em); flickMeshes[1].color.setRGB(1.2 * em * pu, 0.06 * em, 0.1 * em); } }
+  introPost(t); introDof(t); introDOM(t, dt);
+  if (t >= INTRO.dur) finishIntro(true);
+}
+// ---- score + sound design, scheduled once on its own buses so a skip can silence everything instantly ----
+function introAudio() {
+  if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime + 0.06; INTRO.t0 = t0;
+  const M = ctx.createGain(); M.gain.value = PREF.music * 2.2; M.connect(A.master); const S = ctx.createGain(); S.gain.value = 1.5; S.connect(A.sfx); A.iM = M; A.iS = S;
+  const at = s => t0 + s, prv = ctx.createGain(); prv.gain.value = 0.5; prv.connect(A.revIn);
+  const pa = ctx.createBiquadFilter(); pa.type = 'highpass'; pa.frequency.value = 420; const pl = ctx.createBiquadFilter(); pl.type = 'lowpass'; pl.frequency.value = 3400; const pq = ctx.createBiquadFilter(); pq.type = 'peaking'; pq.frequency.value = 1500; pq.gain.value = 6; const pg = ctx.createGain(); pg.gain.value = 1; pa.connect(pq); pq.connect(pl); pl.connect(pg); pg.connect(S); pl.connect(prv);
+  // --- room tone + mains hum (saw through lowpass; pitch sags and a section's worth of load drops out at each zone, then spins down at the breaker)
+  const bed = ctx.createBufferSource(); bed.buffer = A.noise; bed.loop = true; const bf = ctx.createBiquadFilter(); bf.type = 'lowpass'; bf.frequency.value = 260; const bg = ctx.createGain(); bg.gain.setValueAtTime(0.0001, at(0)); bg.gain.linearRampToValueAtTime(0.1, at(2)); bg.gain.setValueAtTime(0.1, at(I_BRK - 0.2)); bg.gain.exponentialRampToValueAtTime(0.0001, at(I_BRK + 0.6)); bed.connect(bf); bf.connect(bg); bg.connect(S); bed.start(at(0)); bed.stop(at(21.2));
+  { const ho = ctx.createOscillator(); ho.type = 'sawtooth'; const hf = ctx.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 520; const hg = ctx.createGain(); ho.connect(hf); hf.connect(hg); hg.connect(S); hg.connect(prv);
+    ho.frequency.setValueAtTime(60, at(0)); hg.gain.setValueAtTime(0.0001, at(0)); hg.gain.linearRampToValueAtTime(0.012, at(3)); hg.gain.setValueAtTime(0.012, at(IZ[0][0] - 0.2));
+    IZ.forEach(([T], k) => { const f1 = 60 * (1 - 0.045 * (k + 1)); ho.frequency.setValueAtTime(60 * (1 - 0.045 * k), at(T - 0.05)); ho.frequency.exponentialRampToValueAtTime(f1, at(T + 0.45)); hg.gain.linearRampToValueAtTime(0.012 + 0.03 * (k + 1) * 0.5, at(T - 0.05)); hg.gain.linearRampToValueAtTime(0.012 + 0.014 * (k + 1), at(T + 0.45)); });
+    ho.frequency.setValueAtTime(48, at(I_BRK - 0.05)); ho.frequency.exponentialRampToValueAtTime(14, at(I_BRK + 1.3)); hg.gain.setValueAtTime(0.1, at(I_BRK - 0.05)); hg.gain.exponentialRampToValueAtTime(0.0001, at(I_BRK + 1.2)); ho.start(at(0)); ho.stop(at(I_BRK + 1.5)); }
+  tone('sine', 60, 0, at(0.2), 19.5, 0.05, S, 1.5);
+  // --- muzak (soft Cmaj7 arpeggio), ducks under the PA, tape-stops after the announcement
+  const mz = ctx.createGain(); mz.gain.setValueAtTime(0.0001, at(0)); mz.gain.linearRampToValueAtTime(0.9, at(1.2)); mz.gain.linearRampToValueAtTime(0.35, at(8.9)); mz.gain.setValueAtTime(0.35, at(12.2)); mz.gain.linearRampToValueAtTime(0.0001, at(12.9)); const mlp = ctx.createBiquadFilter(); mlp.type = 'lowpass'; mlp.frequency.value = 1500; mz.connect(mlp); mlp.connect(M); mlp.connect(prv);
+  { const ch = [60, 64, 67, 71, 74, 71, 67, 64], step = 60 / 84 / 2; for (let k = 0; 0.5 + k * step < 12.3; k++) { const n = ch[k % 8] + (((k >> 3) & 1) ? 5 : 0); tone('triangle', mtof(n), 0, at(0.5 + k * step), 0.55, 0.05, mz, 0.01); if (k % 4 === 0) tone('sine', mtof(n - 24), 0, at(0.5 + k * step), 1.1, 0.06, mz, 0.02); } tone('sine', 262, 55, at(12.2), 0.8, 0.06, mz, 0.02); }
+  // --- PA: chime, then a synthesised "announcer" (formant vowels + sibilant noise; deliberately unintelligible, like a real mall PA)
+  const bell = (f, s, d, v) => { tone('sine', f, 0, at(s), d, v, pg, 0.004); tone('sine', f * 2.756, 0, at(s), d * 0.45, v * 0.22, pg, 0.003); tone('sine', f * 4.1, 0, at(s), d * 0.2, v * 0.08, pg, 0.003); };
+  noise(at(8.28), 0.06, 0.12, 'bandpass', 2000, 0, pg, 1); bell(783.99, 8.35, 1.2, 0.22); bell(659.25, 8.8, 1.2, 0.22); bell(523.25, 9.25, 1.8, 0.24);
+  const FM = { a: [800, 1200], e: [520, 1850], i: [310, 2250], o: [500, 900], u: [330, 850] };
+  const SY = [['a', 0], ['e', 1], ['a', 0], ['o', 1], ['e', 0], 0.34, ['e', 0], ['o', 0], ['i', 1], ['a', 0], ['o', 0], 0.4, ['i', 0], ['e', 0], ['o', 0], ['e', 0], ['u', 0], ['e', 0], ['i', 0], ['e', 0], ['e', 1], ['i', 1]];
+  { let s = 9.55; const f0 = 112; SY.forEach((q, i) => { if (typeof q === 'number') { s += q; return; } const [v, sib] = q, d = 0.17, fx = FM[v], o = ctx.createOscillator(); o.type = 'sawtooth'; const pf = f0 * (1 - 0.05 * (i / SY.length)) * (1 + 0.04 * Math.sin(i * 1.7)); o.frequency.setValueAtTime(pf * 1.03, at(s)); o.frequency.linearRampToValueAtTime(pf * 0.97, at(s + d)); const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at(s)); g.gain.linearRampToValueAtTime(0.5, at(s + 0.03)); g.gain.linearRampToValueAtTime(0.0001, at(s + d));
+      for (const [fq, qq, gn] of [[fx[0], 7, 1], [fx[1], 9, 0.55]]) { const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = qq; const bgn = ctx.createGain(); bgn.gain.value = gn * 1.6; o.connect(bp); bp.connect(bgn); bgn.connect(g); } g.connect(pa); o.start(at(s)); o.stop(at(s + d + 0.05));
+      if (sib) noise(at(s - 0.02), 0.09, 0.1, 'highpass', 4500, 0, pa, 0.7); s += d + 0.035; }); }
+  noise(at(14.3), 0.05, 0.1, 'bandpass', 2200, 0, pg, 1);   // PA click-off
+  // --- sections going dark: relay clunk, falling whine, sparking ticks, tube flicker buzz; then the main breaker
+  IZ.forEach(([T], k) => { const s = at(T); for (let q = 0; q < 4; q++) noise(s - 0.42 + q * 0.11, 0.03, 0.2, 'highpass', 4200, 0, S); noise(s - 0.45, 0.45, 0.05, 'bandpass', 7200, 0, S, 3); noise(s, 0.14, 0.55, 'lowpass', 1000, 220, S, 1.2); tone('sine', 120 - k * 8, 36, s, 0.4, 0.75, S, 0.002); tone('square', 70, 46, s + 0.03, 0.12, 0.22, S, 0.002, 320); tone('sawtooth', 900 - k * 110, 70, s, 0.9, 0.07, S, 0.01, 1800); noise(s + 0.02, 0.5, 0.12, 'bandpass', 800 + k * 200, 200, A.revIn, 1.4); });
+  { const s = at(I_BRK); tone('sine', 78, 24, s, 1.9, 1.0, S, 0.003); noise(s, 0.5, 0.7, 'lowpass', 900, 90, S, 1.0); tone('square', 55, 38, s + 0.02, 0.2, 0.3, S, 0.002, 280); noise(s + 0.02, 0.3, 0.3, 'bandpass', 1400, 400, A.revIn, 1.3); noise(s - 0.01, 0.09, 0.5, 'highpass', 3000, 0, S);
+    // emergency lighting: relay click + low inverter drone with a slow beacon tremolo
+    noise(at(I_EM), 0.05, 0.25, 'highpass', 1800, 0, S); tone('square', 180, 120, at(I_EM), 0.1, 0.1, S, 0.002, 900);
+    const eo = ctx.createOscillator(); eo.type = 'triangle'; eo.frequency.value = 55; const eg = ctx.createGain(); eg.gain.setValueAtTime(0.0001, at(I_EM)); eg.gain.linearRampToValueAtTime(0.07, at(I_EM + 1.6)); eg.gain.setValueAtTime(0.07, at(I_SURGE - 1)); eg.gain.linearRampToValueAtTime(0.0001, at(I_SURGE)); const lf = ctx.createOscillator(); lf.frequency.value = 0.4; const lg = ctx.createGain(); lg.gain.value = 0.03; lf.connect(lg); lg.connect(eg.gain); eo.connect(eg); eg.connect(M); eg.connect(prv); eo.start(at(I_EM)); lf.start(at(I_EM)); eo.stop(at(I_SURGE)); lf.stop(at(I_SURGE)); }
+  // --- S4: forearm ticks, creaks as heads turn, window hero, the row steps down together
+  for (let q = 0; q < 14; q++) tone('triangle', rand(520, 760), 280, at(22.0 + q * 0.19 + (q % 3) * 0.05), 0.035, 0.07, S, 0.001);
+  tone('sawtooth', 85, 52, at(25.1), 1.2, 0.04, S, 0.2, 420); tone('sawtooth', 70, 45, at(24.8), 2.4, 0.045, S, 0.4, 360); tone('triangle', 900, 300, at(26.1), 0.05, 0.1, S, 0.001);
+  { const s = at(26.0 + 0.5); for (let q = 0; q < 2; q++) { tone('triangle', 420, 200, s + q * 0.62, 0.05, 0.18, S, 0.001); noise(s + q * 0.62, 0.08, 0.2, 'bandpass', 1800, 700, S, 1.2); tone('sine', 90, 45, s + q * 0.62, 0.18, 0.25, S, 0.002); } }
+  for (let k = 0; at(23.0 + k * 1.2) < at(I_SURGE - 0.3); k++) { const s = at(23.0 + k * 1.2), v = 0.1 + Math.min(k, 12) * 0.03; tone('sine', 64, 36, s, 0.16, v, M, 0.004); tone('sine', 58, 34, s + 0.23, 0.16, v * 0.75, M, 0.004); }
+  // --- cut hit into the boss tease: reverse swell + impact; then groan / rumble
+  { const rs = ctx.createBufferSource(); rs.buffer = A.noise; const rf = ctx.createBiquadFilter(); rf.type = 'bandpass'; rf.Q.value = 1.5; rf.frequency.setValueAtTime(300, at(25.6)); rf.frequency.exponentialRampToValueAtTime(5000, at(27.58)); const rg = ctx.createGain(); rg.gain.setValueAtTime(0.0001, at(25.6)); rg.gain.exponentialRampToValueAtTime(0.35, at(27.55)); rg.gain.setValueAtTime(0.0001, at(27.6)); rs.connect(rf); rf.connect(rg); rg.connect(M); rs.start(at(25.6)); rs.stop(at(27.7)); }
+  { const s = at(27.6); tone('sine', 100, 28, s, 1.6, 0.95, M, 0.002); noise(s, 0.9, 0.5, 'lowpass', 2400, 150, M, 0.8); tone('sawtooth', 55, 40, s, 1.4, 0.14, M, 0.003, 700); noise(s, 0.4, 0.4, 'bandpass', 1200, 300, A.revIn, 1.0);
+    tone('sine', 34, 27, at(27.8), 4.2, 0.55, M, 0.8); tone('sawtooth', 62, 44, at(29.2), 2.4, 0.07, S, 0.5, 280); noise(at(27.9), 4, 0.07, 'lowpass', 160, 90, M, 1);
+    for (const q of [28.8, 30.0, 31.0]) { tone('sine', 52, 26, at(q), 0.5, 0.55, M, 0.003); noise(at(q), 0.2, 0.22, 'lowpass', 400, 100, M, 0.8); } tone('sine', 1760, 0, at(30.7), 2.4, 0.04, M, 0.003); tone('sine', 1864.7, 0, at(30.7), 2.4, 0.035, M, 0.003); }
+  tone('sine', 80, 20, at(31.9), 0.5, 0.45, M, 0.002); noise(at(31.9), 0.05, 0.4, 'highpass', 2500, 0, M);
+  // --- build into the drop (A minor, 118 BPM): bass pulse, arp, snare roll, riser
+  { const st = 60 / 118 / 2, pat = [0, 0, 12, 0, 0, 0, 10, 0]; for (let k = 0; 31.95 + k * st < I_SURGE - 0.06; k++) { const s = 31.95 + k * st, pr = clamp((s - 31.9) / 6.4, 0, 1); tone('sawtooth', mtof(33 + pat[k % 8]), 0, at(s), st * 0.95, 0.07 + 0.12 * pr, M, 0.004, 220 + 1700 * pr * pr); if (pr > 0.08 && k % 4 === 0) tone('sine', 55, 40, at(s), 0.14, 0.4 * pr, M, 0.002); }
+    const arp = [57, 60, 64, 60, 69, 64, 60, 64]; for (let k = 0; 35.0 + k * st < I_SURGE - 0.06; k++) { const s = 35.0 + k * st, pr = clamp((s - 35) / 3.3, 0, 1); tone('square', mtof(arp[k % 8]), 0, at(s), st * 0.8, 0.02 + 0.03 * pr, M, 0.002, 800 + 3600 * pr); }
+    let s = 36.6, d = 0.254; while (s < I_SURGE - 0.05) { noise(at(s), 0.09, 0.14 + 0.2 * (s - 36.6) / 1.7, 'bandpass', 2200, 0, M, 0.8); s += d; d = Math.max(0.045, d * 0.82); }
+    const rs = ctx.createBufferSource(); rs.buffer = A.noise; rs.loop = true; const rf = ctx.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.setValueAtTime(300, at(34.4)); rf.frequency.exponentialRampToValueAtTime(8000, at(I_SURGE - 0.05)); const rg = ctx.createGain(); rg.gain.setValueAtTime(0.0001, at(34.4)); rg.gain.exponentialRampToValueAtTime(0.3, at(I_SURGE - 0.06)); rg.gain.setValueAtTime(0.0001, at(I_SURGE - 0.03)); rs.connect(rf); rf.connect(rg); rg.connect(M); rs.start(at(34.4)); rs.stop(at(I_SURGE));
+    tone('sawtooth', 110, 880, at(35.2), 3.0, 0.07, M, 1.5, 3000); }
+  // --- DROP / title slam: kick + sub, crack, power chord, glass bells, electrical surge (the game's own track 1 starts on the same frame)
+  { const s = at(I_SURGE), ds = ctx.createWaveShaper(); ds.curve = distCurve(3.0); const dg = ctx.createGain(); dg.gain.value = 0.5; ds.connect(dg); dg.connect(M); dg.connect(prv);
+    tone('sine', 150, 32, s, 1.0, 1.0, M, 0.001); tone('sine', 52, 30, s, 2.2, 0.8, M, 0.004); noise(s, 0.03, 0.8, 'highpass', 3200, 0, M); noise(s, 2.2, 0.38, 'highpass', 3000, 6000, M, 0.7); noise(s, 1.3, 0.4, 'lowpass', 6000, 200, M, 0.9);
+    for (const f of [55, 82.41, 110, 130.81]) { tone('sawtooth', f, f * 0.99, s, 1.9, 0.14, ds, 0.004, 2400); tone('sawtooth', f * 1.008, f, s, 1.9, 0.1, ds, 0.004, 2400); }
+    tone('sine', 1760, 0, s, 2.8, 0.05, M, 0.003); tone('sine', 2093, 0, s, 2.8, 0.04, M, 0.003); noise(s, 0.4, 0.35, 'bandpass', 3000, 900, S, 1.4); tone('sawtooth', 220, 60, s + 0.04, 0.6, 0.12, S, 0.01, 1600); }
+}
+function introAudioStop(fast) { const ctx = A.ctx; if (!ctx) return; const t = ctx.currentTime; for (const g of [A.iM, A.iS]) if (g) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + (fast ? 0.18 : 0.6)); setTimeout(() => { try { g.disconnect(); } catch (e) { } }, fast ? 400 : 1000); } A.iM = A.iS = null; }
+// ---- flow ----
+function startIntro() {
+  if (state === 'intro') return; initAudio(); clearWorld(); boss = null; clearBossFx(); for (const k in keys) keys[k] = false; mouseDown = false; adsHeld = false;
+  state = 'intro'; INTRO.on = true; INTRO.t = 0; INTRO.key = ''; INTRO.skipping = false; INTRO.last = -1; INTRO.heroOut = null; INTRO.music = false; INTRO.slam = false; INTRO.out = false; drawWeapon = false; SCOPE_EL.style.display = 'none'; showScreen(null);
+  if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); }
+  introCollect(); introActors(); introApplyLight(0); introCamera(0);
+  if (INTRO.boss) { INTRO.boss.root.visible = true; try { renderer.compile(scene, camera); } catch (e) { } INTRO.boss.root.visible = false; }   // warm the boss shaders behind the fade
+  introAudio();
+  const I = $('intro'); I.classList.remove('out'); I.classList.add('on'); $('iCap').classList.remove('show'); $('iCard').classList.remove('show'); $('iSkip').classList.remove('show'); $('iTitle').classList.remove('slam'); const f = $('iFade'); f.style.transition = 'none'; f.style.opacity = '1'; void f.offsetWidth; f.style.transition = 'opacity 1.4s ease'; f.style.opacity = '0';
+}
+function finishIntro(natural) {
+  if (!INTRO.on) return; INTRO.on = false; INTRO.actors.length = 0; INTRO.hero = null;
+  introAudioStop(!natural); introRestore(); resetGame(); state = 'playing'; showScreen(null); for (const k in keys) keys[k] = false;
+  player.pos.set(START[0], START[1], START[2]); player.yaw = -Math.PI / 2; player.pitch = 0;
+  camera.position.set(START[0], START[1] + EYE, START[2]); camera.rotation.set(0, -Math.PI / 2, 0); camera.fov = 75; camera.updateProjectionMatrix();
+  playTrack(1); if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); }
+  const I = $('intro'); $('iCap').classList.remove('show'); $('iCard').classList.remove('show'); $('iSkip').classList.remove('show');
+  const f = $('iFade'); if (natural) { I.classList.remove('on'); f.style.transition = 'none'; f.style.opacity = '1'; } else { f.style.transition = 'opacity .5s ease'; f.style.opacity = '0'; setTimeout(() => { if (state !== 'intro') I.classList.remove('on'); f.style.transition = 'none'; f.style.opacity = '1'; }, 560); }
+  lockPointer();
+}
+function skipIntro() {
+  if (state !== 'intro' || !INTRO.on || INTRO.skipping || INTRO.t < 0.5) return; INTRO.skipping = true; $('iSkip').classList.remove('show'); introAudioStop(true);
+  const f = $('iFade'); f.style.transition = 'opacity .22s ease'; f.style.opacity = '1'; setTimeout(() => finishIntro(false), 240);
+}
+addEventListener('keydown', e => { if (state === 'intro' && ['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(e.code)) { e.preventDefault(); skipIntro(); } });
+addEventListener('pointerdown', () => { if (state === 'intro') skipIntro(); });
+
 // ================= NEON EDITION: settings, menu flow, loading hand-off =================
 let settingsFrom = 'title';
 function applySettings(save) {
   if (A.master) A.master.gain.value = A.muted ? 0 : PREF.vol;
+  if (A.sfx) A.sfx.gain.value = PREF.sfx;
   if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); }
   if (PREF.quality === 'auto') { if (save) applyQuality(0); } else applyQuality(+PREF.quality);
-  $('oSens').textContent = Number(PREF.sens).toFixed(2) + '×'; $('oVol').textContent = Math.round(PREF.vol * 100) + '%'; $('oMus').textContent = Math.round(PREF.music * 100) + '%';
+  $('oSens').textContent = Number(PREF.sens).toFixed(2) + '×'; $('oVol').textContent = Math.round(PREF.vol * 100) + '%'; $('oMus').textContent = Math.round(PREF.music * 100) + '%'; $('oSfx').textContent = Math.round(PREF.sfx * 100) + '%';
   $('oQual').textContent = PREF.quality === 'auto' ? 'Auto · ' + ['High', 'Medium', 'Low', 'Lowest'][POST.quality] : ['High', 'Medium', 'Low'][+PREF.quality];
-  $('sSens').value = PREF.sens; $('sVol').value = PREF.vol; $('sMus').value = PREF.music;
+  $('sSens').value = PREF.sens; $('sVol').value = PREF.vol; $('sMus').value = PREF.music; $('sSfx').value = PREF.sfx;
+  for (const [id, v] of [['tInvert', PREF.invertY], ['tSkip', PREF.skipIntro]]) document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!v));
   document.querySelectorAll('#sQual button').forEach(b => b.classList.toggle('on', b.dataset.q === String(PREF.quality)));
   if (save) savePrefs();
 }
@@ -3290,21 +3628,48 @@ function quitToTitle() {
   Object.assign(G, { wave: 0, level: 0, score: 0, kills: 0, toSpawn: 0, spawnT: 0, intermission: 0, startDelay: 0, shots: 0, hits: 0, heads: 0, played: 0, boss: false, bossPending: 0, bossDefeated: false, cine: null, ending: null, won: false, levelSnap: null });
   for (const w of WDEF) { w.st.mag = w.mag; w.st.res = w.res0; }
   Object.assign(gun, { idx: 0, fireCd: 0, kick: 0, bloom: 0, ads: 0, flashT: 0, recoil: 0, sprint: 0, reloading: false, sw: null, swapK: 0, queued: false, sinceShot: 9, heat: 0 });
-  SCOPE_EL.style.display = 'none'; spawnTitleDisplay(); refreshBest(); showScreen('title'); playTrack(0);
+  SCOPE_EL.style.display = 'none'; spawnTitleDisplay(); refreshBest(); showScreen('title'); LIGHTS.power = 1; playTrack(MENU_TRACK); menuSelect(0, false);
   if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); }
   if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
 }
 $('sSens').addEventListener('input', e => { PREF.sens = +e.target.value; applySettings(true); });
 $('sVol').addEventListener('input', e => { PREF.vol = +e.target.value; applySettings(true); });
 $('sMus').addEventListener('input', e => { PREF.music = +e.target.value; applySettings(true); });
+$('sSfx').addEventListener('input', e => { PREF.sfx = +e.target.value; applySettings(true); }); $('sSfx').addEventListener('change', () => SFX.select());
+document.querySelectorAll('#tInvert button').forEach(b => b.addEventListener('click', () => { PREF.invertY = b.dataset.v === '1'; applySettings(true); SFX.ui(); }));
+document.querySelectorAll('#tSkip button').forEach(b => b.addEventListener('click', () => { PREF.skipIntro = b.dataset.v === '1'; applySettings(true); SFX.ui(); }));
+// ---- v15 main menu: "press any key" gate, keyboard + mouse navigation, hover/select sounds ----
+const MENU_TRACK = 7, mItems = [...document.querySelectorAll('#mItems .mi')]; let menuReady = false, menuSel = 0, menuAt = 0, menuBusy = false;
+function menuSelect(i, snd) { menuSel = (i + mItems.length) % mItems.length; mItems.forEach((b, k) => b.classList.toggle('sel', k === menuSel)); if (snd) SFX.hover(); }
+function unlockMenu() { if (menuReady) return; menuReady = true; menuAt = performance.now(); initAudio(); playTrack(MENU_TRACK, 1.5); SFX.select(); $('title').classList.add('ready'); menuSelect(0, false); }
+function menuAct(act) {
+  if (!menuReady || menuBusy) return;
+  if (act === 'start') { startFromMenu(); } else if (act === 'controls') { SFX.select(); showScreen('controls'); } else if (act === 'settings') { openSettings(); SFX.select(); } else if (act === 'back') { SFX.select(); showScreen('title'); }
+}
+function startFromMenu() {
+  if (menuBusy || state !== 'title') return; initAudio(); if (PREF.skipIntro) { SFX.menuStart(); startGame(); return; }
+  menuBusy = true; SFX.menuStart(); const f = $('iFade'), I = $('intro'); I.classList.add('on'); f.style.transition = 'opacity .6s ease'; f.style.opacity = '1';
+  setTimeout(() => { menuBusy = false; if (state === 'title') startIntro(); else { I.classList.remove('on'); } }, 650);
+}
+mItems.forEach((b, i) => { b.addEventListener('mouseenter', () => { if (menuReady && menuSel !== i) menuSelect(i, true); }); b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => { if (performance.now() - menuAt > 250) menuAct(b.dataset.act); }); });
+document.querySelectorAll('#controls [data-act]').forEach(b => b.addEventListener('click', () => menuAct(b.dataset.act)));
+document.querySelectorAll('#title .btn, #controls .btn, #settings .btn').forEach(b => b.addEventListener('mouseenter', () => { if (menuReady && state === 'title' && !b.classList.contains('mi')) SFX.hover(); }));
+addEventListener('pointerdown', () => { if (state === 'title' && !menuReady) unlockMenu(); });
+addEventListener('keydown', e => {
+  if (state !== 'title' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!menuReady) { if (!['Tab', 'ShiftLeft', 'ShiftRight', 'F5', 'F11', 'F12'].includes(e.code)) { unlockMenu(); if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); } return; }
+  const vis = ['controls', 'settings'].find(s => $(s).classList.contains('show')); if (vis) { if ((e.code === 'Escape' || e.code === 'Backspace') && vis !== 'settings') { e.preventDefault(); menuAct('back'); } return; }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); menuSelect(menuSel + 1, true); } else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); menuSelect(menuSel - 1, true); }
+  else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) { menuAct(mItems[menuSel].dataset.act); } }
+});
 document.querySelectorAll('#sQual button').forEach(b => b.addEventListener('click', () => { PREF.quality = b.dataset.q === 'auto' ? 'auto' : +b.dataset.q; applySettings(true); SFX.ui(); }));
 $('settingsBtn').addEventListener('click', openSettings); $('pSettingsBtn').addEventListener('click', openSettings); $('setBack').addEventListener('click', closeSettings);
 $('quitBtn').addEventListener('click', () => { SFX.ui(); quitToTitle(); }); $('menuBtn').addEventListener('click', () => { SFX.ui(); quitToTitle(); });
 addEventListener('keydown', e => { if (e.code === 'Escape' && $('settings').classList.contains('show')) closeSettings(); });
 // first interaction on the title screen starts the title track (browsers require a gesture before audio)
-addEventListener('pointerdown', () => { if (state === 'title') initAudio(); }, { once: true });
 applySettings(false);
-Object.assign(window.__game, { ready: true, PREF, applySettings, openSettings, closeSettings, quitToTitle, NM, PAL, shards: confetti, tracers, TRACKS, playTrack, musicLevel });
+Object.assign(window.__game, { ready: true, PREF, applySettings, openSettings, closeSettings, quitToTitle, NM, PAL, shards: confetti, tracers, TRACKS, playTrack, musicLevel, INTRO, startIntro, skipIntro, finishIntro, startFromMenu, unlockMenu, menuAct, menuSelect, MENU_TRACK, LIGHTS });
+Object.defineProperty(window.__game, 'menuReady', { get: () => menuReady }); Object.defineProperty(window.__game, 'menuSel', { get: () => menuSel }); Object.defineProperty(window.__game, 'menuBusy', { get: () => menuBusy });
 $('loadMsg').textContent = 'Ready';
 requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('done')));
 
