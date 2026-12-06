@@ -12,35 +12,44 @@ A browser FPS set in a 1980s neon mall, where the display mannequins have powere
 
 [Watch the 30-second trailer](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)
 
-Project Overview
+## Project Overview
 
 An independent project exploring the capabilities of generative AI in software development, interactive entertainment and rapid product prototyping.
 
 I directed the project from initial concept through final polish, using Grok as an AI development collaborator. The project combines cinematic environmental design, creative direction, game mechanics, procedural content generation and automated software testing.
 
-Technical Architecture:
+## AI-Assisted Development Methodology
 
-• Frontend: HTML5, CSS and JavaScript
+The project explores a human-directed, AI-assisted approach to software development, using Grok as a development collaborator throughout the product lifecycle, from initial concept through final polish.
 
-• 3D Rendering: Three.js and WebGL
+The development methodology encompasses:
 
-• Enemy Navigation: A* pathfinding
+- **Concept Development:** Establishing the creative vision, visual aesthetic, game mechanics and overall user experience.
+- **Requirements Definition:** Translating creative objectives into functional and technical specifications.
+- **Iterative Development:** Breaking complex development objectives into manageable tasks and refining AI-generated implementations through iterative feedback.
+- **Visual and Functional Evaluation:** Assessing environmental design, spatial coherence, animation, gameplay mechanics, audio integration and overall user experience.
+- **Problem-Solving and Debugging:** Identifying technical and functional issues, directing corrective iterations and evaluating proposed solutions.
+- **Testing and Validation:** Incorporating automated testing to evaluate gameplay functionality, navigation, collision detection and runtime stability.
+- **Product Refinement:** Balancing creative ambition, technical feasibility, performance and usability to deliver a complete, playable browser-based product.
 
-• Audio: Real-time procedural synthesis using the Web Audio API
+The project demonstrates how human creative direction, critical evaluation and structured problem-solving can be combined with generative AI to develop a functional software product.
 
-• Visual Assets: Procedurally generated textures
+## Technical Architecture
 
-• Build System: Python
+- **Frontend:** HTML5, CSS and JavaScript
+- **3D Rendering:** Three.js and WebGL
+- **Enemy Navigation:** A* pathfinding
+- **Audio:** Real-time procedural synthesis using the Web Audio API
+- **Visual Assets:** Procedurally generated textures
+- **Build System:** Python
+- **Automated Testing:** Node.js, Playwright and headless Chrome
+- **Deployment:** GitHub Pages and standalone HTML
 
-• Automated Testing: Node.js, Playwright and headless Chrome
-
-• Deployment: GitHub Pages and standalone HTML
-
-Testing and Validation:
+## Testing and Validation
 
 The automated test suite covers gameplay mechanics, spatial navigation, collision detection, environmental consistency, level progression, boss behavior and runtime stability.
 
-The completed build passes 160 automated tests in headless Chrome.
+**Validation Result: 160 automated tests passed in headless Chrome.**
 
 ## Features
 
