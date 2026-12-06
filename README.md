@@ -55,7 +55,7 @@ The automated test suite covers gameplay mechanics, spatial navigation, collisio
 
 - Three-story 1980s neon mall, about 25,000 m² on the ground floor
 - Six neon energy weapons
-- Mannequins shatter into neon shards — no gore
+- Mannequins shatter into neon shards (no gore)
 - A* pathfinding
 - A giant mannequin final boss with three phases
 - Original procedurally synthesized darksynth soundtrack and Web Audio sound effects
