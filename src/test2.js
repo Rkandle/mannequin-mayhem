@@ -1,10 +1,12 @@
 const { chromium } = require('playwright-core');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
 let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fail++; };
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
-  await p.goto('file:///workspace/mall-fps-neon/index.html', { timeout: 120000 }); await p.waitForFunction(() => window.__game && __game.ready, null, { timeout: 120000 });
+  await p.goto('file://' + path.join(ROOT, 'index.html'), { timeout: 120000 }); await p.waitForFunction(() => window.__game && __game.ready, null, { timeout: 120000 });
   const T = await p.evaluate(() => { const t = $ => document.getElementById($).textContent; const meta = document.querySelector('meta[name="author"]'); return { title: t('title'), over: t('over'), hud: t('hud'), dmg: getComputedStyle(document.getElementById('dmg')).backgroundImage, loadingDone: document.getElementById('loading').classList.contains('done'), page: document.documentElement.outerHTML, docTitle: document.title, author: meta ? meta.content : '' }; });
   await p.evaluate(() => { __game.manual = true; window.__noAutoQ = true; });
   const R = await p.evaluate(() => {

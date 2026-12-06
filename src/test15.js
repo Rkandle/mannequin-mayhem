@@ -1,7 +1,9 @@
 // v15 tests: main menu + intro cinematic. Run:  node src/test15.js
 const { chromium } = require('playwright-core');
 let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fail++; };
-const URL = 'file:///workspace/mall-fps-neon/' + (process.argv[2] || 'index.html');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html');
 (async () => {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await b.newContext({ viewport: { width: 960, height: 540 } }); const p = await ctx.newPage();
