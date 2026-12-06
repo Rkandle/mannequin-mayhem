@@ -209,6 +209,35 @@ function introAudio() {
     tone('sine', 150, 32, s, 1.0, 1.0, M, 0.001); tone('sine', 52, 30, s, 2.2, 0.8, M, 0.004); noise(s, 0.03, 0.8, 'highpass', 3200, 0, M); noise(s, 2.2, 0.38, 'highpass', 3000, 6000, M, 0.7); noise(s, 1.3, 0.4, 'lowpass', 6000, 200, M, 0.9);
     for (const f of [55, 82.41, 110, 130.81]) { tone('sawtooth', f, f * 0.99, s, 1.9, 0.14, ds, 0.004, 2400); tone('sawtooth', f * 1.008, f, s, 1.9, 0.1, ds, 0.004, 2400); }
     tone('sine', 1760, 0, s, 2.8, 0.05, M, 0.003); tone('sine', 2093, 0, s, 2.8, 0.04, M, 0.003); noise(s, 0.4, 0.35, 'bandpass', 3000, 900, S, 1.4); tone('sawtooth', 220, 60, s + 0.04, 0.6, 0.12, S, 0.01, 1600); }
+  // --- carry the drop through the title hold: pad sustain + 118 BPM Future Club groove (the slam chord decays by ~2 s and would otherwise leave a hole)
+  { const st = 60 / 118 / 4, end = I_END, chs = [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], bass = [0, 0, 12, 0, 0, 12, 0, 12, 0, 0, 12, 0, 12, 0, 7, 12];
+    const degOf = (cr, q) => { const third = q === 'm' ? 3 : 4, low = cr > 6 ? 12 : 0; return { root: 57 - 24 + cr - low, third, cr, low }; };
+    for (let bar = 0; I_SURGE + bar * st * 16 < end; bar++) {
+      const tBar = I_SURGE + bar * st * 16, { root, third } = degOf(...chs[bar % 4]);
+      const p0 = bar === 0 ? I_SURGE + 0.8 : tBar - 0.08, p1 = Math.min(tBar + st * 16 + 0.12, end);
+      if (p1 <= p0) break;
+      const pg = ctx.createGain(); pg.connect(M); pg.connect(prv);
+      pg.gain.setValueAtTime(0.0001, at(p0)); pg.gain.linearRampToValueAtTime(0.022, at(p0 + (bar === 0 ? 0.7 : 0.12)));
+      pg.gain.setValueAtTime(0.022, at(Math.max(p0 + (bar === 0 ? 0.7 : 0.12), p1 - 0.18))); pg.gain.linearRampToValueAtTime(0.0001, at(p1));
+      for (const iv of [0, third, 7, 12]) {
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2000; lp.connect(pg);
+        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(root + 12 + iv);
+        const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = mtof(root + 12 + iv) * 1.007;
+        o.connect(lp); o2.connect(lp); o.start(at(p0)); o2.start(at(p0)); o.stop(at(p1) + 0.05); o2.stop(at(p1) + 0.05);
+      }
+      const sub = ctx.createOscillator(); sub.type = 'sine'; sub.frequency.value = mtof(root); sub.connect(pg); sub.start(at(p0)); sub.stop(at(p1) + 0.05);
+    }
+    for (let k = 1; I_SURGE + k * st < end - 0.04; k++) {
+      const s = at(I_SURGE + k * st), step = k % 16, { root, third, cr, low } = degOf(...chs[Math.floor(k / 16) % 4]);
+      if (step % 4 === 0) { tone('sine', 150, 42, s, 0.16, 0.72, M, 0.002); noise(s, 0.01, 0.24, 'highpass', 4500, 0, M); tone('square', 60, 40, s, 0.05, 0.18, M, 0.002, 300); }
+      if (step === 4 || step === 12) { noise(s, 0.2, 0.48, 'bandpass', 1700, 0, M, 0.8); tone('triangle', 190, 130, s, 0.1, 0.3, M); noise(s, 0.12, 0.24, 'highpass', 1500, 0, M); }
+      if (step % 4 === 2) noise(s, 0.07, 0.13, 'highpass', 7500, 0, M);
+      if (step % 2 === 1) noise(s, 0.02, 0.04, 'highpass', 9000, 0, M);
+      const bp = bass[step]; if (bp >= 0) { const n = root + bp; tone('sawtooth', mtof(n), 0, s, st * 0.9, 0.16, M, 0.003, 1700); tone('square', mtof(n - 12), 0, s, st * 0.9, 0.11, M, 0.003, 320); }
+      const n = 57 + cr - low + [0, third, 7, 12, 12 + third][[0, 1, 2, 1, 2, 1, 0, 1][k % 8]] + 12;
+      tone('square', mtof(n), 0, s, st * 0.75, 0.035, M, 0.002, 2800);
+    }
+  }
 }
 function introAudioStop(fast) { const ctx = A.ctx; if (!ctx) return; const t = ctx.currentTime; for (const g of [A.iM, A.iS]) if (g) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + (fast ? 0.18 : 0.6)); setTimeout(() => { try { g.disconnect(); } catch (e) { } }, fast ? 400 : 1000); } A.iM = A.iS = null; }
 // ---- flow ----
