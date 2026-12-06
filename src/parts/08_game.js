@@ -319,7 +319,7 @@ function restartLevel(noLock) {
   if (!noLock) lockPointer();
 }
 const getBest = () => { try { return +localStorage.getItem('mmneon_best') || 0; } catch (e) { return 0; } }, setBest = v => { try { localStorage.setItem('mmneon_best', v); } catch (e) { } };
-function showScreen(id) { for (const s of ['title', 'pause', 'over', 'settings']) $(s).classList.toggle('show', s === id); $('hud').classList.toggle('show', state === 'playing' || state === 'paused'); }
+function showScreen(id) { for (const s of ['title', 'controls', 'pause', 'over', 'settings']) $(s).classList.toggle('show', s === id); $('hud').classList.toggle('show', state === 'playing' || state === 'paused'); }
 function lockPointer() { const el = renderer.domElement; if (!el.requestPointerLock) return; try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => toast('CLICK THE SCREEN TO CAPTURE THE MOUSE')); } catch (e) { } }
 function startGame(noLock) { initAudio(); playTrack(1); resetGame(); state = 'playing'; showScreen(null); if (!noLock) lockPointer(); }
 function pauseGame() { if (state !== 'playing') return; state = 'paused'; mouseDown = false; adsHeld = false; for (const k in keys) keys[k] = false; SCOPE_EL.style.display = 'none'; showScreen('pause'); if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); } }
@@ -342,7 +342,7 @@ function gameOver(win) {
   $('bestLine').textContent = 'Wave ' + Math.max(G.wave, 1) + '  ·  Best score ' + fmt(best); $('newBest').classList.toggle('on', G.score > prevBest && G.score > 0);
   showScreen('over'); if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
 }
-$('playBtn').addEventListener('click', () => startGame()); $('againBtn').addEventListener('click', () => { if (G.won) startGame(); else restartLevel(); }); $('resumeBtn').addEventListener('click', () => resumeGame());
+$('againBtn').addEventListener('click', () => { if (G.won) startGame(); else restartLevel(); }); $('resumeBtn').addEventListener('click', () => resumeGame());
 renderer.domElement.addEventListener('click', () => { if (state === 'playing' && document.pointerLockElement !== renderer.domElement) lockPointer(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== renderer.domElement && state === 'playing') pauseGame(); });
 addEventListener('keydown', e => {
@@ -364,7 +364,7 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; adsHeld = false; });
 addEventListener('mousemove', e => { if (state !== 'playing' || document.pointerLockElement !== renderer.domElement) return;
   const sens = 0.0022 * PREF.sens * Math.tan(camera.fov * Math.PI / 360) / Math.tan(37.5 * Math.PI / 180), mx = clamp(e.movementX || 0, -300, 300), my = clamp(e.movementY || 0, -300, 300);
-  player.yaw -= mx * sens; player.pitch = clamp(player.pitch - my * sens, -1.5, 1.5); mouseDX += mx; mouseDY += my; });
+  player.yaw -= mx * sens; player.pitch = clamp(player.pitch - my * sens * (PREF.invertY ? -1 : 1), -1.5, 1.5); mouseDX += mx; mouseDY += my; });
 addEventListener('mousedown', e => { if (state !== 'playing') return; if (e.button === 0) { mouseDown = true; gun.queued = true; gun.queuedT = 0.25; } if (e.button === 2) adsHeld = true; });
 addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; if (e.button === 2) adsHeld = false; });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -448,8 +448,10 @@ function step(dt, noRender) {
     for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.dead) e.update(dt); } separateMannequins(); if (!G.cine) collidePlayerMannequins();
     updateWaves(dt); updatePickups(dt); updateNades(dt); updateHUD(dt); drawMinimap(); updateLights(dt, G.time, player.pos);
   } else if (state === 'title') {
-    const t = G.time, x = -62 + Math.sin(t * 0.05) * 14; camera.position.set(x, 1.75 + Math.sin(t * 0.3) * 0.1, -5 + Math.sin(t * 0.09) * 2.5); camera.lookAt(0, 2.6 + Math.sin(t * 0.13) * 0.5, 2 + Math.sin(t * 0.07) * 4);
-    if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); } drawWeapon = false; for (const e of enemies) e.update(dt); updateLights(dt, G.time, camera.position);
+    // v15 menu backdrop: a slow aerial drift over the food-court atrium at night (carousel, three balcony rings, a few mannequins)
+    const t = G.time; camera.position.set(103 + Math.sin(t * 0.043) * 5, 11.6 + Math.sin(t * 0.071) * 0.7, 16 + Math.sin(t * 0.05) * 2.2); camera.lookAt(89 + Math.sin(t * 0.037) * 4, 3.3, -1.5 + Math.sin(t * 0.061) * 2.5);
+    if (camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); } drawWeapon = false; for (const e of enemies) e.update(dt); updateLights(dt, G.time, camera.position);
+  } else if (state === 'intro') { introUpdate(dt);
   } else if (state === 'over') { updateLights(dt, G.time, player.pos); }
   if (state !== 'paused') { updateDebris(dt); updateParticles(dt); updateBooms(dt); }
   if (state === 'paused' || state === 'over') drawWeapon = false; else if (state === 'playing') { }
@@ -457,9 +459,13 @@ function step(dt, noRender) {
 }
 function refreshBest() { const b = getBest(); $('bestTitle').textContent = b ? 'Best score  ' + b.toLocaleString('en-US') : ''; }
 refreshBest();
-function spawnTitleDisplay() { G.wave = 1; for (const [x, z, y] of [[-46, 2.4, 0], [-39, -2.8, 0], [-33, 5.8, 0], [-26, -5.5, 0], [-18, 3.5, 0], [-52, -4, 0], [-10, -3, 0], [-2, 6, 0]]) { const e = spawnEnemy(true, [x, y, z]); if (e) e.wakeTimer = 1e9; } G.wave = 0; }
+function spawnTitleDisplay() {   // a few mannequins standing around the food-court floor, in view of the menu camera
+  G.wave = 1; let n = 0;
+  for (let k = 0; k < 90 && n < 9; k++) { const x = 80 + (k * 37) % 22, z = ((k * 53) % 20) - 9; if (Math.hypot(x - CAR_X, z) < 8 || blocked(x, z, 0, 1.9, 0.55)) continue; const e = spawnEnemy(true, [x, 0, z]); if (e) { e.wakeTimer = 1e9; e.wakeDist = 0; n++; } }
+  G.wave = 0;
+}
 spawnTitleDisplay();
-updateWeaponList(); camera.position.set(-62, 1.75, -4); frame();
+updateWeaponList(); camera.position.set(103, 11.6, 16); camera.lookAt(89, 3.3, -1.5); camera.fov = 58; camera.updateProjectionMatrix(); frame();
 // test / debug hooks
 window.__game = {
   startGame, pauseGame, resumeGame, restartLevel, snapshotLevel, get levelSnap() { return G.levelSnap; }, step, doRender, applyQuality, selectWeapon, startReload, explode, fire: () => fire(curW(), curW().st),

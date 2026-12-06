@@ -7,7 +7,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const $ = id => document.getElementById(id);
 // NEON EDITION: shared palette + player preferences (persisted)
 const NEON_COLS = [0xff3fb4, 0x3ff0ff, 0xffd84a, 0xa66bff, 0x6dff8a, 0xff8a3a];
-const PREF = Object.assign({ sens: 1, vol: 0.85, music: 0.8, quality: 'auto' }, (() => { try { return JSON.parse(localStorage.getItem('mmneon_prefs') || '{}') || {}; } catch (e) { return {}; } })());
+const PREF = Object.assign({ sens: 1, vol: 0.85, music: 0.8, sfx: 1, quality: 'auto', invertY: false, skipIntro: false }, (() => { try { return JSON.parse(localStorage.getItem('mmneon_prefs') || '{}') || {}; } catch (e) { return {}; } })());
 function savePrefs() { try { localStorage.setItem('mmneon_prefs', JSON.stringify(PREF)); } catch (e) { } }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });

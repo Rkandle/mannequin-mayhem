@@ -18,7 +18,7 @@ function initAudio() {
   const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
   comp.connect(lim); lim.connect(ctx.destination);
   A.master = ctx.createGain(); A.master.gain.value = A.muted ? 0 : PREF.vol; A.master.connect(comp);
-  A.sfx = ctx.createGain(); A.sfx.gain.value = 1.0; A.sfx.connect(A.master);
+  A.sfx = ctx.createGain(); A.sfx.gain.value = PREF.sfx; A.sfx.connect(A.master);
   A.music = ctx.createGain(); A.music.gain.value = musicLevel(); A.music.connect(A.master);
   // sfx reverb (large indoor atrium) + slapback
   A.rev = ctx.createConvolver(); A.rev.buffer = makeIR(ctx, 2.8, 2.6, 0.55); A.revG = ctx.createGain(); A.revG.gain.value = 0.85; A.rev.connect(A.revG); A.revG.connect(A.master);
@@ -33,7 +33,7 @@ function initAudio() {
   A.old = []; A.cur = null; playTrack(A.wantTrack != null ? A.wantTrack : 0, 0.8);
   setInterval(musicTick, 40);
 }
-function musicLevel() { return (state === 'paused' || state === 'over' ? 0.1 : 0.26) * PREF.music; }
+function musicLevel() { if (state === 'intro' && !INTRO.music) return 0; return (state === 'paused' || state === 'over' ? 0.1 : 0.26) * PREF.music; }
 function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
 function tone(type, f0, f1, t, dur, peak, dest, attack = 0.003, cutoff = 0) {
   const ctx = A.ctx, o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -170,6 +170,9 @@ const SFX = {
   ok() { return A.ctx && !A.muted; },
   shot(id) { blaster(id); },
   ui() { if (!this.ok()) return; const t = A.ctx.currentTime; tone('sine', 1100, 1650, t, .05, .07, null, .002); },
+  hover() { if (!this.ok()) return; const t = A.ctx.currentTime; tone('triangle', 520, 780, t, .07, .09, null, .003, 3200); tone('sine', 1560, 1560, t + .02, .05, .03, null, .002); },
+  select() { if (!this.ok()) return; const t = A.ctx.currentTime; [523.25, 784, 1046.5].forEach((f, i) => tone('square', f, 0, t + i * .05, .09, .06, null, .002, 3600)); noise(t, .16, .1, 'bandpass', 1500, 4200, null, 1.4); },
+  menuStart() { if (!this.ok()) return; const t = A.ctx.currentTime; tone('sawtooth', 110, 880, t, .7, .1, null, .02, 2400); tone('sine', 80, 38, t, .6, .5, null, .004); noise(t, .9, .22, 'highpass', 800, 6000, null, .8); [392, 523.25, 659.25, 784].forEach((f, i) => tone('square', f, 0, t + .1 + i * .07, .2, .05, null, .002, 3000)); },
   casing(d) { if (!this.ok()) return; const t = A.ctx.currentTime + d, f = rand(3200, 5200); for (let k = 0; k < 3; k++) tone('sine', f * (1 + k * .08), f * .96, t + k * (.07 + k * .05), .05, .09 / (k + 1), null, 0.001); },
   thoomp() { if (!this.ok()) return; initBlasters(); const ctx = A.ctx, t = ctx.currentTime + .004, pv = rand(.95, 1.05), bus = shotBus({ rev: .6, slap: .38 }, .95);
     // artillery launch: heavy crack, deep folded boom, low-mid blast, harmonics + sub, rolling thunder
@@ -227,7 +230,9 @@ const TRACKS = [
   { name: 'Mezzanine Black Ice', bpm: 142, key: 48, keyName: 'C minor', chords: [[0, 'm'], [8, 'M'], [5, 'm'], [7, 'm']], bass: 'straight', arp: [0, 2, 4, 2, 1, 3, 1, 2], lead: 'bell', seed: 59, dist: 4 },
   { name: 'Closing Time Protocol', bpm: 150, key: 55, keyName: 'G minor', chords: [[0, 'm'], [1, 'M'], [8, 'M'], [7, 'M']], bass: 'gallop', arp: [0, 1, 2, 1, 3, 1, 2, 1], lead: 'super', seed: 71, dist: 7, fills: true },
   // boss: darker, heavier darksynth (phrygian i - bII - VI - v, overdriven rolling bass, low drone, minor-2nd stabs); starts two bars before the drop
-  { name: 'Colossus (Final Display)', bpm: 108, key: 49, keyName: 'C# phrygian', chords: [[0, 'm'], [1, 'M'], [8, 'M'], [7, 'm']], bass: 'roll', arp: [0, 1, 2, 4, 2, 1, 3, 1], lead: 'dist', seed: 97, dist: 10, fills: true, boss: true, startBar: 6 }
+  { name: 'Colossus (Final Display)', bpm: 108, key: 49, keyName: 'C# phrygian', chords: [[0, 'm'], [1, 'M'], [8, 'M'], [7, 'm']], bass: 'roll', arp: [0, 1, 2, 4, 2, 1, 3, 1], lead: 'dist', seed: 97, dist: 10, fills: true, boss: true, startBar: 6 },
+  // v15 main-menu music: slow, warm darksynth (Bb minor, 98 BPM, bell lead over a straight bass). Index 7, never used by a level.
+  { name: 'Neon Arcade Lobby', bpm: 98, key: 46, keyName: 'Bb minor', chords: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], bass: 'straight', arp: [0, 2, 1, 3, 2, 4, 1, 3], lead: 'bell', seed: 113, dist: 2.2, title: true, menu: true }
 ];
 function mulberry(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function compose(tr) {
@@ -265,7 +270,7 @@ function playTrack(i, fade = 2.5) {
 }
 function musicTick() {
   if (!A.ctx) return; const now = A.ctx.currentTime;
-  for (const st of [A.cur, ...A.old]) { if (!st) continue; while (st.next < now - 0.03) { st.next += st.s16; st.step++; } /* skip past a main-thread hitch instead of bursting late notes */ while (st.next < now + 0.35) { if (!A.muted && !(st.endAt && st.next > st.endAt)) { try { schedule(st, st.step, st.next); } catch (e) { } } st.next += st.s16; st.step++; } }
+  for (const st of [A.cur, ...A.old]) { if (!st) continue; while (st.next < now - 0.03) { st.next += st.s16; st.step++; } /* skip past a main-thread hitch instead of bursting late notes */ while (st.next < now + 0.35) { if (!A.muted && !(state === 'intro' && !INTRO.music) && !(st.endAt && st.next > st.endAt)) { try { schedule(st, st.step, st.next); } catch (e) { A.lastErr = e.message + " @" + st.i; } } st.next += st.s16; st.step++; } }
   if (A.old.length) A.old = A.old.filter(o => { if (now > o.endAt + 1) { try { o.out.disconnect(); o.revS.disconnect(); o.gateS.disconnect(); } catch (e) { } return false; } return true; });
 }
 function saw(f, t, dur, peak, dest, cut, det = 0, atk = 0.005) { tone('sawtooth', f, 0, t, dur, peak, dest, atk, cut); if (det) tone('sawtooth', f * Math.pow(2, det / 1200), 0, t, dur, peak * .8, dest, atk, cut); }

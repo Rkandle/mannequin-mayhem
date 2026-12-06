@@ -216,7 +216,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
   ok(N.tracers >= 1, 'firing spawns neon tracers: ' + N.tracers);
   ok(JSON.stringify(N.q2) === '[2,false,false]' && N.q0[1] === true && N.q0[2] === true, 'quality low/high reversible ' + JSON.stringify([N.q2, N.q0]));
   { const L6 = N.tracks.slice(0, 6); ok(L6.length === 6 && new Set(L6.map(t => t.bpm)).size === 6 && new Set(L6.map(t => t.key)).size === 6, '6 level tracks w/ distinct BPM & key'); ok(L6.every(t => t.bpm >= 110 && t.bpm <= 150), 'level track tempos 110-150 BPM'); }
-  ok(N.tracks.length === 7 && N.tracks[6].lead === 'dist' && !N.tracks.slice(0, 6).some(t => t.key === N.tracks[6].key), 'separate boss track: ' + JSON.stringify(N.tracks[6]));
+  ok(N.tracks.length === 8 && N.tracks[6].lead === 'dist' && !N.tracks.slice(0, 6).some(t => t.key === N.tracks[6].key), 'separate boss track (index 6) + v15 menu track (index 7): ' + JSON.stringify(N.tracks[6]));
   ok(JSON.stringify(N.lv) === '[1,1,2,2,3,3,5,5,5]', 'levelOf mapping ' + JSON.stringify(N.lv));
   ok(!N.hasCtx || N.trackAfterWave3 === 2, 'wave 3 => level 2 track (' + N.trackAfterWave3 + ', ctx=' + N.hasCtx + ')');
   const words = /\b(kill|kills|killed|blood|gore|dead|death|die|murder|corpse|gun|guns|confetti|disco|glitter|pop|pops|toy|toys|blaster|blasters|party)\b/i;
@@ -306,7 +306,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
         const w = g.WDEF[g.gun.idx]; if (w.st.mag + w.st.res === 0) { const nx = order.find(i => g.WDEF[i].st.mag + g.WDEF[i].st.res > 0); if (nx != null) g.selectWeapon(nx); }
         g.step(1 / 60, true); minHp = Math.min(minHp, P.health); }
       g.setMouse(false); out.fight = { won: !!g.G.won, secs: +(t / 60).toFixed(1), minHp: Math.round(minHp), state: g.state, broken: bb.stats.broken, stats: bb.stats, hitsTaken: g.G.bossHits || 0, shots: g.G.shots, attempt: attempt + 1 };
-      if (out.fight.won && out.fight.minHp > 0 && out.fight.broken >= 7) break;
+      if (out.fight.won && out.fight.minHp > 0 && out.fight.broken >= 7 && out.fight.secs < 300) break;
     }
     // boss vs carousel and other large food-court props
     fresh(); g.startBoss(); const bp2 = g.boss; run(60 * 8); bp2.state = 'fight'; g.G.cine = null; bp2.act = null; bp2.cd = 1e9;
@@ -423,7 +423,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
   ok(V.bridgeCells > 20 && V.bridgeFreeCells.length === 0, `boss nav: no path ever touches an overpass (${V.bridgeCells} bridge-deck targets on every floor, paths through them: ${V.bridgeFreeCells.length})`);
   ok(V.paths.nPaths > 400 && V.paths.badNodes === 0 && V.paths.floorNodes === 0, `boss nav: ${V.paths.nPaths} sampled paths across the whole mall, 0 nodes on an overpass (${V.paths.badNodes}), all on the floor they belong to`);
   ok(V.mannequinBridge.crosses && V.playerOnBridge > 5.4, 'overpasses stay walkable for regular mannequins and the player: ' + JSON.stringify([V.mannequinBridge, V.playerOnBridge]));
-  ok(V.scale.H > 4.7 && V.scale.H < 4.85 && V.scale.R > 0.7 && V.scale.R < 0.9 && V.scale.H > V.scale.mannequinH * 2 && V.scale.trailer === 7.6, 'boss is the largest height that still clears the 4.85 m bridge fascia, and still reads as a giant (2.6× a regular mannequin); trailer march keeps 7.6: ' + JSON.stringify(V.scale));
+  ok(V.scale.H > 4.7 && V.scale.H < 4.85 && V.scale.R > 0.7 && V.scale.R < 0.9 && V.scale.H > V.scale.mannequinH * 2 && V.scale.trailer === 2.6 && V.scale.trailer === V.scale.S, 'boss is the largest height that still clears the 4.85 m bridge fascia, still reads as a giant (2.6× a regular mannequin), and the trailer march uses the same 2.6 scale: ' + JSON.stringify(V.scale));
   ok(Object.values(V.reach).every(v => v === 'ok'), 'boss reaches every representative ground-floor point, including both wings, the spine, and under-bridge corridors: ' + JSON.stringify(V.reach));
   ok(V.headroom.fits[0] && !V.headroom.fits[1] && !V.headroom.fits[2] && Object.values(V.reachOther).every(v => v !== 'ok'), 'upper floors / overpasses stay off the boss graph (stairs pinch at the landing; it stays on the ground floor): ' + JSON.stringify([V.headroom, V.reachOther]));
   for (const S of [V.simBalcony, V.simWest, V.simNorth, V.simGround, V.simNear]) {
