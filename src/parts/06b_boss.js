@@ -18,11 +18,55 @@ const addMat = (hex, op) => new THREE.MeshBasicMaterial({ color: new THREE.Color
 const BOSS_HUD = { el: () => $('bossHud'), fill: () => $('bossFill'), ph: () => $('bossPhase'), card: () => $('bossCard'), warn: () => $('bossWarn') };
 let bossWarnT = 0;
 function bossWarn(t) { const w = BOSS_HUD.warn(); if (!w) return; w.textContent = t; w.style.opacity = '1'; bossWarnT = 1.6; }
+// ---- boss navigation: its own A* grid (same 2 m cells as the mannequin grid), sized to the boss's BODY ----
+// It is 14 m tall, so it only fits where nothing solid hangs inside its height and footprint: that means the ground floor of the open atrium. Upper floors have no headroom
+// (5.6 + 14 m > the 16.8 m roof), balconies / wing ceilings / bridge decks / bridge railings are all "solid within its height", and the bridges (x 40-46, 128-134 ...) seal the
+// atrium into pockets. Overpasses are therefore never boss-walkable (also excluded explicitly below); the player and ordinary mannequins keep using NAVC / navPath unchanged.
+const BOSS_R = 0.3 * BOSS.S, BOSS_H = 1.85 * BOSS.S, BOSS_NAV_R = BOSS_R + 0.35, BOSS_STEP = 0.85;   // it steps over anything lower than 0.85 m (tables, chairs, benches); everything taller blocks it
+const BOSS_WALK = 3.3, BOSS_ACC = 0.85, BOSS_DEC = 1.5, BOSS_TURN = 0.6, BOSS_STRIDE = 5.2;           // m/s (player walks 5.0, sprints 8.2), m/s^2, m/s^2, rad/s, m per footfall
+const bossFitsLevel = lv => lv >= 0 && lv < FLOORS.length && FLOORS[lv] + BOSS_H < CEIL - 0.1;
+const isOverpassCell = (x, z, lv) => { if (!(lv > 0) || !BRIDGES[lv]) return false; for (const b of BRIDGES[lv]) if (x > b[0] - 1 && x < b[1] + 1 && Math.abs(z) <= VZ + 0.5) return true; return false; };
+// does a boss body of radius r standing on the ground floor at (x,z) overlap anything solid? (carousel, walls, kiosks, pillars, storefronts, railings/glass, ramps, anything overhead within its 14 m)
+function bossBlockedAt(x, z, r) {
+  if (Math.hypot(x - CAR_X, z) < r + CAR_R) return true;
+  const n = gather(x, z, r); for (let i = 0; i < n; i++) { const s = NEAR[i]; if (s.maxY > BOSS_STEP && s.minY < BOSS_H && overl(s, x, z, r)) return true; }
+  return false;
+}
+const BN = { c: [0, 1, 2].map(() => new Uint8Array(NNX * NNZ)), e: [0, 1, 2].map(() => new Int8Array(NNX * NNZ * 8)), g: new Float32Array(NNX * NNZ), from: new Int32Array(NNX * NNZ), mark: new Int32Array(NNX * NNZ), stamp: 0 };
+function bossNavFree(lv, ix, iz) {
+  if (!bossFitsLevel(lv) || ix < 0 || iz < 0 || ix >= NNX || iz >= NNZ) return false; const k = iz * NNX + ix, c = BN.c[lv];
+  if (!c[k]) { const x = NX0 + (ix + .5) * NAVS, z = NZ0 + (iz + .5) * NAVS, y0 = FLOORS[lv]; c[k] = (isOverpassCell(x, z, lv) || bossBlockedAt(x, z, BOSS_NAV_R) || Math.abs(groundAt(x, z, y0, 0.3) - y0) > 0.25) ? 2 : 1; } return c[k] === 1;
+}
+function bossNavEdge(lv, cx, cz, dx, dz) {
+  const d = (dz + 1) * 3 + dx + 1, k = (cz * NNX + cx) * 8 + (d > 4 ? d - 1 : d), c = BN.e[lv];
+  if (!c[k]) { const x = NX0 + (cx + .5) * NAVS, z = NZ0 + (cz + .5) * NAVS; let ok = 1; for (const t of [0.25, 0.5, 0.75]) if (bossBlockedAt(x + dx * NAVS * t, z + dz * NAVS * t, BOSS_R + 0.15)) { ok = 2; break; } c[k] = ok; } return c[k] === 1;
+}
+function bossNearest(lv, ix, iz, R = 12) { if (bossNavFree(lv, ix, iz)) return [ix, iz]; for (let r = 1; r <= R; r++) { let best = null, bd = 1e9; for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; if (bossNavFree(lv, ix + dx, iz + dz)) { const d = dx * dx + dz * dz; if (d < bd) { bd = d; best = [ix + dx, iz + dz]; } } } if (best) return best; } return null; }
+// A* from (ax,az) toward (bx,bz) over boss-walkable cells of floor `lv`. Returns an array of V3 nodes (y = floor height) with .reached = true when the target cell itself was reached;
+// if the target is unreachable (other pocket, upper floor, ...) it returns the path to the reachable cell closest to it (reached = false). null = boss has no foothold on this floor.
+function bossNavPath(lv, ax, az, bx, bz) {
+  if (!bossFitsLevel(lv)) return null; const A = navCell(ax, az), B = navCell(bx, bz); const a = bossNearest(lv, A[0], A[1]); if (!a) return null;
+  const gx0 = clamp(B[0], 0, NNX - 1), gz0 = clamp(B[1], 0, NNZ - 1), gnear = bossNearest(lv, gx0, gz0, 3), goal = gnear ? gnear[1] * NNX + gnear[0] : -1;
+  const start = a[1] * NNX + a[0]; BN.stamp++; const heap = [[0, start]]; BN.g[start] = 0; BN.from[start] = -1; BN.mark[start] = BN.stamp; let found = false, iters = 0, bestK = start, bestH = 1e9;
+  const push = (n) => { heap.push(n); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let m = i; const c1 = 2 * i + 1, c2 = c1 + 1; if (c1 < heap.length && heap[c1][0] < heap[m][0]) m = c1; if (c2 < heap.length && heap[c2][0] < heap[m][0]) m = c2; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t; };
+  while (heap.length && iters++ < 9000) {
+    const [, cur] = pop(); const cx = cur % NNX, cz = (cur / NNX) | 0; const hh = (cx - gx0) * (cx - gx0) + (cz - gz0) * (cz - gz0); if (hh < bestH) { bestH = hh; bestK = cur; } if (cur === goal) { found = true; bestK = cur; break; }
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue; const nx = cx + dx, nz = cz + dz; if (!bossNavFree(lv, nx, nz) || !bossNavEdge(lv, cx, cz, dx, dz)) continue; if (dx && dz && (!bossNavFree(lv, cx + dx, cz) || !bossNavFree(lv, cx, cz + dz))) continue;
+      const k = nz * NNX + nx, ng = BN.g[cur] + (dx && dz ? 1.414 : 1); if (BN.mark[k] === BN.stamp && BN.g[k] <= ng) continue; BN.mark[k] = BN.stamp; BN.g[k] = ng; BN.from[k] = cur;
+      const hx = Math.abs(nx - gx0), hz = Math.abs(nz - gz0); push([ng + (hx + hz) + (1.414 - 2) * Math.min(hx, hz), k]);
+    }
+  }
+  const out = []; for (let k = bestK; k !== -1; k = BN.from[k]) out.push(new V3(NX0 + ((k % NNX) + .5) * NAVS, FLOORS[lv], NZ0 + (((k / NNX) | 0) + .5) * NAVS)); out.reverse(); out.reached = found; return out;
+}
+function bossLineFree(x0, z0, x1, z1, r) { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.8); for (let i = 1; i <= n; i++) { const u = i / n; if (bossBlockedAt(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, r)) return false; } return true; }
 class Boss extends Mannequin {
   constructor(x, z) {
     super(x, 0, z, { scale: BOSS.S, hp: BOSS.HP, walk: 0, run: 0, dmg: 0, type: 'boss', wake: 1e9, wakeDist: 0, facing: -Math.PI / 2 });
     this.boss = true; this.r = 0.3 * BOSS.S; this.h = 1.85 * BOSS.S; this.state = 'intro'; this.ph = 1; this.act = null; this.cd = 2.2; this.summonT = 6; this.headYaw = 1.25; this.flare = 0;
-    this.lastKinds = []; this.dieT = 0; this.stats = { slams: 0, blades: 0, summons: 0, broken: 0 };
+    this.lastKinds = []; this.dieT = 0; this.stats = { slams: 0, blades: 0, summons: 0, broken: 0, steps: 0 };
+    this.v = 0; this.walkAmt = 0; this.gait = 0; this.stuckT = 0; this.nav = { path: null, pi: 0, t: 0, mode: 'chase', modeT: 0, orbit: Math.random() < 0.5 ? 1 : -1, roam: null, last: new V3(x, 0, z), still: 0 };
     for (const k of BOSS_PH[1].exp) this.wp[k].exposed = true; this.pose(0); this.sync();
   }
   build() {
@@ -156,7 +200,7 @@ class Boss extends Mannequin {
     for (const w of Object.values(this.wp)) { if (w.broken) continue; if (w.flash > 0) w.flash -= dt; const c = BOSS_PH[this.ph].col, k = w.exposed ? (w.flash > 0 ? 3 : 0.9 + 0.9 * pulse) : 0; w.mat.emissive.setHex(c).multiplyScalar(k); }
     if (this.flare > 0) { this.flare = Math.max(0, this.flare - dt * 0.8); }
     this.neon.color.setHex(BOSS_PH[this.ph].col).multiplyScalar(2.2 + this.flare * 3 + (this.state === 'dying' ? Math.random() * 3 : 0));
-    if (this.state !== 'dying' && this.state !== 'intro') unstickBoss(this);
+    if (this.state === 'march') unstickBoss(this); else if (this.state === 'fight') this.nudgeOut(dt);
     if (this.state === 'intro') { this.animate(dt); this.sync(); return; }
     if (this.state === 'march') {
       const to = this.marchTo || [BOSS.X - 28, BOSS.Z], dx = to[0] - this.pos.x, dz = to[1] - this.pos.z, d = Math.hypot(dx, dz) || 1, spd = this.marchSpd || 7.2;
@@ -169,9 +213,62 @@ class Boss extends Mannequin {
       this.animate(dt); this.sync(); if (this.dieT >= 2.4) this.shatter(); return; }
     this.summonT -= dt;
     const dx = player.pos.x - this.pos.x, dz = player.pos.z - this.pos.z, want = Math.atan2(dx, dz), f0 = this.facing;
-    if (!this.act || this.act.t < this.act.tele * 0.6) this.facing = turnTo(this.facing, want, dt * (this.ph === 3 ? 1.3 : 0.9)); this.turnV = (this.facing - f0) / Math.max(dt, 1e-4);
+    // telegraphed attacks: plant its feet and square up to the player (as before); otherwise it lumbers along its own nav path (locomote)
+    if (this.act && this.act.t < this.act.tele * 0.6) this.facing = turnTo(this.facing, want, dt * (this.ph === 3 ? 1.3 : 0.9));
+    this.locomote(dt, !!this.act); this.turnV = (this.facing - f0) / Math.max(dt, 1e-4);
     if (!this.act) { this.cd -= dt; if (this.cd <= 0) this.choose(); } else this.runAct(dt);
     this.phase += dt * Math.min(2, Math.abs(this.turnV || 0) * 2); this.animate(dt); this.sync();
+  }
+  // ---- locomotion: a slow, heavy, relentless walk along the boss nav graph (never over overpasses, never through solids) ----
+  nudgeOut(dt) {
+    if (!bossBlockedAt(this.pos.x, this.pos.z, BOSS_R - 0.05)) return; const c = navCell(this.pos.x, this.pos.z), q = bossNearest(0, c[0], c[1], 14); if (!q) return;
+    const tx = NX0 + (q[0] + .5) * NAVS, tz = NZ0 + (q[1] + .5) * NAVS, d = Math.hypot(tx - this.pos.x, tz - this.pos.z) || 1, s = Math.min(d, 4 * dt); this.pos.x += (tx - this.pos.x) / d * s; this.pos.z += (tz - this.pos.z) / d * s;
+  }
+  replan() {
+    const nv = this.nav, P = player.pos, pf = nearFloor(P.y), dist = d2D(P, this.pos); let gx = P.x, gz = P.z;
+    if (nv.mode === 'roam' && nv.modeT > 0 && nv.roam) { gx = nv.roam.x; gz = nv.roam.z; }
+    else { nv.mode = 'chase'; if (pf === 0 && dist < 11.5) { const ang = Math.atan2(this.pos.x - P.x, this.pos.z - P.z) + nv.orbit * 0.7; gx = P.x + Math.sin(ang) * 11; gz = P.z + Math.cos(ang) * 11; } }
+    let plan = bossNavPath(0, this.pos.x, this.pos.z, gx, gz);
+    if (plan && !plan.reached && nv.mode === 'chase' && pf === 0 && dist < 11.5) { nv.orbit = -nv.orbit; }
+    // target not reachable by the boss (player on a balcony / in another part of the mall) and it has walked as close as it can: roam instead of standing there
+    if (plan && !plan.reached && d2D(plan[plan.length - 1], this.pos) < 5) {
+      let best = null; for (let k = 0; k < 8; k++) { const a2 = this.facing + rand(-1.1, 1.1), L2 = rand(18, 50), rx = this.pos.x + Math.sin(a2) * L2, rz = this.pos.z + Math.cos(a2) * L2, p2 = bossNavPath(0, this.pos.x, this.pos.z, rx, rz); if (p2 && p2.length > 6 && (!best || p2.length > best.p.length)) best = { p: p2, x: rx, z: rz }; }
+      if (best) { plan = best.p; nv.mode = 'roam'; nv.modeT = 9; nv.roam = { x: best.x, z: best.z }; }
+    }
+    nv.path = plan; nv.pi = 0;
+  }
+  locomote(dt, acting) {
+    const nv = this.nav; nv.t -= dt; nv.modeT -= dt;
+    if (nv.t <= 0 || !nv.path || (nv.path.length && nv.pi >= nv.path.length - 1 && Math.hypot(nv.path[nv.path.length - 1].x - this.pos.x, nv.path[nv.path.length - 1].z - this.pos.z) < 1.6)) { nv.t = 0.55 + Math.random() * 0.15; this.replan(); }
+    const path = nv.path; let tx = this.pos.x, tz = this.pos.z, endD = 0;
+    if (path && path.length) {
+      while (nv.pi < path.length - 1 && Math.hypot(path[nv.pi].x - this.pos.x, path[nv.pi].z - this.pos.z) < 2.2) nv.pi++;
+      for (let k = Math.min(path.length - 1, nv.pi + 5); k > nv.pi; k--) { const n = path[k]; if (Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < 14 && bossLineFree(this.pos.x, this.pos.z, n.x, n.z, BOSS_R + 0.12)) { nv.pi = k; break; } }
+      tx = path[nv.pi].x; tz = path[nv.pi].z; endD = Math.hypot(path[path.length - 1].x - this.pos.x, path[path.length - 1].z - this.pos.z);
+    }
+    const hd = Math.hypot(tx - this.pos.x, tz - this.pos.z); let vt = 0;
+    if (!acting && !this.hold && hd > 0.4) {
+      const want = Math.atan2(tx - this.pos.x, tz - this.pos.z), df = ((want - this.facing + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      this.facing = turnTo(this.facing, want, BOSS_TURN * dt);                       // capped turn rate: it swings round like a heavy statue
+      const align = clamp(1.5 - Math.abs(df) / 0.7, 0.18, 1), arrive = clamp((endD - 1) / 7, 0.3, 1);
+      vt = (BOSS_WALK + 0.25 * (this.ph - 1)) * align * arrive;   // keeps creeping round in a wide arc even when facing away: never just stands there
+    }
+    this.v += clamp(vt - this.v, -BOSS_DEC * dt, BOSS_ACC * dt);                      // gradual accel / decel
+    this.walkAmt = clamp(this.v / BOSS_WALK, 0, 1.2);
+    if (this.v > 0.02) {
+      const sx = Math.sin(this.facing), sz = Math.cos(this.facing), st = this.v * dt, p = this.pos, pl = player.pos, flat = Math.abs(pl.y - p.y) < 3, keep = BOSS_R + player.r + 1.2;
+      const ok = (x, z) => !bossBlockedAt(x, z, BOSS_R) && !(flat && Math.hypot(x - pl.x, z - pl.z) < keep && Math.hypot(x - pl.x, z - pl.z) < Math.hypot(p.x - pl.x, p.z - pl.z));
+      const nx = p.x + sx * st, nz = p.z + sz * st; let moved = 0;
+      if (ok(nx, nz)) { p.x = nx; p.z = nz; moved = st; } else if (ok(nx, p.z)) { p.x = nx; moved = Math.abs(sx * st); } else if (ok(p.x, nz)) { p.z = nz; moved = Math.abs(sz * st); } else { this.v *= 0.5; nv.t = Math.min(nv.t, 0.1); }
+      this.gait += moved / BOSS_STRIDE; this.walkDist = (this.walkDist || 0) + moved;
+      const fs = Math.floor(this.gait + 0.5); if (fs > (this.lastFs == null ? fs : this.lastFs)) this.footfall(fs); this.lastFs = this.lastFs == null ? fs : Math.max(this.lastFs, fs);
+    }
+  }
+  footfall(n) {
+    this.stats.steps++; const d = d2D(player.pos, this.pos); SFX.bossStomp(d);
+    if (state === 'playing' && !G.cine) player.shake = Math.max(player.shake, 0.6 * clamp(1 - d / 60, 0, 1));      // thud + a rumble that fades with distance
+    const side = n % 2 ? 1 : -1, rx = Math.cos(this.facing) * side * 0.1 * this.scale, rz = -Math.sin(this.facing) * side * 0.1 * this.scale, f = Math.sin(this.facing) * 1.4, g = Math.cos(this.facing) * 1.4;
+    dust.emit(new V3(this.pos.x + rx + f, 0.2, this.pos.z + rz + g), 10, 0x6a6480, 5, -0.2, 1.1, null, 1.2, 0.3, 2);
   }
   animate(dt) {
     const P = this.P; this.resetJoints(); const a = this.act, br = Math.sin(G.time * 1.3) * 0.03;
@@ -182,7 +279,14 @@ class Boss extends Mannequin {
       P.lSh.rotation.set(sw * 0.5, 0, -0.16); P.rSh.rotation.set(-sw * 0.5, 0, 0.16); P.lEl.rotation.x = -0.28 - Math.max(0, -sw) * 0.25; P.rEl.rotation.x = -0.28 - Math.max(0, sw) * 0.25;
       P.torso.rotation.x = 0.1; P.torso.rotation.y = sw * 0.1; P.hips.position.y = 0.98 - plant * 0.08; P.head.rotation.y = 0; P.head.rotation.x = -0.08; return;
     }
-    const sw = Math.sin(this.phase * Math.PI) * 0.18; P.lHip.rotation.x = -sw; P.rHip.rotation.x = sw; // shuffle while turning
+    P.hips.position.x = 0; const wk = this.state === 'fight' ? this.walkAmt || 0 : 0;
+    if (wk > 0.02) {   // heavy lumbering walk: deliberate stride, weight shift + side-to-side sway, dip at every footfall, stiff mannequin arms
+      const g = this.gait, s1 = Math.sin(g * Math.PI), c1 = Math.cos(g * Math.PI), dip = Math.abs(s1);
+      P.lHip.rotation.x = -s1 * 0.62 * wk; P.rHip.rotation.x = s1 * 0.62 * wk; P.lKn.rotation.x = Math.max(0, s1) * 0.85 * wk; P.rKn.rotation.x = Math.max(0, -s1) * 0.85 * wk;
+      P.lSh.rotation.x = s1 * 0.4 * wk; P.rSh.rotation.x = -s1 * 0.4 * wk; P.lEl.rotation.x = -0.14; P.rEl.rotation.x = -0.14;      // arms swing stiff from the shoulder, elbows barely bend
+      P.hips.position.x = c1 * 0.05 * wk; P.hips.position.y = 0.98 - dip * 0.075 * wk;                                                 // weight shifts over the planted leg, body sinks at each step
+      P.torso.rotation.z = -c1 * 0.075 * wk; P.torso.rotation.y = s1 * 0.09 * wk; P.torso.rotation.x = 0.07 + Math.sin(g * Math.PI * 2) * 0.025 * wk; P.head.rotation.z = c1 * 0.05 * wk; P.head.rotation.x = -0.08;
+    } else { const sw = Math.sin(this.phase * Math.PI) * 0.18; P.lHip.rotation.x = -sw; P.rHip.rotation.x = sw; } // shuffle while turning
     if (this.state === 'dying') { const k = Math.min(1, this.dieT / 2.4); P.torso.rotation.x = 0.1 + k * 0.5 + Math.sin(this.dieT * 40) * 0.04; P.lSh.rotation.z = -0.2 - k; P.rSh.rotation.z = 0.2 + k; P.head.rotation.z = k * 0.6; P.lKn.rotation.x = k * 0.8; P.rKn.rotation.x = k * 0.8; P.lHip.rotation.x = -k * 0.6; P.rHip.rotation.x = -k * 0.6; P.hips.position.y = 0.98 - k * 0.2; return; }
     if (!a) return; const sm = x => x * x * (3 - 2 * x), k = sm(clamp(a.t / a.tele, 0, 1)), r = clamp((a.t - a.tele) / 0.16, 0, 1), back = clamp((a.t - a.tele - 0.35) / Math.max(0.3, a.dur - a.tele - 0.35), 0, 1);
     if (a.k === 'slam') { const down = r * (1 - back); P.lSh.rotation.x = P.rSh.rotation.x = -2.45 * k * (1 - r) - 1.2 * down; P.lEl.rotation.x = P.rEl.rotation.x = -0.25 - 0.5 * k * (1 - r); P.torso.rotation.x = -0.18 * k * (1 - r) + 0.62 * down + br; P.hips.position.y = 0.98 - 0.14 * down; P.lHip.rotation.x = P.rHip.rotation.x = -0.6 * down; P.lKn.rotation.x = P.rKn.rotation.x = 1.0 * down; P.head.rotation.x = -0.3 * k * (1 - r); }

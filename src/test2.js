@@ -1,17 +1,10 @@
 const { chromium } = require('playwright-core');
-const fs = require('fs');
-const path = require('path');
-const root = path.resolve(__dirname, '..');
-const indexUrl = 'file://' + path.join(root, 'index.html');
-const chromePath = process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(p => fs.existsSync(p));
 let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); c ? pass++ : fail++; };
 (async () => {
-  const launch = { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] };
-  if (chromePath) launch.executablePath = chromePath;
-  const b = await chromium.launch(launch);
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   const errs = []; p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', e => errs.push('PAGEERROR ' + e.message));
-  await p.goto(indexUrl, { timeout: 120000 }); await p.waitForFunction(() => window.__game && __game.ready, null, { timeout: 120000 });
+  await p.goto('file:///workspace/mall-fps-neon/index.html', { timeout: 120000 }); await p.waitForFunction(() => window.__game && __game.ready, null, { timeout: 120000 });
   const T = await p.evaluate(() => { const t = $ => document.getElementById($).textContent; const meta = document.querySelector('meta[name="author"]'); return { title: t('title'), over: t('over'), hud: t('hud'), dmg: getComputedStyle(document.getElementById('dmg')).backgroundImage, loadingDone: document.getElementById('loading').classList.contains('done'), page: document.documentElement.outerHTML, docTitle: document.title, author: meta ? meta.content : '' }; });
   await p.evaluate(() => { __game.manual = true; window.__noAutoQ = true; });
   const R = await p.evaluate(() => {
@@ -273,11 +266,12 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
     b.act = null; b.cd = 0; b.summonT = 0; g.player.pos.set(70, 0, -17); run(60 * 2.0); out.summon = { minions: g.enemies.filter(e => !e.boss).length, awake: g.enemies.filter(e => !e.boss && e.state === 'hunt').length };
     for (const e of g.enemies.slice()) if (!e.boss) e.hit(1e6, false, dir, 1); b.damage(b.hp - b.maxHp * 0.3); out.ph3 = { ph: b.ph, exposed: Object.values(b.wp).filter(w => w.exposed).map(w => w.name).sort().join(','), p2Broken: ['lSh', 'rSh', 'lEl', 'rEl'].every(k => b.wp[k].broken) };
     // collision: sprint into it from 4 sides, it stays solid (and does not get shoved)
-    const col = []; b.cd = 1e9; b.act = null; const bp = b.pos.clone();
+    const col = []; b.cd = 1e9; b.act = null; b.hold = true; const bp = b.pos.clone();   // hold = stand its ground (the boss normally lumbers after you), so this checks the player can't shove it
+
     for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const sx = b.pos.x + dx * 9, sz = b.pos.z + dz * 7; g.player.pos.set(sx, 0, sz); g.player.vel.set(0, 0, 0); g.player.yaw = Math.atan2(dx, dz); g.player.health = 100;
       g.keys.KeyW = true; g.keys.ShiftLeft = true; let minD = 1e9; for (let i = 0; i < 60 * 3; i++) { g.step(1 / 60, true); g.player.health = 100; minD = Math.min(minD, Math.hypot(g.player.pos.x - b.pos.x, g.player.pos.z - b.pos.z)); } g.keys.KeyW = false; g.keys.ShiftLeft = false;
       const crossed = dx ? Math.sign(g.player.pos.x - b.pos.x) !== Math.sign(sx - b.pos.x) : Math.sign(g.player.pos.z - b.pos.z) !== Math.sign(sz - b.pos.z); col.push({ minD: +minD.toFixed(3), crossed }); }
-    out.collision = { runs: col, rr: +(b.r + g.player.r).toFixed(3), moved: +b.pos.distanceTo(bp).toFixed(3) };
+    out.collision = { runs: col, rr: +(b.r + g.player.r).toFixed(3), moved: +b.pos.distanceTo(bp).toFixed(3) }; b.hold = false;
     // telegraphed shockwave: standing still on the ground gets hit; jumping it does not; never before the telegraph ends
     const slamTest = jump => { b.state = 'fight'; b.act = null; b.cd = 1e9; for (const r of g.bossFx.rings) g.scene.remove(r.g); g.bossFx.rings.length = 0; g.player.pos.set(b.pos.x - 16, 0, b.pos.z - 17.5); g.player.vel.set(0, 0, 0); g.player.health = 100; run(30);
       b.lastKinds = []; b.summonT = 99; b.choose(); const tele = b.act.tele, kind = b.act.k; let t = 0, firstHit = -1;
@@ -355,6 +349,153 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
   ok(B.carUnstick.ok && B.carUnstick.d >= B.carUnstick.need - 0.05, 'boss overlapping the carousel is pushed out: ' + JSON.stringify(B.carUnstick));
   ok(B.stall.hitAhead && B.stall.stayedOut, 'boss cannot walk through a food-court stall: ' + JSON.stringify(B.stall));
   ok(B.aisle.clear, 'west food-court aisle is a clear path for the boss: ' + JSON.stringify(B.aisle));
+  // ================= v14: boss roams + lumbers (nav, collision, overpasses), grenade over-rail, auto-reload =================
+  const V = await p.evaluate(() => {
+    const g = __game, out = {}; const run = n => { for (let i = 0; i < n; i++) g.step(1 / 60, true); };
+    const wrap = a => ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    const clearEnemies = () => { for (const e of g.enemies.slice()) g.scene.remove(e.root); g.enemies.length = 0; };
+    const key = code => dispatchEvent(new KeyboardEvent('keydown', { code }));
+    // ---------- boss navigation: overpasses are never in its graph ----------
+    const bridgeFoot = (x, z) => { for (const lv in g.BRIDGES) for (const [x0, x1] of g.BRIDGES[lv]) if (x >= x0 - 0.5 && x <= x1 + 0.5 && Math.abs(z) <= 22.6) return true; return false; };
+    const onBridge = [];                       // cells ON each bridge deck, on every floor: must be out of the boss graph
+    for (const lv in g.BRIDGES) for (const [x0, x1] of g.BRIDGES[lv]) for (let x = x0 + 1; x < x1; x += 2) for (let z = -18; z <= 18; z += 4) onBridge.push([x, z]);
+    out.bridgeCells = onBridge.length; out.bridgeFree = onBridge.filter(([x, z]) => [0, 1, 2].some(lv => g.isOverpassCell(x, z, lv) === false)).length;
+    out.bridgeFreeCells = [];
+    for (const [x, z] of onBridge) for (const lv of [0, 1, 2]) { const p = g.bossNavPath(lv, 114, 0, x, z); if (p && p.some(n => bridgeFoot(n.x, n.z))) out.bridgeFreeCells.push([lv, x, z]); }
+    // sample many targets across the whole mall on all floors and check every node of every path
+    let nPaths = 0, badNodes = 0, floorNodes = 0, lvNonNull = [0, 0, 0]; const starts = [[114, 0], [60, 10], [74, -12]];
+    for (const [sx, sz] of starts) for (let x = -112; x <= 138; x += 10) for (let z = -122; z <= 122; z += 12) for (const lv of [0, 1, 2]) {
+      const pa = g.bossNavPath(lv, sx, sz, x, z); if (!pa) continue; lvNonNull[lv]++; nPaths++;
+      for (const n of pa) { if (bridgeFoot(n.x, n.z) || g.isOverpassCell(n.x, n.z, lv)) badNodes++; if (Math.abs(n.y - g.FLOORS[lv]) > 0.01) floorNodes++; }
+    }
+    out.paths = { nPaths, badNodes, floorNodes, lvNonNull };
+    // regular mannequins + the player can still use the overpasses
+    const f1 = g.navPath(1, 43, -16, 43, 16);
+    out.mannequinBridge = { len: f1 && f1.length, crosses: !!f1 && f1.some(n => Math.abs(n.z) < 4 && n.x > 40 && n.x < 46) };
+    out.playerOnBridge = +g.groundAt(43, 0, g.FLOORS[1] + 0.2, 0.35).toFixed(2);
+    // ---------- representative points ----------
+    const reach = (x, z, lv = 0) => { const pa = g.bossNavPath(lv, 114, 0, x, z); if (!pa) return 'none'; const e = pa[pa.length - 1]; return pa.reached && Math.hypot(e.x - x, e.z - z) < 3.5 ? 'ok' : 'partial'; };
+    out.reach = {}; for (const [k, x, z] of [['stageE', 122, 0], ['north stalls', 100, 14], ['south stalls', 100, -14], ['west aisle', 60, 0], ['west corner NW', 56, 16], ['west corner SW', 56, -16], ['east of carousel', 108, 6], ['near carousel S', 96, -8], ['near carousel N', 96, 8], ['west of carousel', 86, 0], ['mid court', 76, -8]]) out.reach[k] = reach(x, z);
+    out.reachOther = {}; for (const [k, x, z, lv] of [['floor 1 balcony', 60, 26, 1], ['floor 2', 60, 26, 2], ['floor-1 bridge W', -77, 0, 1], ['west wing', -60, 0, 0], ['far west', -100, 40, 0], ['north wing', 20, 110, 0]]) out.reachOther[k] = reach(x, z, lv);
+    out.headroom = { bossH: +g.BOSS_H.toFixed(2), fits: [0, 1, 2].map(l => g.bossFitsLevel(l)) };
+    // ---------- simulate: boss roams/chases, player out of reach ----------
+    const solidHit = (x, z, r) => { // independent overlap check against the level solids (taller than a stair, lower than its head) + carousel
+      if (Math.hypot(x - g.CAR_X, z) < g.CAR_R + r - 0.05) return 'carousel';
+      for (const s of g.solids) { if (s.ramp || s.maxY <= 0.85 || s.minY >= g.BOSS_H - 0.2) continue; const cx = Math.max(s.minX, Math.min(x, s.maxX)), cz = Math.max(s.minZ, Math.min(z, s.maxZ)); if (Math.hypot(x - cx, z - cz) < r - 0.03) return 'solid'; }
+      return null;
+    };
+    const sim = (label, px, py, pz, secs) => {
+      g.startGame(true); g.G.startDelay = 1e9; clearEnemies(); run(2); g.startBoss(); const b = g.boss; run(60 * 9);
+      b.cd = 1e9; b.act = null; b.hold = false; b.stats.steps = b.stats.steps || 0; g.player.pos.set(px, py, pz); g.player.vel.set(0, 0, 0); g.player.onGround = true;
+      const start = b.pos.clone(); let prev = b.pos.clone(), path = 0, idle = 0, longest = 0, over = 0, maxV = 0, minD = 1e9, maxAcc = 0, maxTurn = 0, bridge = 0, yDev = 0, pv = b.v, pf = b.facing, modes = new Set(), s0 = b.stats.steps, dmin = 1e9;
+      for (let i = 0; i < 60 * secs; i++) {
+        g.player.pos.set(px, py, pz); g.player.health = 100; g.player.vel.set(0, 0, 0); b.cd = 1e9; b.act = null; g.step(1 / 60, true);
+        const d = Math.hypot(b.pos.x - prev.x, b.pos.z - prev.z); path += d; const spd = d * 60; maxV = Math.max(maxV, spd);
+        if (spd < 0.3) { idle++; longest = Math.max(longest, idle / 60); } else idle = 0; prev.copy(b.pos);
+        if (solidHit(b.pos.x, b.pos.z, g.BOSS_R)) over++; if (bridgeFoot(b.pos.x, b.pos.z)) bridge++; yDev = Math.max(yDev, Math.abs(b.pos.y));
+        maxAcc = Math.max(maxAcc, (b.v - pv) * 60); pv = b.v; maxTurn = Math.max(maxTurn, Math.abs(wrap(b.facing - pf)) * 60); pf = b.facing; modes.add(b.nav.mode);
+        minD = Math.min(minD, Math.hypot(b.pos.x - px, b.pos.z - pz));
+      }
+      return { label, state: b.state, disp: +b.pos.distanceTo(start).toFixed(1), path: +path.toFixed(1), longestIdle: +longest.toFixed(2), overlaps: over, onBridge: bridge, yDev: +yDev.toFixed(2), maxV: +maxV.toFixed(2), maxAcc: +maxAcc.toFixed(2), maxTurn: +maxTurn.toFixed(2), steps: b.stats.steps - s0, modes: [...modes].join('/'), minD: +minD.toFixed(1), end: [+b.pos.x.toFixed(1), +b.pos.z.toFixed(1)] };
+    };
+    out.simBalcony = sim('player on a floor-1 balcony (out of reach)', 60, 5.6, 26, 45);
+    out.simWest = sim('player far away in the west wing', -60, 0, 0, 40);
+    out.simGround = sim('player on the court floor', 64, 0, 0, 45);
+    out.simNear = sim('player beside the carousel', 100, 0, 12, 40);
+    // ---------- footfall thud + camera shake scale with distance ----------
+    g.startGame(true); g.G.startDelay = 1e9; clearEnemies(); run(2); g.startBoss(); const bb = g.boss; run(60 * 9);
+    let stomps = [], realStomp = g.SFX.bossStomp; g.SFX.bossStomp = (...a) => { stomps.push(a[0]); return realStomp && realStomp.apply(g.SFX, a); };
+    const shakeAt = d => { g.player.pos.set(bb.pos.x - d, 0, bb.pos.z); g.player.shake = 0; bb.footfall(1); return +g.player.shake.toFixed(3); };
+    out.shake = { near: shakeAt(12), mid: shakeAt(35), far: shakeAt(80), stomps: stomps.length }; g.SFX.bossStomp = realStomp;
+    out.speedCap = { walk: g.BOSS_WALK, playerWalk: 5.0 };
+    out.spawnClear = !g.bossBlockedAt(g.BOSS.X, g.BOSS.Z, g.BOSS_R);
+    return out;
+  });
+  console.log('v14 boss', JSON.stringify(V));
+  ok(V.bridgeCells > 20 && V.bridgeFreeCells.length === 0, `boss nav: no path ever touches an overpass (${V.bridgeCells} bridge-deck targets on every floor, paths through them: ${V.bridgeFreeCells.length})`);
+  ok(V.paths.nPaths > 400 && V.paths.badNodes === 0 && V.paths.floorNodes === 0, `boss nav: ${V.paths.nPaths} sampled paths across the whole mall, 0 nodes on an overpass (${V.paths.badNodes}), all on the floor they belong to`);
+  ok(V.mannequinBridge.crosses && V.playerOnBridge > 5.4, 'overpasses stay walkable for regular mannequins and the player: ' + JSON.stringify([V.mannequinBridge, V.playerOnBridge]));
+  ok(Object.values(V.reach).every(v => v === 'ok'), 'boss reaches every representative food-court point (stage, stalls, aisles, both corners, around the carousel): ' + JSON.stringify(V.reach));
+  ok(V.headroom.fits[0] && !V.headroom.fits[1] && !V.headroom.fits[2] && Object.values(V.reachOther).every(v => v !== 'ok'), 'documented limit: a 14 m giant fits only under the open atrium (no headroom upstairs / in the wings), so those targets have no body-sized route: ' + JSON.stringify([V.headroom, V.reachOther]));
+  for (const S of [V.simBalcony, V.simWest, V.simGround, V.simNear]) {
+    ok(S.state === 'fight' && (S.disp > 15 || S.path > 80) && S.path > 60 && S.steps >= 8, `boss keeps moving with the player out of reach / far away [${S.label}]: displaced ${S.disp} m, walked ${S.path} m, ${S.steps} footfalls, modes ${S.modes}`);
+    ok(S.longestIdle <= 3 && S.maxV > 1.5, `boss is never stuck idle [${S.label}]: longest pause ${S.longestIdle} s, top speed ${S.maxV} m/s`);
+    ok(S.overlaps === 0 && S.onBridge === 0 && S.yDev < 0.05, `boss never overlaps a solid collider or steps on an overpass [${S.label}]: ${S.overlaps} overlapping frames, ${S.onBridge} on a bridge`);
+    ok(S.maxV < 5.0 && S.maxAcc <= 1.0 && S.maxTurn <= 0.65, `boss lumbers [${S.label}]: top speed ${S.maxV} m/s < player walk 5.0, peak accel ${S.maxAcc} m/s², peak turn ${S.maxTurn} rad/s`);
+  }
+  ok(V.simGround.minD < 13 && V.simGround.end && Math.hypot(V.simGround.end[0] - 64, V.simGround.end[1]) < 16, 'boss chases the player across the court and closes to melee-ish range: ' + JSON.stringify([V.simGround.minD, V.simGround.end]));
+  ok(V.shake.near > V.shake.mid && V.shake.mid > V.shake.far && V.shake.near > 0.1 && V.shake.stomps === 3, 'each footfall = one thud + camera shake that scales with distance: ' + JSON.stringify(V.shake));
+  ok(V.spawnClear, 'boss spawn spot is clear of every collider');
+
+  // ---------- grenade launcher: over the rail vs into the rail ----------
+  const GL = await p.evaluate(() => {
+    const g = __game, out = {}; const run = n => { for (let i = 0; i < n; i++) g.step(1 / 60, true); };
+    const clearEnemies = () => { for (const e of g.enemies.slice()) g.scene.remove(e.root); g.enemies.length = 0; };
+    g.startGame(true); g.G.startDelay = 1e9; clearEnemies(); run(2);
+    const rail = g.RAILS.filter(r => r[4] === g.FLOORS[1] && Math.abs(r[2] - r[3]) < 0.01 && Math.abs(r[2] - 22) < 0.6 && Math.abs(r[1] - r[0]) > 20).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
+    out.rail = rail; if (!rail) return out;
+    const mx = (rail[0] + rail[1]) / 2, rz = rail[2], gl = g.WDEF.findIndex(w => w.id === 'gl');
+    const shot = (dist, pitch, yaw = 0) => {
+      clearEnemies(); g.nades.length = 0; g.selectWeapon(gl); run(40); const w = g.WDEF[gl]; w.st.mag = 1; w.st.res = 8; g.gun.fireCd = 0; g.gun.reloading = false; g.gun.sw = null;
+      g.player.pos.set(mx, g.FLOORS[1], rz + dist); g.player.vel.set(0, 0, 0); g.player.onGround = true; g.player.health = 100; g.player.yaw = yaw; g.player.pitch = pitch; run(3);
+      const hp0 = g.player.health, p0 = g.player.pos.clone(); let last = null, crossed = false, maxAir = 0, det = null, minDistFirst = null;
+      g.fire();
+      for (let i = 0; i < 60 * 4; i++) { const n = g.nades[0]; if (n) { last = n.pos.clone(); if (minDistFirst === null) minDistFirst = n.pos.distanceTo(p0); if (n.pos.z < rz - 0.5) crossed = true; } else if (last && !det) { det = last; } g.step(1 / 60, true); }
+      if (!det) det = last; return { dist, pitch, hurt: +(hp0 - g.player.health).toFixed(1), crossed, detDist: det ? +det.distanceTo(p0).toFixed(1) : null, detZ: det ? +det.z.toFixed(2) : null, detY: det ? +det.y.toFixed(2) : null, mag: w.st.mag };
+    };
+    out.over = [shot(0.5, 0.2), shot(0.5, 0.45), shot(0.8, 0.3), shot(1.4, 0.25), shot(2.5, 0.15)];
+    out.into = [shot(0.8, -0.45), shot(0.6, -0.55), shot(1.4, -0.35)];
+    // yaw pi/2-ish: rail runs along x; aim along the rail = never through it
+    out.wall = shot(0.8, 0.0, Math.PI);          // face back at the shop wall / solid behind the balcony
+    return out;
+  });
+  console.log('grenade', JSON.stringify(GL));
+  ok(!!GL.rail, 'found a first-floor balcony railing to test with: ' + JSON.stringify(GL.rail));
+  ok(GL.over && GL.over.every(s => s.crossed && s.hurt === 0 && s.detDist > 6), 'grenade fired with the barrel over a railing launches and arcs out over it: no self-damage, detonates well away: ' + JSON.stringify(GL.over));
+  ok(GL.into && GL.into.every(s => !s.crossed && s.detZ !== null && Math.abs(s.detZ - GL.rail[2]) < 1.3), 'barrel aimed INTO the railing is still blocked (cannot shoot through it): detonates at the rail: ' + JSON.stringify(GL.into));
+  ok(GL.into && GL.into.every(s => s.hurt < 40), 'aimed-into-rail keeps the existing point-blank behaviour only for that case (capped blast, never a one-shot): ' + GL.into.map(s => s.hurt).join(', ') + ' dmg');
+  ok(GL.wall && !GL.wall.crossed || GL.wall.detDist < 12, 'aimed into a wall behind the player: stays blocked: ' + JSON.stringify(GL.wall));
+
+  // ---------- auto-reload ----------
+  const AR = await p.evaluate(() => {
+    const g = __game, out = {}; const run = n => { for (let i = 0; i < n; i++) g.step(1 / 60, true); };
+    const clearEnemies = () => { for (const e of g.enemies.slice()) g.scene.remove(e.root); g.enemies.length = 0; };
+    const key = code => dispatchEvent(new KeyboardEvent('keydown', { code }));
+    g.startGame(true); g.G.startDelay = 1e9; clearEnemies(); run(2); g.player.pos.set(-62, 0, -4); g.player.health = 100;
+    const calls = { open: 0, magOut: 0, shellIn: 0 }; const orig = {}; for (const k in calls) { orig[k] = g.SFX[k]; g.SFX[k] = (...a) => { calls[k]++; return orig[k] && orig[k].apply(g.SFX, a); }; }
+    const gl = g.WDEF.findIndex(w => w.id === 'gl'), W = g.WDEF[gl];
+    g.selectWeapon(gl); run(60); W.st.mag = 1; W.st.res = 8; g.gun.fireCd = 0; g.gun.reloading = false; g.aimAt(g.player.pos.x + 20, 6, g.player.pos.z); g.nades.length = 0;
+    g.fire(); const t0 = { reloading: g.gun.reloading, mag: W.st.mag }; run(20); const t1 = { reloading: g.gun.reloading };
+    run(60 * 1.0); const t2 = { reloading: g.gun.reloading, mag: W.st.mag, open: calls.open, magOut: calls.magOut }; run(60 * 2.2); const t3 = { reloading: g.gun.reloading, mag: W.st.mag, res: W.st.res };
+    out.mortar = { t0, t1, t2, t3, soundsOnAuto: calls.open + calls.magOut + calls.shellIn };
+    // R still works (manual): partial mag, press R
+    g.selectWeapon(0); run(60); const rf = g.WDEF[0]; rf.st.mag = 10; rf.st.res = 100; g.gun.reloading = false; g.gun.fireCd = 0; run(2); const r0 = g.gun.reloading; key('KeyR'); run(2); const r1 = g.gun.reloading; run(60 * 2.5); out.manualR = { before: r0, started: r1, mag: rf.st.mag, res: rf.st.res };
+    // a non-empty magazine is never auto-reloaded
+    rf.st.mag = 5; run(60); out.noAutoWhenNotEmpty = !g.gun.reloading && rf.st.mag === 5;
+    // switching weapons mid auto-reload cancels it; coming back restarts it consistently
+    g.selectWeapon(gl); run(60); W.st.mag = 0; W.st.res = 6; g.gun.fireCd = 0; run(3); const m0 = g.gun.reloading; run(40); g.selectWeapon(0); run(5); const m1 = { reloading: g.gun.reloading, glMag: W.st.mag, glRes: W.st.res, idx: g.gun.idx };
+    run(60); const m2 = { reloading: g.gun.reloading, idx: g.gun.idx, rifleMag: rf.st.mag }; g.selectWeapon(gl); run(60); const m3 = g.gun.reloading; run(60 * 3); const m4 = { reloading: g.gun.reloading, mag: W.st.mag, res: W.st.res };
+    out.switch = { m0, m1, m2, m3, m4 };
+    // no reserve: no reload, no loop
+    W.st.mag = 0; W.st.res = 0; g.gun.reloading = false; run(60); out.noReserve = { reloading: g.gun.reloading, mag: W.st.mag };
+    // every magazine weapon empties then refills by itself
+    out.others = [];
+    for (let i = 0; i < g.WDEF.length; i++) {
+      const w = g.WDEF[i]; if (i === gl) continue; g.selectWeapon(i); run(60); g.gun.reloading = false; w.st.mag = 1; w.st.res = 99; g.gun.fireCd = 0; g.gun.sinceShot = 5; g.aimAt(g.player.pos.x + 30, 6, g.player.pos.z);
+      g.fire(); const afterFire = w.st.mag; let started = false, t = 0; for (; t < 60 * 9; t++) { g.step(1 / 60, true); if (g.gun.reloading) started = true; if (started && !g.gun.reloading) break; }
+      out.others.push({ id: w.id, afterFire, started, mag: w.st.mag, full: w.st.mag === w.mag, secs: +(t / 60).toFixed(1) });
+    }
+    for (const k in calls) g.SFX[k] = orig[k];
+    return out;
+  });
+  console.log('autoreload', JSON.stringify(AR));
+  ok(AR.mortar.t0.mag === 0 && AR.mortar.t3.mag === 1 && AR.mortar.t3.res === 7 && !AR.mortar.t3.reloading, 'mortar: after the shot it reloads by itself (no R, no click) and ends up loaded with reserve 8 -> 7: ' + JSON.stringify(AR.mortar));
+  ok(AR.mortar.t2.reloading && AR.mortar.soundsOnAuto >= 3, 'mortar auto-reload plays the reload animation + sounds (' + AR.mortar.soundsOnAuto + ' sound calls)');
+  ok(AR.manualR.started === true && AR.manualR.mag === 30 && AR.manualR.res === 80, 'R still reloads manually (partial magazine): ' + JSON.stringify(AR.manualR));
+  ok(AR.noAutoWhenNotEmpty, 'a part-full magazine is not auto-reloaded (only on empty)');
+  ok(AR.switch.m0 && !AR.switch.m1.reloading && AR.switch.m1.glMag === 0 && AR.switch.m1.glRes === 6 && !AR.switch.m2.reloading && AR.switch.m3 && AR.switch.m4.mag === 1 && AR.switch.m4.res === 5, 'switching away mid-reload cancels it cleanly (no ammo lost); switching back restarts it and completes: ' + JSON.stringify(AR.switch));
+  ok(!AR.noReserve.reloading && AR.noReserve.mag === 0, 'no reserve ammo: no auto-reload');
+  ok(AR.others.length === 5 && AR.others.every(o => o.afterFire === 0 && o.started && o.full), 'every other magazine weapon (rifle, arc, scatter, sidearm, lancer) auto-reloads on empty: ' + AR.others.map(o => `${o.id} ${o.secs}s`).join(', '));
   console.log('console errors:', errs.length, errs.slice(0, 5)); ok(errs.length === 0, 'no console errors');
   console.log(`RESULT ${pass} passed, ${fail} failed`); await b.close();
 })();
