@@ -1,10 +1,14 @@
 // ================= FINAL BOSS: THE COLOSSUS =================
-// A 14 m display mannequin (jointed fiberglass, featureless head, glowing neon seams) that wakes in the food court atrium after level 5.
+// A giant display mannequin (jointed fiberglass, featureless head, glowing neon seams) that wakes in the food court atrium after level 5.
+// It is scaled to the largest height that still clears ground-floor ceilings and the steel fascia under the skybridges (4.85 m), so it can roam the
+// ground floor through the wings and main corridors without clipping. Upper floors have the headroom, but the stairs pinch to ~0.6 m at the top
+// landing and inter-floor nav is not wired, so it stays on the ground floor. Overpasses stay off its graph. The trailer march state keeps the original 7.6 scale.
 // 3 phases; each phase exposes glowing weak points (knees -> shoulders/elbows -> head/chest core) that take full damage, crack and shard off.
 // Attacks are always telegraphed (wind-up pose + floor warning + HUD call-out, >= 1.1 s): ground-slam shockwave rings (jump them),
 // neon sweep blades thrown at the player's balcony / position (move out of the red zone), and mannequin summons (phases 2-3).
 // Solid: it is a (big) cylinder in `enemies`, so collidePlayerMannequins() keeps the player out of it. No gore: it shatters into neon shards.
-const BOSS = { X: 114, Z: 0, S: 7.6, HP: 6500, NAME: 'THE COLOSSUS', SUB: 'FLAGSHIP DISPLAY MODEL  ·  FOOD COURT ATRIUM', CINE: 7.2 };
+const BOSS_TRAILER_S = 7.6;   // captured trailer march pose: leave this scale alone (the trailer sets state to 'march' and must not shrink)
+const BOSS = { X: 114, Z: 0, S: 2.6, HP: 6500, NAME: 'THE COLOSSUS', SUB: 'FLAGSHIP DISPLAY MODEL  ·  FOOD COURT ATRIUM', CINE: 7.2 };
 const BOSS_PH = [null,
   { at: 1.0, exp: ['lKn', 'rKn'], cad: 5.0, col: 0x3ff0ff, slam: 16, blade: 20, tele: 1.45 },
   { at: 0.66, exp: ['lSh', 'rSh', 'lEl', 'rEl'], cad: 4.3, col: 0xff3fb4, slam: 18, blade: 22, tele: 1.35 },
@@ -19,14 +23,20 @@ const BOSS_HUD = { el: () => $('bossHud'), fill: () => $('bossFill'), ph: () => 
 let bossWarnT = 0;
 function bossWarn(t) { const w = BOSS_HUD.warn(); if (!w) return; w.textContent = t; w.style.opacity = '1'; bossWarnT = 1.6; }
 // ---- boss navigation: its own A* grid (same 2 m cells as the mannequin grid), sized to the boss's BODY ----
-// It is 14 m tall, so it only fits where nothing solid hangs inside its height and footprint: that means the ground floor of the open atrium. Upper floors have no headroom
-// (5.6 + 14 m > the 16.8 m roof), balconies / wing ceilings / bridge decks / bridge railings are all "solid within its height", and the bridges (x 40-46, 128-134 ...) seal the
-// atrium into pockets. Overpasses are therefore never boss-walkable (also excluded explicitly below); the player and ordinary mannequins keep using NAVC / navPath unchanged.
+// Height is 1.85 * S = 4.81 m, radius 0.3 * S = 0.78 m: the largest uniform scale that walks under F1 slabs (5.1 m) and the visible bridge fascia (4.85 m)
+// plus the F1→F2 escalator undersides (4.9 m). That opens the whole ground floor (wings, spine, court, under-bridge corridors). Overpasses stay off the graph;
+// the player and ordinary mannequins keep using NAVC / navPath unchanged. Upper floors: bossFitsLevel is ground-only (see comment on the helper).
 const BOSS_R = 0.3 * BOSS.S, BOSS_H = 1.85 * BOSS.S, BOSS_NAV_R = BOSS_R + 0.35, BOSS_STEP = 0.85;   // it steps over anything lower than 0.85 m (tables, chairs, benches); everything taller blocks it
-const BOSS_WALK = 3.3, BOSS_ACC = 0.85, BOSS_DEC = 1.5, BOSS_TURN = 0.6, BOSS_STRIDE = 5.2;           // m/s (player walks 5.0, sprints 8.2), m/s^2, m/s^2, rad/s, m per footfall
-const bossFitsLevel = lv => lv >= 0 && lv < FLOORS.length && FLOORS[lv] + BOSS_H < CEIL - 0.1;
+const BOSS_WALK = 3.3, BOSS_ACC = 0.85, BOSS_DEC = 1.5, BOSS_TURN = 0.6, BOSS_STRIDE = 1.8;           // m/s (player walks 5.0, sprints 8.2), m/s^2, m/s^2, rad/s, m per footfall (stride scales with the body)
+const BOSS_MINION_CAP = 6;
+const BOSS_WAVES = [
+  { at: 0.75, n: 2, types: [null, null] },
+  { at: 0.50, n: 3, types: [null, 'fast', null] },
+  { at: 0.25, n: 4, types: [null, 'fast', 'big', null] }
+];
+const bossFitsLevel = lv => lv === 0;   // ground floor only. Headroom on F1/F2 would fit (4.81 m < 5.1 m under the slab, 4.85 m under a fascia), but the stairs pinch to ~0.6 m of clearance at the top landing, and escalator climbing is not wired into its pathfinding, so it stays downstairs.
 const isOverpassCell = (x, z, lv) => { if (!(lv > 0) || !BRIDGES[lv]) return false; for (const b of BRIDGES[lv]) if (x > b[0] - 1 && x < b[1] + 1 && Math.abs(z) <= VZ + 0.5) return true; return false; };
-// does a boss body of radius r standing on the ground floor at (x,z) overlap anything solid? (carousel, walls, kiosks, pillars, storefronts, railings/glass, ramps, anything overhead within its 14 m)
+// does a boss body of radius r standing on the ground floor at (x,z) overlap anything solid? (carousel, walls, kiosks, pillars, storefronts, railings/glass, ramps, anything overhead within its height)
 function bossBlockedAt(x, z, r) {
   if (Math.hypot(x - CAR_X, z) < r + CAR_R) return true;
   const n = gather(x, z, r); for (let i = 0; i < n; i++) { const s = NEAR[i]; if (s.maxY > BOSS_STEP && s.minY < BOSS_H && overl(s, x, z, r)) return true; }
@@ -65,7 +75,8 @@ class Boss extends Mannequin {
   constructor(x, z) {
     super(x, 0, z, { scale: BOSS.S, hp: BOSS.HP, walk: 0, run: 0, dmg: 0, type: 'boss', wake: 1e9, wakeDist: 0, facing: -Math.PI / 2 });
     this.boss = true; this.r = 0.3 * BOSS.S; this.h = 1.85 * BOSS.S; this.state = 'intro'; this.ph = 1; this.act = null; this.cd = 2.2; this.summonT = 6; this.headYaw = 1.25; this.flare = 0;
-    this.lastKinds = []; this.dieT = 0; this.stats = { slams: 0, blades: 0, summons: 0, broken: 0, steps: 0 };
+    this.lastKinds = []; this.dieT = 0; this.stats = { slams: 0, blades: 0, summons: 0, broken: 0, steps: 0, waves: 0 };
+    this.waveFired = BOSS_WAVES.map(() => false); this.dripT = 0; this.waveLog = [];
     this.v = 0; this.walkAmt = 0; this.gait = 0; this.stuckT = 0; this.nav = { path: null, pi: 0, t: 0, mode: 'chase', modeT: 0, orbit: Math.random() < 0.5 ? 1 : -1, roam: null, last: new V3(x, 0, z), still: 0 };
     for (const k of BOSS_PH[1].exp) this.wp[k].exposed = true; this.pose(0); this.sync();
   }
@@ -126,6 +137,7 @@ class Boss extends Mannequin {
   damage(v) {
     if (this.state !== 'fight') return; this.hp = Math.max(0, this.hp - v); this.dealt = (this.dealt || 0) + v;
     while (this.ph < 3 && this.hp <= this.maxHp * BOSS_PH[this.ph + 1].at) this.setPhase(this.ph + 1);
+    this.checkWaves();
     if (this.hp <= 0) this.defeat();
   }
   wpWorld(w) { this.root.updateMatrixWorld(true); return w.mesh.getWorldPosition(new V3()); }
@@ -154,9 +166,66 @@ class Boss extends Mannequin {
     for (const m of this.parts) { scene.attach(m); group.meshes.push(m); const wp = m.getWorldPosition(new V3()), d = wp.clone().sub(c); d.y = 0; const l = d.length() || 1;
       group.vel.push(new V3(d.x / l * rand(2, 7), rand(1, 6), d.z / l * rand(2, 7))); group.av.push(new V3(rand(-3, 3), rand(-3, 3), rand(-3, 3))); }
     debris.push(group); scene.remove(this.root); const i = enemies.indexOf(this); if (i >= 0) enemies.splice(i, 1); shootDirty = true;
-    for (let y = 1; y < 14; y += 2.2) { const p = c.clone(); p.y = y; for (const col of [0x3ff0ff, 0xff3fb4, 0xffd23a, 0xffffff, 0xa66bff]) bossShards.emit(p, 22, col, 12, 6, 2.2, UPV, 0.4, 1, 1.2); for (const col of SHARD_COLS) confetti.emit(p, 14, col, 10, 9, 2.4, UPV, 0.8, 1, 1.0); spawnBoom(p, 9, 0.5, y > 7 ? 0xff3fb4 : 0x3ff0ff); }
-    flashLight(c.clone().add(new V3(0, 6, 0)), 3000, 0.6, 0xff6fd0); player.shake = Math.max(player.shake, 0.8); SFX.bossShatter();
+    const top = c.y + this.h;
+    for (let y = c.y + 0.4; y < top + 0.05; y += Math.max(0.55, this.h / 6)) { const p = c.clone(); p.y = y; for (const col of [0x3ff0ff, 0xff3fb4, 0xffd23a, 0xffffff, 0xa66bff]) bossShards.emit(p, 20, col, 9, 5, 1.8, UPV, 0.4, 1, 1.0); for (const col of SHARD_COLS) confetti.emit(p, 16, col, 8, 8, 2.0, UPV, 0.8, 1, 0.85); spawnBoom(p, 6, 0.45, y > c.y + this.h * 0.5 ? 0xff3fb4 : 0x3ff0ff); }
+    flashLight(c.clone().add(new V3(0, this.h * 0.45, 0)), 2200, 0.5, 0xff6fd0); player.shake = Math.max(player.shake, 0.55); SFX.bossShatter();
     G.kills++; addScore(25000, 'COLOSSUS SHATTERED +25000');
+  }
+  // ---- reinforcement waves (health thresholds + a modest drip below 25%) ----
+  minionCount() { return enemies.filter(e => e !== this && !e.dead).length; }
+  checkWaves() {
+    if (this.state !== 'fight' || this.hp <= 0) return;
+    const frac = this.hp / this.maxHp;
+    for (let i = 0; i < BOSS_WAVES.length; i++) if (!this.waveFired[i] && frac <= BOSS_WAVES[i].at) { this.waveFired[i] = true; this.releaseWave(i); }
+    if (frac <= 0.25 && !this.dripT) this.dripT = 8;
+  }
+  releaseWave(i) {
+    const W = BOSS_WAVES[i], need = W.n, types = W.types || [];
+    const made = this.spawnMinions(need, types); this.stats.waves++; this.waveLog.push({ i, at: W.at, want: need, made, hp: this.hp });
+    if (made > 0) { bossWarn('REINFORCEMENTS'); SFX.reinforce(); }
+    return made;
+  }
+  dripMinions(dt) {
+    if (this.state !== 'fight' || this.hp <= 0 || this.hp / this.maxHp > 0.25) return;
+    this.dripT -= dt; if (this.dripT > 0) return;
+    this.dripT = rand(16, 22);
+    if (this.minionCount() >= BOSS_MINION_CAP) return;
+    const n = 1;
+    const types = []; for (let k = 0; k < n; k++) types.push(Math.random() < 0.3 ? 'fast' : Math.random() < 0.2 ? 'big' : null);
+    const made = this.spawnMinions(n, types);
+    if (made > 0) { this.waveLog.push({ i: 'drip', made, hp: this.hp }); bossWarn('REINFORCEMENTS'); SFX.reinforce(); }
+  }
+  pickMinionSpot() {
+    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), px = player.pos.x, py = player.pos.y, pz = player.pos.z;
+    const cand = [];
+    for (const p of SPAWNS) {
+      if (p[1] > 1.0) continue;                                                          // ground-floor spawns: the boss lives downstairs
+      const dx = p[0] - px, dz = p[2] - pz, d = Math.hypot(dx, dz) + Math.abs(p[1] - py);
+      if (d < 22) continue;                                                               // never on top of (or next to) the player
+      if (Math.hypot(p[0] - this.pos.x, p[2] - this.pos.z) < 6) continue;
+      if (enemies.some(e => !e.dead && Math.hypot(e.pos.x - p[0], e.pos.z - p[2]) < 1.6 && Math.abs(e.pos.y - p[1]) < 2)) continue;
+      if (blocked(p[0], p[2], p[1], p[1] + 1.8, 0.4)) continue;
+      const along = (dx * fx + dz * fz) / (d || 1);                                       // >0 = in front of the camera
+      cand.push({ p, d, along });
+    }
+    const behind = cand.filter(c => c.along < 0.12);
+    const pool = behind.length ? behind : cand.filter(c => c.d > 18);
+    if (!pool.length) return null;
+    pool.sort((a, b) => b.d - a.d);
+    return pool[Math.floor(Math.random() * Math.min(6, pool.length))].p;
+  }
+  spawnMinions(n, types) {
+    let made = 0; const room = BOSS_MINION_CAP - this.minionCount(); n = Math.min(n, Math.max(0, room));
+    for (let t = 0; t < 40 && made < n; t++) {
+      const p = this.pickMinionSpot(); if (!p) break;
+      const typ = types && types[made] != null ? types[made] : null;
+      const w0 = G.wave; G.wave = Math.max(G.wave, 4); const e = spawnEnemy(false, p, typ); G.wave = w0;
+      if (!e) continue;
+      e.minion = true; e.wake(); e.wakeTimer = 0;
+      const sp = new V3(p[0], p[1] + 1, p[2]); popFx(sp, 1.3); sparks.emit(sp, 24, BOSS_PH[this.ph].col, 6, 2.2, 0.55);
+      made++;
+    }
+    return made;
   }
   // ---- attacks ----
   choose() {
@@ -179,9 +248,9 @@ class Boss extends Mannequin {
     if (a.t >= a.dur) { if (a.warn) a.warn.life = Math.min(a.warn.life, 0.2); this.act = null; this.cd = P.cad * rand(0.85, 1.1); }
   }
   slamImpact(dmg) {
-    const p = new V3(this.pos.x, 0.05, this.pos.z), f = new V3(Math.sin(this.facing), 0, Math.cos(this.facing)); p.addScaledVector(f, 3.2);
+    const p = new V3(this.pos.x, this.pos.y + 0.05, this.pos.z), f = new V3(Math.sin(this.facing), 0, Math.cos(this.facing)); p.addScaledVector(f, 1.15);
     bossFx.rings.push(makeRing(p, dmg)); dust.emit(p.clone().add(new V3(0, 0.5, 0)), 40, 0x6a6480, 10, -0.3, 1.8, null, 1.5, 0.3, 3); sparks.emit(p, 60, BOSS_PH[this.ph].col, 14, 4, 0.7);
-    spawnBoom(p.clone().add(new V3(0, 1, 0)), 10, 0.35, BOSS_PH[this.ph].col); const dp = player.pos.distanceTo(p); player.shake = Math.max(player.shake, clamp(1.2 - dp / 50, 0.15, 1)); SFX.bossSlam(dp);
+    spawnBoom(p.clone().add(new V3(0, 0.7, 0)), 7, 0.32, BOSS_PH[this.ph].col); const dp = player.pos.distanceTo(p); player.shake = Math.max(player.shake, clamp(0.75 - dp / 50, 0.1, 0.75)); SFX.bossSlam(dp);
   }
   throwBlade(z, dmg) {
     this.root.updateMatrixWorld(true); const from = this.P.rHand.getWorldPosition(new V3()), to = new V3((z.x0 + z.x1) / 2, z.y + 1.1, (z.z0 + z.z1) / 2);
@@ -190,7 +259,7 @@ class Boss extends Mannequin {
   }
   summon(n) {
     const zl = SPAWNS.filter(p => p[0] > 48 && p[0] < 140 && (p[1] < 1 || p[1] < 8) && !(Math.abs(p[0] - this.pos.x) < 8 && Math.abs(p[2] - this.pos.z) < 8));
-    let made = 0; for (let t = 0; t < 40 && made < n; t++) { const p = pick(zl); if (!p || Math.hypot(p[0] - player.pos.x, p[2] - player.pos.z) < 10) continue; if (enemies.some(e => Math.hypot(e.pos.x - p[0], e.pos.z - p[2]) < 1.4 && Math.abs(e.pos.y - p[1]) < 2)) continue;
+    let made = 0; n = Math.min(n, Math.max(0, BOSS_MINION_CAP - this.minionCount())); for (let t = 0; t < 40 && made < n; t++) { const p = pick(zl); if (!p || Math.hypot(p[0] - player.pos.x, p[2] - player.pos.z) < 10) continue; if (enemies.some(e => Math.hypot(e.pos.x - p[0], e.pos.z - p[2]) < 1.4 && Math.abs(e.pos.y - p[1]) < 2)) continue;
       const w0 = G.wave; G.wave = 4; const e = spawnEnemy(false, p, this.ph === 3 && made % 2 ? 'fast' : null); G.wave = w0; if (e) { e.state = 'hunt'; e.wakeTimer = 0; e.minion = true; made++; sparks.emit(new V3(p[0], p[1] + 1, p[2]), 20, BOSS_PH[this.ph].col, 5, 2, 0.5); } }
     this.lastSummon = made; return made;
   }
@@ -200,7 +269,7 @@ class Boss extends Mannequin {
     for (const w of Object.values(this.wp)) { if (w.broken) continue; if (w.flash > 0) w.flash -= dt; const c = BOSS_PH[this.ph].col, k = w.exposed ? (w.flash > 0 ? 3 : 0.9 + 0.9 * pulse) : 0; w.mat.emissive.setHex(c).multiplyScalar(k); }
     if (this.flare > 0) { this.flare = Math.max(0, this.flare - dt * 0.8); }
     this.neon.color.setHex(BOSS_PH[this.ph].col).multiplyScalar(2.2 + this.flare * 3 + (this.state === 'dying' ? Math.random() * 3 : 0));
-    if (this.state === 'march') unstickBoss(this); else if (this.state === 'fight') this.nudgeOut(dt);
+    if (this.state === 'march') { if (this.scale !== BOSS_TRAILER_S) { this.scale = BOSS_TRAILER_S; this.r = 0.3 * BOSS_TRAILER_S; this.h = 1.85 * BOSS_TRAILER_S; } unstickBoss(this); } else if (this.state === 'fight') this.nudgeOut(dt);
     if (this.state === 'intro') { this.animate(dt); this.sync(); return; }
     if (this.state === 'march') {
       const to = this.marchTo || [BOSS.X - 28, BOSS.Z], dx = to[0] - this.pos.x, dz = to[1] - this.pos.z, d = Math.hypot(dx, dz) || 1, spd = this.marchSpd || 7.2;
@@ -211,7 +280,7 @@ class Boss extends Mannequin {
     }
     if (this.state === 'dying') { this.dieT += dt; if (Math.random() < dt * 9) { const ws = Object.values(this.wp); const w = pick(ws); const p = this.wpWorld(w); bossShards.emit(p, 14, pick([0x3ff0ff, 0xff3fb4, 0xffffff]), 7, 6, 1.2, UPV, 0.6, 1, 0.4); }
       this.animate(dt); this.sync(); if (this.dieT >= 2.4) this.shatter(); return; }
-    this.summonT -= dt;
+    this.summonT -= dt; this.dripMinions(dt); this.checkWaves();
     const dx = player.pos.x - this.pos.x, dz = player.pos.z - this.pos.z, want = Math.atan2(dx, dz), f0 = this.facing;
     // telegraphed attacks: plant its feet and square up to the player (as before); otherwise it lumbers along its own nav path (locomote)
     if (this.act && this.act.t < this.act.tele * 0.6) this.facing = turnTo(this.facing, want, dt * (this.ph === 3 ? 1.3 : 0.9));
@@ -225,13 +294,15 @@ class Boss extends Mannequin {
     const tx = NX0 + (q[0] + .5) * NAVS, tz = NZ0 + (q[1] + .5) * NAVS, d = Math.hypot(tx - this.pos.x, tz - this.pos.z) || 1, s = Math.min(d, 4 * dt); this.pos.x += (tx - this.pos.x) / d * s; this.pos.z += (tz - this.pos.z) / d * s;
   }
   replan() {
-    const nv = this.nav, P = player.pos, pf = nearFloor(P.y), dist = d2D(P, this.pos); let gx = P.x, gz = P.z;
+    const nv = this.nav, P = player.pos, pf = nearFloor(P.y), dist = d2D(P, this.pos), offFloor = Math.abs(P.y - this.pos.y) > 2.5 || pf !== 0; let gx = P.x, gz = P.z;
+    if (this.forceRoam) { nv.modeT = 0; nv.roam = null; this.forceRoam = false; }
     if (nv.mode === 'roam' && nv.modeT > 0 && nv.roam) { gx = nv.roam.x; gz = nv.roam.z; }
-    else { nv.mode = 'chase'; if (pf === 0 && dist < 11.5) { const ang = Math.atan2(this.pos.x - P.x, this.pos.z - P.z) + nv.orbit * 0.7; gx = P.x + Math.sin(ang) * 11; gz = P.z + Math.cos(ang) * 11; } }
+    else { nv.mode = 'chase'; if (pf === 0 && !offFloor && dist < 11.5) { const ang = Math.atan2(this.pos.x - P.x, this.pos.z - P.z) + nv.orbit * 0.7; gx = P.x + Math.sin(ang) * 11; gz = P.z + Math.cos(ang) * 11; } }
     let plan = bossNavPath(0, this.pos.x, this.pos.z, gx, gz);
     if (plan && !plan.reached && nv.mode === 'chase' && pf === 0 && dist < 11.5) { nv.orbit = -nv.orbit; }
-    // target not reachable by the boss (player on a balcony / in another part of the mall) and it has walked as close as it can: roam instead of standing there
-    if (plan && !plan.reached && d2D(plan[plan.length - 1], this.pos) < 5) {
+    // unreachable (other floor / sealed pocket) or already as close as a ground-bound giant can get: roam so it never just stands under a balcony
+    const close = (plan && !plan.reached && d2D(plan[plan.length - 1], this.pos) < 5) || (offFloor && dist < 16);
+    if (close) {
       let best = null; for (let k = 0; k < 8; k++) { const a2 = this.facing + rand(-1.1, 1.1), L2 = rand(18, 50), rx = this.pos.x + Math.sin(a2) * L2, rz = this.pos.z + Math.cos(a2) * L2, p2 = bossNavPath(0, this.pos.x, this.pos.z, rx, rz); if (p2 && p2.length > 6 && (!best || p2.length > best.p.length)) best = { p: p2, x: rx, z: rz }; }
       if (best) { plan = best.p; nv.mode = 'roam'; nv.modeT = 9; nv.roam = { x: best.x, z: best.z }; }
     }
@@ -239,6 +310,7 @@ class Boss extends Mannequin {
   }
   locomote(dt, acting) {
     const nv = this.nav; nv.t -= dt; nv.modeT -= dt;
+    if ((this.stuckT || 0) > 0.9) { this.forceRoam = true; this.stuckT = 0; nv.t = 0; nv.modeT = 0; }
     if (nv.t <= 0 || !nv.path || (nv.path.length && nv.pi >= nv.path.length - 1 && Math.hypot(nv.path[nv.path.length - 1].x - this.pos.x, nv.path[nv.path.length - 1].z - this.pos.z) < 1.6)) { nv.t = 0.55 + Math.random() * 0.15; this.replan(); }
     const path = nv.path; let tx = this.pos.x, tz = this.pos.z, endD = 0;
     if (path && path.length) {
@@ -255,18 +327,20 @@ class Boss extends Mannequin {
     }
     this.v += clamp(vt - this.v, -BOSS_DEC * dt, BOSS_ACC * dt);                      // gradual accel / decel
     this.walkAmt = clamp(this.v / BOSS_WALK, 0, 1.2);
+    if (this.v <= 0.05 && !acting && !this.hold) this.stuckT = (this.stuckT || 0) + dt;
     if (this.v > 0.02) {
       const sx = Math.sin(this.facing), sz = Math.cos(this.facing), st = this.v * dt, p = this.pos, pl = player.pos, flat = Math.abs(pl.y - p.y) < 3, keep = BOSS_R + player.r + 1.2;
       const ok = (x, z) => !bossBlockedAt(x, z, BOSS_R) && !(flat && Math.hypot(x - pl.x, z - pl.z) < keep && Math.hypot(x - pl.x, z - pl.z) < Math.hypot(p.x - pl.x, p.z - pl.z));
       const nx = p.x + sx * st, nz = p.z + sz * st; let moved = 0;
       if (ok(nx, nz)) { p.x = nx; p.z = nz; moved = st; } else if (ok(nx, p.z)) { p.x = nx; moved = Math.abs(sx * st); } else if (ok(p.x, nz)) { p.z = nz; moved = Math.abs(sz * st); } else { this.v *= 0.5; nv.t = Math.min(nv.t, 0.1); }
+      if (moved < 0.008) this.stuckT = (this.stuckT || 0) + dt; else this.stuckT = 0;
       this.gait += moved / BOSS_STRIDE; this.walkDist = (this.walkDist || 0) + moved;
       const fs = Math.floor(this.gait + 0.5); if (fs > (this.lastFs == null ? fs : this.lastFs)) this.footfall(fs); this.lastFs = this.lastFs == null ? fs : Math.max(this.lastFs, fs);
     }
   }
   footfall(n) {
     this.stats.steps++; const d = d2D(player.pos, this.pos); SFX.bossStomp(d);
-    if (state === 'playing' && !G.cine) player.shake = Math.max(player.shake, 0.6 * clamp(1 - d / 60, 0, 1));      // thud + a rumble that fades with distance
+    if (state === 'playing' && !G.cine) player.shake = Math.max(player.shake, 0.38 * clamp(1 - d / 45, 0, 1));      // thud + a rumble that fades with distance (scaled to the 4.8 m body)
     const side = n % 2 ? 1 : -1, rx = Math.cos(this.facing) * side * 0.1 * this.scale, rz = -Math.sin(this.facing) * side * 0.1 * this.scale, f = Math.sin(this.facing) * 1.4, g = Math.cos(this.facing) * 1.4;
     dust.emit(new V3(this.pos.x + rx + f, 0.2, this.pos.z + rz + g), 10, 0x6a6480, 5, -0.2, 1.1, null, 1.2, 0.3, 2);
   }
@@ -296,7 +370,7 @@ class Boss extends Mannequin {
   }
 }
 // ---- telegraph + attack fx ----
-function addWarnRing(x, z) { const m = new THREE.Mesh(BHG.ringF, addMat(0xff2a4a, 0.4)); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.06, z); m.scale.setScalar(9); scene.add(m); const w = { m, life: 99 }; bossFx.warns.push(w); return w; }
+function addWarnRing(x, z) { const m = new THREE.Mesh(BHG.ringF, addMat(0xff2a4a, 0.4)); m.rotation.x = -Math.PI / 2; m.position.set(x, (boss && boss.pos.y || 0) + 0.06, z); m.scale.setScalar(5); scene.add(m); const w = { m, life: 99 }; bossFx.warns.push(w); return w; }
 function bladeZone() {
   const pf = nearFloor(player.pos.y), y = FLOORS[pf], px = clamp(player.pos.x, -96, 148), pz = player.pos.z;
   if (pf > 0 && Math.abs(pz) >= 21) { const s = Math.sign(pz); return { x0: px - 6, x1: px + 6, z0: s > 0 ? 21.4 : -30.6, z1: s > 0 ? 30.6 : -21.4, y, pf }; }
@@ -329,19 +403,20 @@ function startBoss() {
   for (const w of WDEF) { w.st.res = w.resMax; w.st.mag = w.mag; }
   playTrack(6, 1.0); A.intensity = 1; hud.banner.style.opacity = '0'; bannerT = 0; G.cine = { t: 0, dur: BOSS.CINE }; drawWeapon = false; $('hud').classList.add('cine');
   const card = BOSS_HUD.card(); if (card) card.classList.remove('show'); const h = BOSS_HUD.el(); if (h) h.classList.remove('show');
+  snapshotLevel(true);
 }
 function bossCine(dt) {
   const C = G.cine; C.t += dt; const t = C.t, b = boss, ease = x => x * x * (3 - 2 * x);
-  const u = ease(clamp(t / 4.2, 0, 1)), y = 0.7 + u * 12.4, fwdX = Math.sin(b.facing), fwdZ = Math.cos(b.facing);
-  // pan up the body from its feet to its head, from in front and slightly to the side
-  let cx = b.pos.x + fwdX * (8.5 + u * 3.5) - fwdZ * (4.5 - u * 1.5), cz = b.pos.z + fwdZ * (8.5 + u * 3.5) + fwdX * (4.5 - u * 1.5), cy = y, lx = b.pos.x, ly = Math.max(1.5, y * 0.97 + 0.6), lz = b.pos.z;
+  const u = ease(clamp(t / 4.2, 0, 1)), y = 0.45 + u * (BOSS_H - 0.35), fwdX = Math.sin(b.facing), fwdZ = Math.cos(b.facing);
+  // pan up the body from its feet to its head, from in front and slightly to the side (distances scaled to the 4.8 m figure)
+  let cx = b.pos.x + fwdX * (5.2 + u * 2.2) - fwdZ * (2.8 - u * 0.9), cz = b.pos.z + fwdZ * (5.2 + u * 2.2) + fwdX * (2.8 - u * 0.9), cy = y, lx = b.pos.x, ly = Math.max(1.15, y * 0.96 + 0.35), lz = b.pos.z;
   b.headYaw = t < 4.0 ? 1.25 : 1.25 * (1 - ease(clamp((t - 4.0) / 1.2, 0, 1)));   // the head turns to look at you
   if (t > 4.6 && !C.roared) { C.roared = true; b.flare = 1; SFX.bossRoar(0); player.shake = 0.4; }
   if (t > 4.4 && !C.card) { C.card = true; const c = BOSS_HUD.card(); if (c) c.classList.add('show'); }
   if (t > 5.4) { const h = BOSS_HUD.el(); if (h) h.classList.add('show'); }
-  if (t > 5.6) { const v = ease(clamp((t - 5.6) / (C.dur - 5.6), 0, 1)); const ex = player.pos.x, ey = player.pos.y + EYE, ez = player.pos.z; cx += (ex - cx) * v; cy += (ey - cy) * v; cz += (ez - cz) * v; ly += (b.pos.y + 9 - ly) * v; }
+  if (t > 5.6) { const v = ease(clamp((t - 5.6) / (C.dur - 5.6), 0, 1)); const ex = player.pos.x, ey = player.pos.y + EYE, ez = player.pos.z; cx += (ex - cx) * v; cy += (ey - cy) * v; cz += (ez - cz) * v; ly += (b.pos.y + BOSS_H * 0.62 - ly) * v; }
   camera.position.set(cx, cy, cz); camera.lookAt(lx, ly, lz); if (camera.fov !== 56) { camera.fov = 56; camera.updateProjectionMatrix(); }
-  if (t >= C.dur) { G.cine = null; b.state = 'fight'; b.headYaw = 0; const dx = b.pos.x - player.pos.x, dz = b.pos.z - player.pos.z; player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(7.5 - EYE, Math.hypot(dx, dz)); $('hud').classList.remove('cine');
+  if (t >= C.dur) { G.cine = null; b.state = 'fight'; b.headYaw = 0; const dx = b.pos.x - player.pos.x, dz = b.pos.z - player.pos.z; player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(b.pos.y + BOSS_H * 0.62 - (player.pos.y + EYE), Math.hypot(dx, dz)); $('hud').classList.remove('cine');
     const c = BOSS_HUD.card(); if (c) c.classList.remove('show'); banner('FINAL BOSS', 'SHOOT THE GLOWING KNEES  ·  JUMP THE SHOCKWAVES'); }
 }
 function updateBossFight(dt) {
@@ -354,7 +429,7 @@ function updateBossFight(dt) {
 }
 function bossEnding(dt) {
   const E = G.ending; E.t += dt; const a = -2.2 + E.t * 0.16, R = 34;
-  camera.position.set(BOSS.X + Math.sin(a) * R, 7 + E.t * 0.5, BOSS.Z + Math.cos(a) * R * 0.6); camera.lookAt(BOSS.X, 3 + E.t * 0.3, BOSS.Z); drawWeapon = false; $('hud').classList.add('cine');
+  camera.position.set(BOSS.X + Math.sin(a) * R, 5 + E.t * 0.45, BOSS.Z + Math.cos(a) * R * 0.6); camera.lookAt(BOSS.X, 2 + E.t * 0.25, BOSS.Z); drawWeapon = false; $('hud').classList.add('cine');
   if (E.t > 0.2 && !E.b1) { E.b1 = true; banner('MALL SECURED', 'THE STARLIGHT GALLERIA IS QUIET AGAIN'); }
   if (E.t > 3.6 && !E.b2) { E.b2 = true; banner('YOU SURVIVED THE NIGHT', 'MANNEQUIN MAYHEM  ·  NEON EDITION'); }
   if (E.t > 7.5) victory();
@@ -364,6 +439,7 @@ Object.assign(SFX, {
   bossCrack(d = 20) { if (!A.ctx) return; const t = A.ctx.currentTime, v = clamp(1.2 - d / 80, 0.3, 1); noise(t, 0.05, 0.9 * v, 'highpass', 2500, 0, null, 0.7, 12); for (let k = 0; k < 7; k++) noise(t + k * 0.03 + Math.random() * 0.02, 0.06, 0.35 * v, 'bandpass', rand(2500, 6500), 0, null, 3); tone('triangle', 1800, 600, t, 0.25, 0.2 * v); noise(t, 0.6, 0.2 * v, 'highpass', 4000, 0, A.revIn, 0.5); },
   bossBlade(d = 20) { if (!A.ctx) return; const t = A.ctx.currentTime, v = clamp(1.2 - d / 70, 0.3, 1); noise(t, 0.4, 0.6 * v, 'bandpass', 600, 4500, null, 2.5, 4); tone('sawtooth', 220, 880, t, 0.3, 0.12 * v, null, 0.01, 3000); },
   bossCharge(k = 1) { if (!A.ctx) return; const t = A.ctx.currentTime; tone('sawtooth', 55, k === 2 ? 220 : 110, t, 1.1, 0.16, null, 0.3, 900); noise(t, 1.1, 0.12, 'bandpass', 300, 2400, null, 4); },
+  reinforce() { if (!A.ctx) return; const t = A.ctx.currentTime; tone('sawtooth', 180, 520, t, 0.22, 0.14, null, 0.02, 1800); tone('square', 90, 240, t, 0.32, 0.1, null, 0.01, 700); noise(t, 0.28, 0.22, 'bandpass', 900, 2400, null, 2.2); noise(t, 0.45, 0.1, 'highpass', 2000, 0, A.revIn, 0.5); },
   bossRoar(k = 0) { if (!A.ctx) return; const t = A.ctx.currentTime; for (const f of [41, 43.6, 61.7]) tone('sawtooth', f, f * (k === 4 ? 0.5 : 0.85), t, 1.6, 0.18, null, 0.08, 700); noise(t, 1.5, 0.35, 'bandpass', 220, 120, null, 1.5, 6); noise(t, 2.0, 0.18, 'lowpass', 600, 0, A.revIn); },
   bossStomp(d = 12) { if (!A.ctx) return; const t = A.ctx.currentTime, v = clamp(1.35 - d / 50, 0.55, 1);
     tone('sine', 90, 42, t, 0.55, 1.05 * v); tone('sine', 180, 85, t, 0.38, 0.7 * v); tone('sine', 270, 130, t, 0.22, 0.32 * v);
