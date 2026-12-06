@@ -20,7 +20,7 @@ I directed the project from initial concept through final polish, using Grok as 
 
 ## AI-Assisted Development Methodology
 
-The project explores a human-directed, AI-assisted approach to software development, using Grok as a development collaborator throughout the product lifecycle, from initial concept through final polish.
+The project explores a human-directed, AI-assisted approach to software development, using Grok as a development collaborator throughout the product lifecycle from initial concept through final polish.
 
 The development methodology encompasses:
 
