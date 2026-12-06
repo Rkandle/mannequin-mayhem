@@ -8,9 +8,9 @@ A browser FPS set in a 1980s neon mall, where the display mannequins have powere
 
 ## Trailer
 
-[![Contact sheet from the 30-second trailer](media/contact-sheet.jpg)](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)
+[![Mannequin Mayhem: Neon Edition | Game Trailer](media/trailer-thumbnail.jpg)](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)
 
-[Watch the 30-second trailer](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)
+**[Watch the 30-second trailer](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)**
 
 ## Project Overview
 
