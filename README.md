@@ -12,6 +12,36 @@ A browser FPS set in a 1980s neon mall, where the display mannequins have powere
 
 [Watch the 30-second trailer](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)
 
+Project Overview
+
+An independent project exploring the capabilities of generative AI in software development, interactive entertainment and rapid product prototyping.
+
+I directed the project from initial concept through final polish, using Grok as an AI development collaborator. The project combines cinematic environmental design, creative direction, game mechanics, procedural content generation and automated software testing.
+
+Technical Architecture:
+
+• Frontend: HTML5, CSS and JavaScript
+
+• 3D Rendering: Three.js and WebGL
+
+• Enemy Navigation: A* pathfinding
+
+• Audio: Real-time procedural synthesis using the Web Audio API
+
+• Visual Assets: Procedurally generated textures
+
+• Build System: Python
+
+• Automated Testing: Node.js, Playwright and headless Chrome
+
+• Deployment: GitHub Pages and standalone HTML
+
+Testing and Validation:
+
+The automated test suite covers gameplay mechanics, spatial navigation, collision detection, environmental consistency, level progression, boss behavior and runtime stability.
+
+The completed build passes 160 automated tests in headless Chrome.
+
 ## Features
 
 - Three-story 1980s neon mall, about 25,000 m² on the ground floor
