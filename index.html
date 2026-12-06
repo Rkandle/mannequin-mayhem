@@ -3697,10 +3697,10 @@ $('quitBtn').addEventListener('click', () => { SFX.ui(); quitToTitle(); }); $('m
 addEventListener('keydown', e => { if (e.code === 'Escape' && $('settings').classList.contains('show')) closeSettings(); });
 // first interaction on the title screen starts the title track (browsers require a gesture before audio)
 applySettings(false);
-Object.assign(window.__game, { ready: true, PREF, applySettings, openSettings, closeSettings, quitToTitle, NM, PAL, shards: confetti, tracers, TRACKS, playTrack, musicLevel, INTRO, startIntro, skipIntro, finishIntro, startFromMenu, unlockMenu, menuAct, menuSelect, MENU_TRACK, LIGHTS });
+Object.assign(window.__game, { PREF, applySettings, openSettings, closeSettings, quitToTitle, NM, PAL, shards: confetti, tracers, TRACKS, playTrack, musicLevel, INTRO, startIntro, skipIntro, finishIntro, startFromMenu, unlockMenu, menuAct, menuSelect, MENU_TRACK, LIGHTS });
 Object.defineProperty(window.__game, 'menuReady', { get: () => menuReady }); Object.defineProperty(window.__game, 'menuSel', { get: () => menuSel }); Object.defineProperty(window.__game, 'menuBusy', { get: () => menuBusy });
 $('loadMsg').textContent = 'Ready';
-requestAnimationFrame(() => requestAnimationFrame(() => $('loading').classList.add('done')));
+requestAnimationFrame(() => requestAnimationFrame(() => { $('loading').classList.add('done'); window.__game.ready = true; }));
 
 };
 </script>
