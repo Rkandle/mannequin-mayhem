@@ -72,7 +72,8 @@ function slab(x0, x1, z0, z1, F) {
 }
 function column(x, z, y0, y1, r = 0.35) { COLS.push([x, z, y0, y1, r]); addSolid(x - r, x + r, y0, y1, z - r, z + r); }
 // railing segment (solid 3.6 m high (invisible above the 1.1 m visual rail so furniture ledges + a jump can never clear it) so it can't be jumped); visuals are instanced in buildRailMeshes()
-function railing(xa, xb, za, zb, y) { RAILS.push([xa, xb, za, zb, y]); const alongX = Math.abs(xb - xa) > Math.abs(zb - za); if (alongX) addSolid(xa, xb, y, y + 3.6, (za + zb) / 2 - 0.1, (za + zb) / 2 + 0.1); else addSolid((xa + xb) / 2 - 0.1, (xa + xb) / 2 + 0.1, y, y + 3.6, za, zb); }
+const RAIL_VIS_H = 1.25; // visible rail + top bar reach ~1.2 m; grenades/projectiles only collide with that visible height (people still can't climb the 3.6 m collider)
+function railing(xa, xb, za, zb, y) { RAILS.push([xa, xb, za, zb, y]); const alongX = Math.abs(xb - xa) > Math.abs(zb - za); if (alongX) addSolid(xa, xb, y, y + 3.6, (za + zb) / 2 - 0.1, (za + zb) / 2 + 0.1); else addSolid((xa + xb) / 2 - 0.1, (xa + xb) / 2 + 0.1, y, y + 3.6, za, zb); solids[solids.length - 1].visTop = y + RAIL_VIS_H; }
 function edgeRail(F, z, gaps) { let a = VX0; for (const [g0, g1] of gaps.slice().sort((p, q) => p[0] - q[0])) { if (g0 > a) railing(a, g0, z, z, F); a = Math.max(a, g1); } if (VX1 > a) railing(a, VX1, z, z, F); }
 function buildRailMeshes() {
   const posts = [], tops = [], gl = [];
@@ -524,6 +525,11 @@ function blocked(x, z, feet, head, r) { const n = gather(x, z, r); for (let i = 
 function groundAt(x, z, feet, r) { let g = 0; const n = gather(x, z, r); for (let i = 0; i < n; i++) { const s = NEAR[i]; if (!overl(s, x, z, r)) continue; const t = topAt(s, x, r, z); if (t <= feet + STEP && t > g) g = t; } return g; }
 function ceilingAt(x, z, feet, r) { let c = 1e9; const n = gather(x, z, r); for (let i = 0; i < n; i++) { const s = NEAR[i]; if (!overl(s, x, z, r)) continue; if (s.minY > feet + 0.5 && s.minY < c) c = s.minY; } return c; }
 function pointInSolid(x, y, z) { const n = gather(x, z, 0.05); for (let i = 0; i < n; i++) { const s = NEAR[i]; if (x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ && y > s.minY && y < topAt(s, x, 0, z)) return s; } return null; }
+// projectile (grenade) solidity: like pointInSolid, but railing colliders only count up to their VISIBLE top (a grenade that clears the visible rail is over it)
+function pointInSolidProj(x, y, z) { const n = gather(x, z, 0.05); for (let i = 0; i < n; i++) { const s = NEAR[i]; if (x > s.minX && x < s.maxX && z > s.minZ && z < s.maxZ && y > s.minY && y < (s.visTop != null ? s.visTop : topAt(s, x, 0, z))) return s; } return null; }
+// first solid hit by the straight segment a->b (projectile rules), sampled every <= 0.08 m; returns {p:V3 last clear point, s:solid} or null
+function segmentSolidProj(a, b) { const L = a.distanceTo(b), n = Math.max(1, Math.ceil(L / 0.08)); let prev = a; for (let i = 1; i <= n; i++) { const q = _segP.copy(a).lerp(b, i / n); const s = pointInSolidProj(q.x, q.y, q.z); if (s) return { p: prev.clone(), s }; prev = _segP2.copy(q); } return null; }
+const _segP = new V3(), _segP2 = new V3();
 function moveEntity(e, dt) {
   const p = e.pos;
   const nx = p.x + e.vel.x * dt; if (!blocked(nx, p.z, p.y, p.y + e.h, e.r)) p.x = nx; else e.vel.x = 0;

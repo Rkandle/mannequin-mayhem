@@ -42,7 +42,7 @@ function fire(w, st) {
   let spread = (aimed ? w.spAds : w.spHip) + gun.bloom * (aimed ? .2 : 1) + hs * (aimed ? .0003 : (w.id === 'sniper' ? .006 : .0013)) + (player.onGround ? 0 : .02);
   if (prev > 0.35 && gun.bloom < 0.002 && hs < 0.5 && w.id !== 'shotgun') spread = aimed ? w.spAds : Math.min(spread, w.spHip * 0.2);
   gun.bloom = Math.min(gun.bloom + w.bloomAdd, w.bloomMax);
-  if (w.launcher) { launchGrenade(); applyKick(); return; }
+  if (w.launcher) { launchGrenade(mp); applyKick(); return; }
   for (const en of enemies) en.root.updateMatrixWorld(true);
   const n = w.pellets || 1; let hitAny = false, killed = false, headShot = false;
   for (let k = 0; k < n; k++) {
@@ -67,10 +67,16 @@ function fire(w, st) {
 }
 // ----- grenades -----
 const nades = [], nadeGeo = new THREE.SphereGeometry(0.05, 16, 12), nadeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd23a).multiplyScalar(2.6), toneMapped: false });
-function launchGrenade() {
+function launchGrenade(mp) {
   const m = new THREE.Mesh(nadeGeo, nadeMat); scene.add(m); const fwd = new V3(0, 0, -1).applyQuaternion(camera.quaternion), right = new V3(1, 0, 0).applyQuaternion(camera.quaternion);
-  const pos = camera.position.clone().addScaledVector(fwd, 0.7).addScaledVector(right, 0.08).add(new V3(0, -0.06, 0)); const vel = fwd.clone().multiplyScalar(28).add(new V3(player.vel.x * .4, 0, player.vel.z * .4));
-  nades.push({ m, pos, vel, life: 5, fwd }); player.vel.addScaledVector(fwd, -0.8);
+  const eye = camera.position.clone();
+  // spawn at the TRUE muzzle (viewmodel tip) when we have it; the old fixed 0.7 m point could land inside a rail collider the barrel was clearly pointing over
+  const start = mp ? mp.clone() : eye.clone().addScaledVector(fwd, 0.7).addScaledVector(right, 0.08).add(new V3(0, -0.06, 0));
+  const vel = fwd.clone().multiplyScalar(28).add(new V3(player.vel.x * .4, 0, player.vel.z * .4));
+  // obstruction check uses the real shot path (eye -> muzzle, then the grenade's own arc in updateNades), not a camera ray, and only the VISIBLE height of railings:
+  // aimed over a rail it launches and arcs out; aimed INTO a rail / glass / wall (blocked between eye and muzzle) it still detonates right there (point-blank rule kept)
+  const blk = segmentSolidProj(eye, start);
+  nades.push({ m, pos: blk ? blk.p : start, vel, life: 5, fwd, boomNow: !!blk }); player.vel.addScaledVector(fwd, -0.8);
 }
 function losClear(a, b) { const d = b.clone().sub(a), L = d.length(); if (L < 0.01) return true; losRay.set(a, d.normalize()); losRay.far = L - 0.2; return losRay.intersectObjects(levelMeshes, false).length === 0; }
 const BLAST_R = 8.5;
@@ -87,11 +93,11 @@ function explode(p) {
 }
 function updateNades(dt) {
   for (let i = nades.length - 1; i >= 0; i--) {
-    const n = nades[i]; n.life -= dt; let boom = null;
+    const n = nades[i]; n.life -= dt; let boom = n.boomNow ? n.pos.clone() : null;
     for (let s = 0; s < 4 && !boom; s++) {
       const h = dt / 4; n.vel.y -= 13 * h; const np = n.pos.clone().addScaledVector(n.vel, h);
       for (const e of enemies) { if (Math.abs(np.y - e.pos.y - 0.9 * e.scale) < 1.0 * e.scale && Math.hypot(np.x - e.pos.x, np.z - e.pos.z) < 0.5 * e.scale) { boom = np; break; } }
-      if (!boom) { if (np.y > CEIL - 0.1) boom = np; else if (pointInSolid(np.x, np.y, np.z)) boom = n.pos.clone(); else { const g = groundAt(np.x, np.z, np.y, 0.05); if (np.y <= g + 0.04) boom = new V3(np.x, g + 0.15, np.z); } }
+      if (!boom) { const sh = segmentSolidProj(n.pos, np); if (np.y > CEIL - 0.1) boom = np; else if (sh) boom = sh.p; else { const g = groundAt(np.x, np.z, np.y, 0.05); if (np.y <= g + 0.04) boom = new V3(np.x, g + 0.15, np.z); } }
       if (!boom) n.pos.copy(np);
     }
     if (!boom && n.life <= 0) boom = n.pos.clone();
@@ -141,6 +147,9 @@ function updateGun(dt) {
     if (gun.reloading && w2.shell && st2.mag > 0) gun.reloading = false;
     if (!gun.reloading) { if (st2.mag > 0) { fire(w2, st2); gun.queued = false; } else if (st2.res > 0) startReload(); else if (gun.emptyCd <= 0) { SFX.dry(); gun.emptyCd = 0.3; gun.queued = false; } }
   }
+  // auto-reload (every magazine weapon, incl. the 1-round mortar): once the shot + its recovery (fireCd) and any weapon swap are done and the mag is empty with reserve left,
+  // start the reload (animation + sound) without waiting for R / another trigger pull. R still works; switching weapons cancels it and the reload restarts when you switch back.
+  { const wa = curW(), sa = wa.st; if (state === 'playing' && !G.cine && !G.ending && !gun.reloading && !gun.sw && sa.mag <= 0 && sa.res > 0 && gun.fireCd <= 0) startReload(); }
   gun.kick *= Math.exp(-16 * dt); gun.bloom *= Math.exp(-5 * dt);
   gun.flashT -= dt; if (gun.flashT <= 0) { curW().vm.flashG.visible = false; wFlash.intensity = 0; }
   if (gun.heat > 2.2 && Math.random() < dt * 14) { const mp = muzzleWorld(_w.set(0, 0, 0)); sparks.emit(mp, 1, PAL[curW().id].glow, 0.6, -0.5, 0.4); }
@@ -404,5 +413,5 @@ window.__game = {
   aimAt(x, y, z) { const dx = x - player.pos.x, dy = y - (player.pos.y + EYE), dz = z - player.pos.z; player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
   rayLevel(a, b) { const d = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); raycaster.set(new V3(...a), d.normalize()); raycaster.far = L; const h = raycaster.intersectObjects(levelMeshes, false); return h.length ? h[0].distance : -1; },
   spawnAt(x, y, z, o) { const e = spawnEnemy(false, [x, y, z], o && o.type); if (e) { e.state = 'frozen'; e.wakeTimer = 1e9; e.wakeDist = 0; if (o && o.hp) e.hp = e.maxHp = o.hp; } return e; },
-  gameOver: () => gameOver(), victory, startWave, startBoss, get boss() { return boss; }, BOSS, BOSS_PH, bossFx, FINAL_WAVE, levelOf, LEVELS, SPAWNS, DISPLAY, navPath, blocked, groundAt, FLOORS, START, CONNS, BRIDGES, WINGS, WING_DIM: { WHW, WVH, WZ, WZE, WZ1 }, get MERGE_STATS() { return MERGE_STATS; }, get DCULL() { return [DCULL.length, DCULL_N]; }, collidePlayerMannequins, PICK_SPOTS, WM, wScene, wCamera, vm, wFlash, drawW(v) { drawWeapon = v; }, RAILS, SLABS, SIGN_MESHES, auditSigns, CAR_X, CAR_R, bossPropHit, resolveBossMove, unstickBoss, isLargeBossProp, mmCanvas: MM.c, heavy() { return { solids: solids.length, meshes: levelMeshes.length, fix: FIX.length }; }
+  gameOver: () => gameOver(), victory, startWave, startBoss, get boss() { return boss; }, BOSS, BOSS_PH, bossFx, FINAL_WAVE, levelOf, LEVELS, SPAWNS, DISPLAY, navPath, blocked, groundAt, FLOORS, START, CONNS, BRIDGES, WINGS, WING_DIM: { WHW, WVH, WZ, WZE, WZ1 }, get MERGE_STATS() { return MERGE_STATS; }, get DCULL() { return [DCULL.length, DCULL_N]; }, collidePlayerMannequins, PICK_SPOTS, WM, wScene, wCamera, vm, wFlash, drawW(v) { drawWeapon = v; }, RAILS, SLABS, SIGN_MESHES, auditSigns, CAR_X, CAR_R, bossPropHit, resolveBossMove, unstickBoss, isLargeBossProp, bossNavPath, bossBlockedAt, isOverpassCell, bossFitsLevel, BOSS_R, BOSS_H, BOSS_NAV_R, BOSS_WALK, pointInSolidProj, segmentSolidProj, RAIL_VIS_H, mmCanvas: MM.c, heavy() { return { solids: solids.length, meshes: levelMeshes.length, fix: FIX.length }; }
 };
