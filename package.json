@@ -1,0 +1,18 @@
+{
+  "name": "mannequin-mayhem",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mannequin Mayhem: Neon Edition — a browser FPS set in a 1980s neon mall.",
+  "author": "Robert Kandle",
+  "license": "MIT",
+  "scripts": {
+    "build": "python3 src/build.py",
+    "test": "node src/test2.js"
+  },
+  "dependencies": {
+    "three": "^0.160.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

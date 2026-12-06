@@ -1,0 +1,121 @@
+// ================= CORE: helpers, renderer, post-processing =================
+const V3 = THREE.Vector3;
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const lerp = (a, b, t) => a + (b - a) * t;
+const $ = id => document.getElementById(id);
+// NEON EDITION: shared palette + player preferences (persisted)
+const NEON_COLS = [0xff3fb4, 0x3ff0ff, 0xffd84a, 0xa66bff, 0x6dff8a, 0xff8a3a];
+const PREF = Object.assign({ sens: 1, vol: 0.85, music: 0.8, quality: 'auto' }, (() => { try { return JSON.parse(localStorage.getItem('mmneon_prefs') || '{}') || {}; } catch (e) { return {}; } })());
+function savePrefs() { try { localStorage.setItem('mmneon_prefs', JSON.stringify(PREF)); } catch (e) { } }
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const PR = Math.min(window.devicePixelRatio || 1, 1.5);
+renderer.setPixelRatio(PR);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+renderer.autoClear = false;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('game').appendChild(renderer.domElement);
+
+const FOG_COL = 0x1c1236;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(FOG_COL);
+scene.fog = new THREE.Fog(FOG_COL, 30, 220);
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 450);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+
+// viewmodel scene (own lights, own camera)
+const wScene = new THREE.Scene();
+const wCamera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 10);
+wScene.add(new THREE.HemisphereLight(0xd8c8ff, 0x2a1838, 0.45));
+const wKey = new THREE.DirectionalLight(0xfff0f8, 1.15); wKey.position.set(0.9, 1.3, 1.3); wScene.add(wKey);
+const wRim = new THREE.DirectionalLight(0xb07aff, 1.4); wRim.position.set(-1.5, 0.6, -1.0); wScene.add(wRim);
+const wFlash = new THREE.PointLight(0xffa640, 0, 3.5, 1.6); wFlash.position.set(0.15, -0.05, -0.9); wScene.add(wFlash);
+
+// ---- post processing (HDR target -> bloom on bright sources -> grade/vignette/grain/CA -> ACES) ----
+const POST = { ok: false, on: false, bloom: true, quality: 0 };
+let rtScene, rtB1, rtB2, quadScene, quad, quadCam, matBright, matBlur, matFinal;
+const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
+const FRAG_BRIGHT = `varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uTexel; uniform float uThr;
+void main(){ vec3 c=(texture2D(tIn,vUv+uTexel*vec2(-1.,-1.)).rgb+texture2D(tIn,vUv+uTexel*vec2(1.,-1.)).rgb+texture2D(tIn,vUv+uTexel*vec2(-1.,1.)).rgb+texture2D(tIn,vUv+uTexel*vec2(1.,1.)).rgb)*.25;
+ float l=max(c.r,max(c.g,c.b)); float k=max(l-uThr,0.)/max(l,1e-4); gl_FragColor=vec4(c*k,1.); }`;
+const FRAG_BLUR = `varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uDir;
+void main(){ vec3 s=texture2D(tIn,vUv).rgb*.2270270270;
+ s+=(texture2D(tIn,vUv+uDir*1.3846153846).rgb+texture2D(tIn,vUv-uDir*1.3846153846).rgb)*.3162162162;
+ s+=(texture2D(tIn,vUv+uDir*3.2307692308).rgb+texture2D(tIn,vUv-uDir*3.2307692308).rgb)*.0702702703; gl_FragColor=vec4(s,1.); }`;
+const FRAG_FINAL = `varying vec2 vUv; uniform sampler2D tScene,tBloom; uniform float uTime,uBloom,uCA,uVig,uGrain,uExp; uniform vec2 uRes;
+float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
+vec3 RRT(vec3 v){ vec3 a=v*(v+0.0245786)-0.000090537; vec3 b=v*(0.983729*v+0.4329510)+0.238081; return a/b; }
+vec3 aces(vec3 c){ const mat3 I=mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,0.90834,0.13383),vec3(0.04823,0.01566,0.83777));
+ const mat3 O=mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602));
+ c*=1./0.6; c=I*c; c=RRT(c); c=O*c; return clamp(c,0.,1.); }
+void main(){
+ vec2 d=vUv-.5; float r2=dot(d,d); vec2 off=d*r2*uCA;
+ vec3 c=vec3(texture2D(tScene,vUv+off).r,texture2D(tScene,vUv).g,texture2D(tScene,vUv-off).b);
+ c+=texture2D(tBloom,vUv).rgb*uBloom;
+ c*=uExp;
+ c*=1.-uVig*smoothstep(.12,.62,r2*1.6);
+ c=aces(c);
+ float l=dot(c,vec3(.2126,.7152,.0722));
+ c=mix(vec3(l),c,1.12);
+ c+=vec3(.014,-.004,.024)*(1.-smoothstep(0.,.32,l));
+ c*=mix(vec3(1.),vec3(1.03,1.0,1.03),smoothstep(.28,.85,l));
+ c=pow(c,vec3(1.03));
+ c+=(hash(vUv*uRes+fract(uTime)*91.7)-.5)*uGrain;
+ c=clamp(c,0.,1.);
+ c=mix(pow(c,vec3(0.41666))*1.055-0.055,c*12.92,step(c,vec3(0.0031308)));
+ gl_FragColor=vec4(c,1.); }`;
+function initPost() {
+  try {
+    const w = renderer.domElement.width, h = renderer.domElement.height;
+    rtScene = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4, depthBuffer: true });
+    rtB1 = new THREE.WebGLRenderTarget(Math.max(2, w >> 2), Math.max(2, h >> 2), { type: THREE.HalfFloatType, depthBuffer: false });
+    rtB2 = rtB1.clone();
+    quadScene = new THREE.Scene(); quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null); quad.frustumCulled = false; quadScene.add(quad);
+    matBright = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_BRIGHT, depthTest: false, depthWrite: false, uniforms: { tIn: { value: null }, uTexel: { value: new THREE.Vector2(1 / w, 1 / h) }, uThr: { value: 1.15 } } });
+    matBlur = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_BLUR, depthTest: false, depthWrite: false, uniforms: { tIn: { value: null }, uDir: { value: new THREE.Vector2() } } });
+    matFinal = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG_FINAL, depthTest: false, depthWrite: false, uniforms: { tScene: { value: null }, tBloom: { value: null }, uTime: { value: 0 }, uBloom: { value: 0.55 }, uCA: { value: 0.004 }, uVig: { value: 0.42 }, uGrain: { value: 0.016 }, uExp: { value: 1.35 }, uRes: { value: new THREE.Vector2(w, h) } } });
+    POST.ok = POST.on = true;
+  } catch (e) { console.warn('post-processing unavailable, falling back', e); POST.ok = POST.on = false; }
+}
+function resizePost() {
+  if (!POST.ok) return;
+  const w = renderer.domElement.width, h = renderer.domElement.height;
+  rtScene.setSize(w, h); rtB1.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); rtB2.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+  matBright.uniforms.uTexel.value.set(1 / w, 1 / h); matFinal.uniforms.uRes.value.set(w, h);
+}
+let drawWeapon = false, showcase = false;
+function renderFrame(time) {
+  if (typeof distCull === 'function') distCull();
+  if (POST.on) {
+    renderer.setRenderTarget(rtScene); renderer.clear();
+    if (!showcase) renderer.render(scene, camera);
+    if (drawWeapon) { renderer.clearDepth(); renderer.render(wScene, wCamera); }
+    if (POST.bloom) {
+      quad.material = matBright; matBright.uniforms.tIn.value = rtScene.texture; renderer.setRenderTarget(rtB1); renderer.render(quadScene, quadCam);
+      const bw = rtB1.width, bh = rtB1.height;
+      quad.material = matBlur; matBlur.uniforms.tIn.value = rtB1.texture; matBlur.uniforms.uDir.value.set(1.6 / bw, 0); renderer.setRenderTarget(rtB2); renderer.render(quadScene, quadCam);
+      matBlur.uniforms.tIn.value = rtB2.texture; matBlur.uniforms.uDir.value.set(0, 1.6 / bh); renderer.setRenderTarget(rtB1); renderer.render(quadScene, quadCam);
+    }
+    quad.material = matFinal; const u = matFinal.uniforms; u.tScene.value = rtScene.texture; u.tBloom.value = rtB1.texture; u.uTime.value = time; u.uBloom.value = POST.bloom ? 0.9 : 0;
+    renderer.setRenderTarget(null); renderer.render(quadScene, quadCam);
+  } else {
+    renderer.setRenderTarget(null); renderer.clear();
+    if (!showcase) renderer.render(scene, camera);
+    if (drawWeapon) { renderer.clearDepth(); renderer.render(wScene, wCamera); }
+  }
+}
+addEventListener('resize', () => {
+  camera.aspect = wCamera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix(); wCamera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); resizePost();
+});
+initPost();
+const MAX_ANISO = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
