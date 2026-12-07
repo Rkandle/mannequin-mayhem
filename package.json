@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "build": "python3 src/build.py",
-    "test": "node src/test2.js && node src/test15.js"
+    "test": "node src/test2.js && node src/test15.js && node src/test17.js"
   },
   "dependencies": {
     "three": "^0.160.0"

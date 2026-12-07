@@ -112,11 +112,11 @@ function damagePlayer(d, dx, dz) {
   SFX.hurt(); if (player.health <= 0) { player.health = 0; gameOver(); }
 }
 function updatePlayer(dt) {
-  const k = keys, f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), st = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
+  const k = keys, f = clamp((k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) + PAD.f, -1, 1), st = clamp((k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + PAD.st, -1, 1), amag = Math.min(1, Math.hypot(f, st));
   const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw); let wx = -sy * f + cy * st, wz = -cy * f - sy * st; const l = Math.hypot(wx, wz); if (l > 0) { wx /= l; wz /= l; }
-  const sprinting = (k.ShiftLeft || k.ShiftRight) && f > 0 && !adsHeld && !mouseDown;
+  const sprinting = (k.ShiftLeft || k.ShiftRight || PAD.sprint) && f > 0 && !adsHeld && !mouseDown;
   gun.sprint += ((sprinting && l > 0 ? 1 : 0) - gun.sprint) * (1 - Math.exp(-10 * dt));
-  let speed = sprinting ? 8.2 : 5.0; if (gun.ads > 0.5) speed *= 0.55;
+  let speed = (sprinting ? 8.2 : 5.0) * (PAD.on ? Math.max(amag, 0.0001) : 1); if (gun.ads > 0.5) speed *= 0.55;
   const acc = player.onGround ? 14 : 2.5, kk = 1 - Math.exp(-acc * dt); player.vel.x += (wx * speed - player.vel.x) * kk; player.vel.z += (wz * speed - player.vel.z) * kk;
   if (k.Space && player.onGround) { player.vel.y = 6.2; player.onGround = false; }
   player.vel.y -= 18 * dt;
@@ -245,7 +245,7 @@ function startWave(n, opt) {
   const disp = Math.min(4 + n, 12); for (let i = 0; i < disp && G.toSpawn > 0; i++) if (spawnEnemy(true)) G.toSpawn--;
   const L = LEVELS[lv];
   if (n > 1 && !keepAmmo) { spawnPickup('health'); if (n % 2 === 0) spawnPickup('health'); spawnPickup('ammo'); spawnPickup('ammo'); for (const w of WDEF) w.st.res = Math.min(w.resMax, w.st.res + Math.ceil(w.resMax * 0.1)); }
-  if (newLevel) { if (!keepAmmo) snapshotLevel(false); banner('LEVEL ' + lv, L.name.toUpperCase() + '  ·  ' + (lv === 5 ? 'FINAL LEVEL' : 'LEVEL ' + lv + ' OF 5')); playTrack(lv); setTimeout(() => { if (state === 'playing') toast('♪ NOW PLAYING  ·  ' + TRACKS[lv].name.toUpperCase()); }, 1600); }
+  if (newLevel) { levelStart(lv); if (!keepAmmo) snapshotLevel(false); banner('LEVEL ' + lv, L.name.toUpperCase() + '  ·  ' + (lv === 5 ? 'FINAL LEVEL' : 'LEVEL ' + lv + ' OF 5')); playTrack(lv); setTimeout(() => { if (state === 'playing') toast('♪ NOW PLAYING  ·  ' + TRACKS[lv].name.toUpperCase()); }, 1600); }
   else banner('WAVE ' + n, L.name.toUpperCase() + '  ·  ' + pick(['CONTACTS INBOUND', 'HOLD THE ATRIUM', 'STAY MOBILE', 'ALL UNITS ACTIVE', 'MAINTAIN FIRE', 'SECURE THE CONCOURSE']));
   SFX.wave();
 }
@@ -256,8 +256,8 @@ function updateWaves(dt) {
   if (G.intermission > 0) { G.intermission -= dt; if (G.intermission <= 0) startWave(G.wave + 1); return; }
   G.spawnT -= dt; const maxAlive = Math.min(8 + G.wave * 2, 26);
   if (G.toSpawn > 0 && enemies.length < maxAlive && G.spawnT <= 0) { if (spawnEnemy(false)) G.toSpawn--; G.spawnT = Math.max(0.6, 2.4 - G.wave * 0.15); }
-  if (G.toSpawn <= 0 && enemies.length === 0 && G.wave >= FINAL_WAVE) { G.bossPending = 6; G.score += 250 * G.wave; banner('LEVEL 5 COMPLETE', 'SOMETHING HUGE IS WAKING UP IN THE FOOD COURT'); SFX.pickup(); return; }
-  if (G.toSpawn <= 0 && enemies.length === 0) { G.intermission = 7; const bonus = 250 * G.wave; G.score += bonus; if (levelOf(G.wave + 1) !== G.level) banner('LEVEL ' + G.level + ' COMPLETE', '+' + bonus + ' BONUS  ·  NEXT LEVEL IN 7'); else banner('WAVE ' + G.wave + ' CLEARED', '+' + bonus + ' BONUS  ·  NEXT WAVE IN 7'); SFX.pickup(); }
+  if (G.toSpawn <= 0 && enemies.length === 0 && G.wave >= FINAL_WAVE) { G.bossPending = 6; G.score += 250 * G.wave; showResults(G.level, 'Something huge is waking up in the food court'); SFX.pickup(); return; }
+  if (G.toSpawn <= 0 && enemies.length === 0) { G.intermission = 7; const bonus = 250 * G.wave; G.score += bonus; if (levelOf(G.wave + 1) !== G.level) { G.intermission = 10; showResults(G.level); } else banner('WAVE ' + G.wave + ' CLEARED', '+' + bonus + ' BONUS  ·  NEXT WAVE IN 7'); SFX.pickup(); }
 }
 function clearWorld() {
   for (const e of enemies) { scene.remove(e.root); for (const m of e.mats) m.dispose(); } enemies.length = 0;
@@ -269,7 +269,7 @@ function resetGame() {
   for (const w of WDEF) { w.st.mag = w.mag; w.st.res = w.res0; }
   Object.assign(gun, { idx: 0, fireCd: 0, kick: 0, bloom: 0, ads: 0, flashT: 0, recoil: 0, sprint: 0, reloading: false, sw: null, swapK: 0, queued: false, sinceShot: 9, heat: 0 }); showVM(); updateWeaponList();
   Object.assign(G, { wave: 0, level: 0, score: 0, kills: 0, toSpawn: 0, spawnT: 0, intermission: 0, startDelay: 1.5, shots: 0, hits: 0, heads: 0, played: 0, boss: false, bossPending: 0, bossDefeated: false, cine: null, ending: null, won: false, levelSnap: null });
-  boss = null; clearBossFx(); $('hud').classList.remove('cine'); for (const id of ['bossHud', 'bossCard']) { const el = $(id); if (el) el.classList.remove('show'); } A.intensity = 0;
+  boss = null; clearBossFx(); $('hud').classList.remove('cine'); for (const id of ['bossHud', 'bossCard']) { const el = $(id); if (el) el.classList.remove('show'); } A.intensity = 0; polishReset(); levelStart(1);
   spawnPickup('health', -56, 0, 4); spawnPickup('ammo', -66, 0, -6); banner('GET READY', 'STARLIGHT GALLERIA  ·  AFTER HOURS'); mouseDown = false; adsHeld = false;
 }
 function snapshotLevel(bossFight) {
@@ -292,7 +292,7 @@ function restoreSnap(s) {
   Object.assign(gun, { idx: s.gunIdx, fireCd: 0, kick: 0, bloom: 0, ads: 0, flashT: 0, recoil: 0, sprint: 0, reloading: false, sw: null, swapK: 0, queued: false, sinceShot: 9, heat: 0 });
   selectWeapon(s.gunIdx); showVM(); updateWeaponList();
   G.score = s.score; G.kills = s.kills; G.shots = s.shots; G.hits = s.hits; G.heads = s.heads; G.played = s.played;
-  mouseDown = false; adsHeld = false; for (const k in keys) keys[k] = false;
+  mouseDown = false; adsHeld = false; for (const k in keys) keys[k] = false; polishReset();
 }
 function cleanFightState() {
   clearWorld(); clearBossFx(); boss = null;
@@ -319,10 +319,11 @@ function restartLevel(noLock) {
   if (!noLock) lockPointer();
 }
 const getBest = () => { try { return +localStorage.getItem('mmneon_best') || 0; } catch (e) { return 0; } }, setBest = v => { try { localStorage.setItem('mmneon_best', v); } catch (e) { } };
+let pausedAt = 0;
 function showScreen(id) { for (const s of ['title', 'controls', 'pause', 'over', 'settings']) $(s).classList.toggle('show', s === id); $('hud').classList.toggle('show', state === 'playing' || state === 'paused'); }
-function lockPointer() { const el = renderer.domElement; if (!el.requestPointerLock) return; try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => toast('CLICK THE SCREEN TO CAPTURE THE MOUSE')); } catch (e) { } }
+function lockPointer() { const el = renderer.domElement; if (!el.requestPointerLock) return; try { const p = el.requestPointerLock(); if (p && p.catch) p.catch(() => { if (!PAD.on) toast('CLICK THE SCREEN TO CAPTURE THE MOUSE'); }); } catch (e) { } }
 function startGame(noLock) { initAudio(); playTrack(1); resetGame(); state = 'playing'; showScreen(null); if (!noLock) lockPointer(); }
-function pauseGame() { if (state !== 'playing') return; state = 'paused'; mouseDown = false; adsHeld = false; for (const k in keys) keys[k] = false; SCOPE_EL.style.display = 'none'; showScreen('pause'); if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); } }
+function pauseGame() { if (state !== 'playing') return; state = 'paused'; pausedAt = performance.now(); PAD.fi = 0; mouseDown = false; adsHeld = false; for (const k in keys) keys[k] = false; SCOPE_EL.style.display = 'none'; showScreen('pause'); if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); } }
 function resumeGame(noLock) { if (state !== 'paused') return; state = 'playing'; showScreen(null); if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); } if (!noLock) lockPointer(); }
 function setOverText(win) { $('overEyebrow').textContent = win ? 'Closing time \u00b7 12:00 AM' : 'Store closing'; $('overTitle').textContent = win ? 'Mall Secured' : 'Mall Closed'; $('overTag').textContent = win ? 'The Colossus lies in neon shards across the food court. Every display is down. The Starlight Galleria is quiet again.' : 'Concourse overrun. Mannequin activity logged. Reset and redeploy.'; $('overCredit').classList.toggle('on', !!win); $('over').classList.toggle('win', !!win);
   const again = $('againBtn'); if (again) again.textContent = win ? 'PLAY AGAIN' : 'RESTART LEVEL';
@@ -342,7 +343,7 @@ function gameOver(win) {
   $('bestLine').textContent = 'Wave ' + Math.max(G.wave, 1) + '  ·  Best score ' + fmt(best); $('newBest').classList.toggle('on', G.score > prevBest && G.score > 0);
   showScreen('over'); if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
 }
-$('againBtn').addEventListener('click', () => { if (G.won) startGame(); else restartLevel(); }); $('resumeBtn').addEventListener('click', () => resumeGame());
+$('againBtn').addEventListener('click', () => { if (G.won) startGame(); else restartLevel(); }); $('resumeBtn').addEventListener('click', () => resumeGame()); $('pRestartBtn').addEventListener('click', () => { if (state === 'paused') restartLevel(); });
 renderer.domElement.addEventListener('click', () => { if (state === 'playing' && document.pointerLockElement !== renderer.domElement) lockPointer(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== renderer.domElement && state === 'playing') pauseGame(); });
 addEventListener('keydown', e => {
@@ -357,7 +358,8 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyQ') selectWeapon((gun.sw ? gun.sw.to : gun.idx) + (e.shiftKey ? -1 : 1));
     const m = /^Digit([1-9])$/.exec(e.code); if (m && +m[1] <= WDEF.length) selectWeapon(+m[1] - 1);
     if (e.code === 'KeyP' || (e.code === 'Escape' && document.pointerLockElement !== renderer.domElement)) pauseGame();
-  } else if (state === 'paused' && e.code === 'KeyP') resumeGame();
+      if (RES.on && (e.code === 'Enter' || e.code === 'NumpadEnter')) continueResults();
+  } else if (state === 'paused' && (e.code === 'KeyP' || (e.code === 'Escape' && performance.now() - pausedAt > 300 && !$('settings').classList.contains('show')))) resumeGame();
   if (e.code === 'KeyM') { A.muted = !A.muted; if (A.master) A.master.gain.value = A.muted ? 0 : PREF.vol; toast(A.muted ? 'SOUND OFF' : 'SOUND ON'); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -455,6 +457,7 @@ function step(dt, noRender) {
   } else if (state === 'over') { updateLights(dt, G.time, player.pos); }
   if (state !== 'paused') { updateDebris(dt); updateParticles(dt); updateBooms(dt); }
   if (state === 'paused' || state === 'over') drawWeapon = false; else if (state === 'playing') { }
+  polishStep(dt);
   if (noRender) return; doRender();
 }
 function refreshBest() { const b = getBest(); $('bestTitle').textContent = b ? 'Best score  ' + b.toLocaleString('en-US') : ''; }
@@ -475,5 +478,5 @@ window.__game = {
   aimAt(x, y, z) { const dx = x - player.pos.x, dy = y - (player.pos.y + EYE), dz = z - player.pos.z; player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
   rayLevel(a, b) { const d = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); raycaster.set(new V3(...a), d.normalize()); raycaster.far = L; const h = raycaster.intersectObjects(levelMeshes, false); return h.length ? h[0].distance : -1; },
   spawnAt(x, y, z, o) { const e = spawnEnemy(false, [x, y, z], o && o.type); if (e) { e.state = 'frozen'; e.wakeTimer = 1e9; e.wakeDist = 0; if (o && o.hp) e.hp = e.maxHp = o.hp; } return e; },
-  gameOver: () => gameOver(), victory, startWave, startBoss, get boss() { return boss; }, BOSS, BOSS_PH, BOSS_TRAILER_S, BOSS_WAVES, BOSS_MINION_CAP, bossFx, FINAL_WAVE, levelOf, LEVELS, SPAWNS, DISPLAY, navPath, blocked, groundAt, FLOORS, START, CONNS, BRIDGES, WINGS, WING_DIM: { WHW, WVH, WZ, WZE, WZ1 }, get MERGE_STATS() { return MERGE_STATS; }, get DCULL() { return [DCULL.length, DCULL_N]; }, collidePlayerMannequins, PICK_SPOTS, WM, wScene, wCamera, vm, wFlash, drawW(v) { drawWeapon = v; }, RAILS, SLABS, SIGN_MESHES, auditSigns, CAR_X, CAR_R, bossPropHit, resolveBossMove, unstickBoss, isLargeBossProp, bossNavPath, bossBlockedAt, isOverpassCell, bossFitsLevel, BOSS_R, BOSS_H, BOSS_NAV_R, BOSS_WALK, pointInSolidProj, segmentSolidProj, RAIL_VIS_H, mmCanvas: MM.c, heavy() { return { solids: solids.length, meshes: levelMeshes.length, fix: FIX.length }; }
+  gameOver: () => gameOver(), victory, startWave, startBoss, get boss() { return boss; }, BOSS, BOSS_PH, BOSS_TRAILER_S, BOSS_WAVES, BOSS_MINION_CAP, bossFx, FINAL_WAVE, levelOf, LEVELS, SPAWNS, DISPLAY, TREES, TREE_R, TREE_H, navPath, blocked, groundAt, FLOORS, START, CONNS, BRIDGES, WINGS, WING_DIM: { WHW, WVH, WZ, WZE, WZ1 }, get MERGE_STATS() { return MERGE_STATS; }, get DCULL() { return [DCULL.length, DCULL_N]; }, collidePlayerMannequins, PICK_SPOTS, WM, wScene, wCamera, vm, wFlash, drawW(v) { drawWeapon = v; }, RAILS, SLABS, SIGN_MESHES, auditSigns, CAR_X, CAR_R, bossPropHit, resolveBossMove, unstickBoss, isLargeBossProp, bossNavPath, bossBlockedAt, isOverpassCell, bossFitsLevel, BOSS_R, BOSS_H, BOSS_NAV_R, BOSS_WALK, pointInSolidProj, segmentSolidProj, RAIL_VIS_H, mmCanvas: MM.c, heavy() { return { solids: solids.length, meshes: levelMeshes.length, fix: FIX.length }; }
 };

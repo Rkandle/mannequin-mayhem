@@ -8,13 +8,15 @@ function applySettings(save) {
   $('oSens').textContent = Number(PREF.sens).toFixed(2) + '×'; $('oVol').textContent = Math.round(PREF.vol * 100) + '%'; $('oMus').textContent = Math.round(PREF.music * 100) + '%'; $('oSfx').textContent = Math.round(PREF.sfx * 100) + '%';
   $('oQual').textContent = PREF.quality === 'auto' ? 'Auto · ' + ['High', 'Medium', 'Low', 'Lowest'][POST.quality] : ['High', 'Medium', 'Low'][+PREF.quality];
   $('sSens').value = PREF.sens; $('sVol').value = PREF.vol; $('sMus').value = PREF.music; $('sSfx').value = PREF.sfx;
-  for (const [id, v] of [['tInvert', PREF.invertY], ['tSkip', PREF.skipIntro]]) document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!v));
+  for (const [id, v] of [['tInvert', PREF.invertY], ['tSkip', PREF.skipIntro], ['tRetro', PREF.retro]]) document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!v));
   document.querySelectorAll('#sQual button').forEach(b => b.classList.toggle('on', b.dataset.q === String(PREF.quality)));
+  applyRetroClass();
   if (save) savePrefs();
 }
 function openSettings() { settingsFrom = state === 'paused' ? 'pause' : state === 'over' ? 'over' : 'title'; applySettings(false); showScreen('settings'); SFX.ui(); }
 function closeSettings() { showScreen(settingsFrom); SFX.ui(); }
 function quitToTitle() {
+  if (state === 'playing' || state === 'paused') saveBest();
   state = 'title'; mouseDown = false; adsHeld = false; for (const k in keys) keys[k] = false;
   cleanFightState();
   player.vel.set(0, 0, 0); player.shake = 0; player.health = 100;
@@ -23,7 +25,7 @@ function quitToTitle() {
   Object.assign(gun, { idx: 0, fireCd: 0, kick: 0, bloom: 0, ads: 0, flashT: 0, recoil: 0, sprint: 0, reloading: false, sw: null, swapK: 0, queued: false, sinceShot: 9, heat: 0 });
   SCOPE_EL.style.display = 'none'; spawnTitleDisplay(); refreshBest(); showScreen('title'); LIGHTS.power = 1; playTrack(MENU_TRACK); menuSelect(0, false);
   if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); }
-  if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
+  polishReset(); if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
 }
 $('sSens').addEventListener('input', e => { PREF.sens = +e.target.value; applySettings(true); });
 $('sVol').addEventListener('input', e => { PREF.vol = +e.target.value; applySettings(true); });
@@ -31,6 +33,7 @@ $('sMus').addEventListener('input', e => { PREF.music = +e.target.value; applySe
 $('sSfx').addEventListener('input', e => { PREF.sfx = +e.target.value; applySettings(true); }); $('sSfx').addEventListener('change', () => SFX.select());
 document.querySelectorAll('#tInvert button').forEach(b => b.addEventListener('click', () => { PREF.invertY = b.dataset.v === '1'; applySettings(true); SFX.ui(); }));
 document.querySelectorAll('#tSkip button').forEach(b => b.addEventListener('click', () => { PREF.skipIntro = b.dataset.v === '1'; applySettings(true); SFX.ui(); }));
+document.querySelectorAll('#tRetro button').forEach(b => b.addEventListener('click', () => { PREF.retro = b.dataset.v === '1'; applySettings(true); SFX.ui(); }));
 // ---- v15 main menu: "press any key" gate, keyboard + mouse navigation, hover/select sounds ----
 const MENU_TRACK = 7, mItems = [...document.querySelectorAll('#mItems .mi')]; let menuReady = false, menuSel = 0, menuAt = 0, menuBusy = false;
 function menuSelect(i, snd) { menuSel = (i + mItems.length) % mItems.length; mItems.forEach((b, k) => b.classList.toggle('sel', k === menuSel)); if (snd) SFX.hover(); }
@@ -61,7 +64,7 @@ $('quitBtn').addEventListener('click', () => { SFX.ui(); quitToTitle(); }); $('m
 addEventListener('keydown', e => { if (e.code === 'Escape' && $('settings').classList.contains('show')) closeSettings(); });
 // first interaction on the title screen starts the title track (browsers require a gesture before audio)
 applySettings(false);
-Object.assign(window.__game, { PREF, applySettings, openSettings, closeSettings, quitToTitle, NM, PAL, shards: confetti, tracers, TRACKS, playTrack, musicLevel, INTRO, startIntro, skipIntro, finishIntro, startFromMenu, unlockMenu, menuAct, menuSelect, MENU_TRACK, LIGHTS });
+Object.assign(window.__game, { retroUniform: () => (matFinal ? matFinal.uniforms.uRetro.value : -1), COMBO, HS, RES, LVS, PAD, showResults, continueResults, comboKill, saveBest, ARCADES, HUMS, LIVED, padUpdate, PREF, applySettings, openSettings, closeSettings, quitToTitle, NM, PAL, shards: confetti, tracers, TRACKS, playTrack, musicLevel, INTRO, startIntro, skipIntro, finishIntro, startFromMenu, unlockMenu, menuAct, menuSelect, MENU_TRACK, LIGHTS });
 Object.defineProperty(window.__game, 'menuReady', { get: () => menuReady }); Object.defineProperty(window.__game, 'menuSel', { get: () => menuSel }); Object.defineProperty(window.__game, 'menuBusy', { get: () => menuBusy });
 $('loadMsg').textContent = 'Ready';
 requestAnimationFrame(() => requestAnimationFrame(() => { $('loading').classList.add('done'); window.__game.ready = true; }));

@@ -47,11 +47,12 @@ const WHW = 24, WVH = 12, WZE = 114, WZ1 = 126; /* wing half-width, void half-wi
 const inWingX = (x, w, pad = 0) => x > w.c - WHW - pad && x < w.c + WHW + pad;
 const spinners = [], FIX = [], flickMeshes = [], beamList = [], SKY = [];
 const NEON_ESC = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.15, 1.5, 1.8) }), NEON_STAIR = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(1.8, 0.3, 1.3) });
-const CONNS = [], RAILS = [], COLS = [], SLABS = [], SIGN_MESHES = [], GLASS_MESHES = []; let MERGE_STATS = null; const DCULL = []; let DCULL_N = 0;
+const CONNS = [], RAILS = [], COLS = [], SLABS = [], SIGN_MESHES = [], GLASS_MESHES = [], TREES = []; let MERGE_STATS = null; const DCULL = []; let DCULL_N = 0;
 function tagSign(m, name, kind) { m.userData.signName = name; m.userData.signKind = kind; SIGN_MESHES.push(m); return m; }
 /* distance culling for small static props (signs, benches, planters, fixtures): hidden beyond 85 m (r<1.6) / 120 m (r<6); fog is ~50-70% there */
 function distCull() { const c = camera.position; let n = 0; for (const e of DCULL) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z; const v = dx * dx + dy * dy + dz * dz < e.d2; if (e.o.visible !== v) e.o.visible = v; if (!v) n++; } DCULL_N = n; }
 const SPAWNS = [], DISPLAY = [], PICK_SPOTS = [], SHOPS = [], SHOPS_X = [];
+const ARCADES = [], HUMS = [], SHAFTS = [], LIVED = { arc: null, glow: null, pools: null, fglow: null, jets: null, t: 0 };   // v17 lived-in mall
 const BRIDGES = { 1: [[-80, -74], [40, 46]], 2: [[8, 14], [128, 134]] };
 let carousel = null;
 const floorIdx = y => { for (let i = 0; i < 3; i++) if (Math.abs(y - FLOORS[i]) < 0.25) return i; return -1; };
@@ -157,7 +158,7 @@ function shop(name, t, idx, x, fy, fh, s) {
   const mode = Math.random() < 0.88 ? 'on' : 'flicker', sk = name + '|' + mode; let sm = SHOP_SIGN.get(sk); if (!sm) { sm = signMat(name, idx, mode); SHOP_SIGN.set(sk, sm); }
   const box = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.15, 0.22), M.dark); { const face = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.15), sm); face.position.z = 0.112; box.add(face); } /* 2 draw calls instead of 6 */
   box.rotation.y = s > 0 ? Math.PI : 0; box.position.set(x, fy + fh - 0.75, s * (WZ - 0.34)); box.castShadow = fy < 1; scene.add(box); tagSign(box, name, 'sign');
-  boxAt(0.5, fh, 0.4, M.pilaster, x - 5.5, fy, s * (WZ - 0.4), true, false, false); SHOPS.push([x, fy, fh, s, idx]);
+  boxAt(0.5, fh, 0.4, M.pilaster, x - 5.5, fy, s * (WZ - 0.4), true, false, false); SHOPS.push([x, fy, fh, s, idx]); if (t === 'arcade') ARCADES.push({ x, y: fy, z: s * (WZ - 0.2), ry: s > 0 ? Math.PI : 0, idx });
 }
 
 // ---- wings ----
@@ -176,7 +177,7 @@ function shopX(name, t, idx, z, fy, fh, sx, wallX) {
   const ry = sx < 0 ? Math.PI / 2 : -Math.PI / 2; planeAt(9.6, fh, fm, wallX - sx * 0.2, fy + fh / 2, z, ry);
   const mode = Math.random() < 0.88 ? 'on' : 'flicker', sk = name + '|' + mode; let sm = SHOP_SIGN.get(sk); if (!sm) { sm = signMat(name, idx, mode); SHOP_SIGN.set(sk, sm); }
   const box = signBox(6.2, 1.15, 0.22, sm); box.rotation.y = ry; box.position.set(wallX - sx * 0.34, fy + fh - 0.75, z); box.castShadow = fy < 1; scene.add(box); tagSign(box, name, 'sign');
-  boxAt(0.4, fh, 0.5, M.pilaster, wallX - sx * 0.4, fy, z - 5.5, true, false, false); SHOPS_X.push([z, fy, fh, sx, idx, wallX]);
+  boxAt(0.4, fh, 0.5, M.pilaster, wallX - sx * 0.4, fy, z - 5.5, true, false, false); SHOPS_X.push([z, fy, fh, sx, idx, wallX]); if (t === 'arcade') ARCADES.push({ x: wallX - sx * 0.2, y: fy, z, ry, idx });
 }
 function anchorTex() { const [c, g] = mkc(1024, 512); g.fillStyle = '#6c665a'; g.fillRect(0, 0, 1024, 512);
   for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(i * 175, 0, 6, 512); }
@@ -311,11 +312,16 @@ function buildLevel() {
   for (const F of [F1, F2]) for (const bx of BRIDGES[FLOORS.indexOf(F)]) for (const z of [-12, -4, 4, 12]) SPAWNS.push([bx[0] + 3, F, z]);
   for (const [x, y, z] of [[-26, 0, 4], [-12, 0, -5], [12, 0, 5], [26, 0, -4], [-60, 0, 0], [-90, 0, -10], [-80, 0, 12], [52, 0, 0], [62, 0, 12], [90, 0, -8], [120, 0, 10], [130, 0, -12], [-50, F1, 26], [-10, F1, -26], [50, F1, 26], [100, F1, -26], [-80, F1, -26], [130, F1, 26], [-30, F2, 26], [30, F2, -26], [90, F2, 26], [-90, F2, -26], [120, F2, -26], [-106, F1, 0], [146, F2, 0], [43, F1, 0], [11, F2, 0], [-77, F1, 0], [131, F2, 0]]) PICK_SPOTS.push([x, y, z]);
 }
+// TREE_R is the half-width of the trunk+canopy AABB, inset from the 3 m planter so the rim stays landable.
+// TREE_H is tall enough that a jump from the rim (peak ~1.07 m) cannot clear the foliage, and is just below the next slab (F + 5.1).
+const TREE_R = 1.05, TREE_H = 5.0;
 function palmPlanter(x, z, y = 0) {
   boxAt(3, 0.9, 3, M.conc, x, y, z); const soil = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.05, 2.7), M.soil); soil.position.set(x, y + 0.9, z); scene.add(soil);
+  addSolid(x - TREE_R, x + TREE_R, y + 0.9, y + TREE_H, z - TREE_R, z + TREE_R);
+  TREES.push([x, z, y]);
   let px = x, py = y + 0.9, pz = z; const lean = rand(-0.15, 0.15);
   for (let i = 0; i < 7; i++) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.16 - i * 0.012, 0.19 - i * 0.012, 0.6, 8), M.trunk); px += lean * 0.25; seg.position.set(px, py + 0.3, pz); seg.rotation.z = -lean; seg.castShadow = true; addMesh(seg); py += 0.58; }
-  for (let i = 0; i < 8; i++) { const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 2.4), M.leaf); const g = new THREE.Group(); g.position.set(px, py, pz); g.rotation.y = i / 8 * Math.PI * 2; scene.add(g); leaf.position.set(0, 0, 1.0); leaf.rotation.x = -Math.PI / 2 + 0.7; leaf.castShadow = true; g.add(leaf); }
+  for (let i = 0; i < 8; i++) { const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 2.4), M.leaf); const g = new THREE.Group(); g.position.set(px, py, pz); g.rotation.y = i / 8 * Math.PI * 2; scene.add(g); leaf.position.set(0, 0, 1.0); leaf.rotation.x = -Math.PI / 2 + 0.7; leaf.castShadow = true; g.add(leaf); levelMeshes.push(leaf); }
 }
 function bench(x, z, y = 0, ry = 0) { const gr = new THREE.Group(); gr.position.set(x, y, z); gr.rotation.y = ry; scene.add(gr); const a = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.7), M.wood), b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.5), M.dark); a.position.y = 0.47; b.position.y = 0.25; a.receiveShadow = b.receiveShadow = true; gr.add(a, b); levelMeshes.push(a, b);
   if (ry) addSolid(x - 0.35, x + 0.35, y, y + 0.5, z - 1.2, z + 1.2); else addSolid(x - 1.2, x + 1.2, y, y + 0.5, z - 0.35, z + 0.35); }
@@ -551,8 +557,10 @@ function buildAtmosphere() {
         const pos = new Float32Array([x0, CEIL, z0, x1, CEIL, z1, x1 + dx, 0.1, z1 + dz, x0 + dx, 0.1, z0 + dz]); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]), 2)); geo.setIndex([0, 1, 2, 0, 2, 3]);
         const m = new THREE.Mesh(geo, shaftMat); m.frustumCulled = false; scene.add(m);
       }
+      SHAFTS.push([x + dx, z + dz, w, d]);
     }
   }
+  LIVED.shaftMat = shaftMat;
   // dust motes
   const N = 450, g = new THREE.BufferGeometry(); const p = new Float32Array(N * 3); for (let i = 0; i < N; i++) { p[i * 3] = rand(-30, 30); p[i * 3 + 1] = rand(0.5, 10); p[i * 3 + 2] = rand(-30, 30); }
   g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -645,11 +653,89 @@ function auditSigns() {
   return { signs: items.filter(i => i.kind === 'sign').length, menus: items.filter(i => i.kind === 'menu').length, total: items.length, hits, rails: RAILS.length, slabs: SLABS.length };
 }
 
+// ================= v17: a more lived-in mall (glossy floors, light pools, arcade glow, fountain jets, buzzing signs) =================
+// Everything here is decorative: nothing is added to levelMeshes (shots) or solids (movement / nav), and no Math.random() is used,
+// so the layout, collisions and routing are exactly as before. Instanced where it repeats (~6 extra draw calls in total).
+function glowTex(kind) { const [c, g] = mkc(64, 64);
+  if (kind === 'pool') { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  else { const gr = g.createLinearGradient(0, 0, 0, 64); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.5, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const im = g.getImageData(0, 0, 64, 64); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const k = Math.min(1, Math.min(x, 63 - x) / 10); im.data[(y * 64 + x) * 4 + 3] *= k; } g.putImageData(im, 0, 0); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const glowMat = (map, op) => new THREE.MeshBasicMaterial({ map, color: 0xffffff, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, fog: true });
+function flatInst(list, mat, y) {   // list of [x, z, w, d, ry, colorHex, yOverride]
+  const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mat, list.length), o = new THREE.Object3D(), col = new THREE.Color();
+  list.forEach((q, i) => { o.position.set(q[0], q[6] != null ? q[6] : y, q[1]); o.rotation.set(-Math.PI / 2, 0, q[4] || 0, 'YXZ'); o.rotation.set(-Math.PI / 2, 0, 0); o.rotateZ(q[4] || 0); o.scale.set(q[2], q[3], 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.set(q[5])); });
+  im.frustumCulled = false; im.userData.dynamic = true; im.renderOrder = 2; scene.add(im); return im; }
+function buildLivedIn() {
+  // ---- glossy floors: a tiny neon "mall at night" environment, prefiltered once (PMREM), on the floor materials only ----
+  try {
+    const [c, g] = mkc(256, 128); const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, '#1a0b33'); gr.addColorStop(0.45, '#2a1450'); gr.addColorStop(0.5, '#120822'); gr.addColorStop(1, '#07040e'); g.fillStyle = gr; g.fillRect(0, 0, 256, 128);
+    const cols = ['#ff3fb4', '#3ff0ff', '#ffd84a', '#a66bff', '#6dff8a', '#ff8a3a']; for (let i = 0; i < 26; i++) { g.fillStyle = cols[i % 6]; g.globalAlpha = 0.9; g.fillRect((i * 97) % 256, 34 + (i * 13) % 22, 6 + (i * 7) % 18, 3); }
+    g.globalAlpha = 0.55; g.fillStyle = '#d9d0ff'; for (let i = 0; i < 9; i++) g.fillRect(i * 29 + 4, 10, 14, 2); g.globalAlpha = 1;
+    const et = new THREE.CanvasTexture(c); et.mapping = THREE.EquirectangularReflectionMapping; et.colorSpace = THREE.SRGBColorSpace;
+    const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(et).texture; pm.dispose(); et.dispose();
+    for (const m of [M.floorA, M.floorW, M.floorF]) { m.envMap = env; m.envMapIntensity = 0.85; m.roughness = 0.58; m.metalness = 0.06; m.needsUpdate = true; }
+    LIVED.env = env;
+  } catch (e) { console.warn('glossy floor env unavailable', e); }
+  // ---- fake reflections: soft neon streaks on the ground floor under the balcony tubes and in front of ground-floor shop signs ----
+  const [P, C] = NEON_COLS, streaks = [];
+  for (const s of [1, -1]) for (let x = VX0 + 6; x < VX1; x += 12) streaks.push([x, s * (VZ - 0.9), 11.6, 1.6, 0, s > 0 ? P : C]);
+  for (const [x, fy, fh, s, idx] of SHOPS) if (fy < 1) streaks.push([x, s * (WZ - 1.7), 6.6, 1.5, 0, NEON_COLS[idx % 6]]);
+  LIVED.streaks = flatInst(streaks, glowMat(glowTex('streak'), 0.16), 0.022);
+  // ---- light haze: pools of moonlight where the skylight shafts land, breathing slowly with the shafts ----
+  LIVED.pools = flatInst(SHAFTS.map(q => [q[0], q[1], q[2] * 1.5, q[3] * 1.5, 0, 0xb59cff]), glowMat(glowTex('pool'), 0.11), 0.03);
+  // ---- arcade glow: cabinets behind the arcade windows (screens cycle colour), plus coloured light spilling onto the floor ----
+  if (ARCADES.length) {
+    const offs = [-3.43, -1.62, 1.62, 3.43], N = ARCADES.length * offs.length, o = new THREE.Object3D();
+    const body = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.82, 1.78), new THREE.MeshBasicMaterial({ color: 0x0a0612 }), N);
+    const scr = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.58, 0.46), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), N);
+    const mq = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.72, 0.17), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), N);
+    let k = 0; const cabs = [], spill = [];
+    for (const a of ARCADES) { const nx = Math.sin(a.ry), nz = Math.cos(a.ry), tx = Math.cos(a.ry), tz = -Math.sin(a.ry);
+      for (const off of offs) { const bx = a.x + tx * off + nx * 0.035, bz = a.z + tz * off + nz * 0.035; o.rotation.set(0, a.ry, 0); o.scale.set(1, 1, 1);
+        o.position.set(bx, a.y + 0.89, bz); o.updateMatrix(); body.setMatrixAt(k, o.matrix);
+        o.position.set(bx + nx * 0.01, a.y + 1.24, bz + nz * 0.01); o.updateMatrix(); scr.setMatrixAt(k, o.matrix);
+        o.position.set(bx + nx * 0.01, a.y + 1.66, bz + nz * 0.01); o.updateMatrix(); mq.setMatrixAt(k, o.matrix); cabs.push({ h: (k * 0.137 + a.idx * 0.31) % 1, ph: k * 1.7 }); k++; }
+      spill.push([a.x + nx * 1.9, a.z + nz * 1.9, 8.2, 3.6, a.ry, 0xff3fb4, a.y + 0.03]); }
+    for (const im of [body, scr, mq]) { im.frustumCulled = false; im.userData.dynamic = true; scene.add(im); }
+    const col = new THREE.Color(); for (let i = 0; i < N; i++) { scr.setColorAt(i, col.setHSL(cabs[i].h, 1, 0.6)); mq.setColorAt(i, col.setHSL((cabs[i].h + 0.5) % 1, 1, 0.55)); }
+    LIVED.arc = { scr, mq, cabs, spill: flatInst(spill, glowMat(glowTex('pool'), 0.22), 0.03), n: N };
+  }
+  // ---- fountain: a ring of arcing jets from the rim + an underwater glow that slowly shifts colour ----
+  { const fx = FOUNT_X, J = 8, PER = 26, n = J * PER, pos = new Float32Array(n * 3), seed = new Float32Array(n);
+    for (let i = 0; i < n; i++) { seed[i] = ((i * 7919) % 997) / 997; pos[i * 3 + 1] = -99; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xa8c8d0, size: 0.07, map: TEX.dot, transparent: true, opacity: 0.7, depthWrite: false })); pts.frustumCulled = false; pts.userData.dynamic = true; scene.add(pts);
+    LIVED.jets = { g, pos, seed, J, PER, n, fx };
+    LIVED.fglow = flatInst([[fx, 0, 6.4, 6.4, 0, 0x3ff0ff, 0.64]], glowMat(glowTex('pool'), 0.32), 0.64);
+    M.water.emissive = new THREE.Color(0x0b3a44); M.water.emissiveIntensity = 0.6; }
+  // ---- buzz sources: flickering shop signs + flickering fluorescent fixtures (used by the positional hum in 08c) ----
+  scene.updateMatrixWorld(true); const fs = new Set(FLICK_SIGNS), v = new V3();
+  for (const m of SIGN_MESHES) { const mats = [].concat(m.material || [], ...m.children.map(ch => ch.material || [])); const i = mats.findIndex(x => fs.has(x)); if (i < 0) continue; const fi = FLICK_SIGNS.indexOf(mats[i]); m.getWorldPosition(v); HUMS.push({ x: v.x, y: v.y, z: v.z, fid: 20 + fi * 5, kind: 'sign' }); }
+  for (const f of FIX) if (f.state === 'flick') HUMS.push({ x: f.x, y: f.y, z: f.z, fid: f.id, kind: 'tube' });
+}
+function updateLivedIn(dt, time) {
+  LIVED.t += dt; const t = LIVED.t, pw = LIGHTS.power;
+  if (LIVED.shaftMat) LIVED.shaftMat.opacity = (0.075 + 0.022 * Math.sin(t * 0.37) + 0.01 * Math.sin(t * 1.13)) * Math.min(1, pw + 0.2);
+  if (LIVED.pools) LIVED.pools.material.opacity = (0.1 + 0.03 * Math.sin(t * 0.37 + 0.6)) * Math.min(1, pw + 0.2);
+  if (LIVED.streaks) LIVED.streaks.material.opacity = 0.16 * pw;
+  const A2 = LIVED.arc; if (A2) { const col = new THREE.Color(); let sum = 0;
+    for (let i = 0; i < A2.n; i++) { const c = A2.cabs[i], fl = 0.75 + 0.25 * Math.sin(t * 9 + c.ph) * Math.sin(t * 2.3 + c.ph * 0.5), hue = (c.h + t * 0.045) % 1, l = (0.38 + 0.22 * fl) * pw;
+      A2.scr.setColorAt(i, col.setHSL(hue, 1, l).multiplyScalar(2.2)); if (i % 2 === 0) A2.mq.setColorAt(i, col.setHSL((c.h + 0.5) % 1, 1, 0.5 * pw).multiplyScalar(1.8)); sum += fl; }
+    A2.scr.instanceColor.needsUpdate = true; A2.mq.instanceColor.needsUpdate = true;
+    A2.spill.material.color.setHSL((t * 0.045) % 1, 1, 0.6); A2.spill.material.opacity = (0.16 + 0.06 * (sum / A2.n - 0.75) * 4) * pw; }
+  const Jt = LIVED.jets; if (Jt && dt > 0) { const p = Jt.pos, T = 1.25;   // each droplet follows a fixed parabola from the rim toward the centre bowl (deterministic, no allocation)
+    for (let i = 0; i < Jt.n; i++) { const j = Math.floor(i / Jt.PER), a = j / Jt.J * 6.2832 + 0.2, u = ((t / T) + Jt.seed[i]) % 1, r = 3.05 - 2.2 * u;
+      p[i * 3] = Jt.fx + Math.cos(a) * r; p[i * 3 + 2] = Math.sin(a) * r; p[i * 3 + 1] = 0.72 + 2.1 * u * (1 - u) * 2 - 0.25 * u; }
+    Jt.g.attributes.position.needsUpdate = true; }
+  if (LIVED.fglow) { LIVED.fglow.material.color.setHSL(0.5 + 0.12 * Math.sin(t * 0.21), 1, 0.55); LIVED.fglow.material.opacity = (0.26 + 0.05 * Math.sin(t * 1.7)) * Math.min(1, pw + 0.15); M.water.emissiveIntensity = 0.45 + 0.15 * Math.sin(t * 0.9); }
+}
+
 function finishLevel() {
   buildFixtures(); buildLights();
   const bgeo = new THREE.BoxGeometry(1, 1, 1), bmat = M.conc.clone(); bmat.color.set(0x77756e); const bi = new THREE.InstancedMesh(bgeo, bmat, beamList.length); const o = new THREE.Object3D();
   beamList.forEach((b, i) => { o.position.set(b[0], b[1], b[2]); o.scale.set(b[3], b[4], b[5]); o.rotation.set(0, 0, 0); o.updateMatrix(); bi.setMatrixAt(i, o.matrix); }); bi.castShadow = true; bi.receiveShadow = true; scene.add(bi);
-  buildNeon(); buildAtmosphere(); buildGrid(); validateTables();
+  buildNeon(); buildAtmosphere(); buildLivedIn(); buildGrid(); validateTables();
   MERGE_STATS = mergeStatic();
   scene.updateMatrixWorld(true);
   { const bb = new THREE.Box3(), sp = new THREE.Sphere(); for (const o of scene.children) { if (o.isLight || o === camera || o === carousel || o.userData.dynamic || o.isSprite || !(o.isMesh || o.isGroup || o.isInstancedMesh)) continue; bb.setFromObject(o); if (bb.isEmpty()) continue; bb.getBoundingSphere(sp); if (sp.radius > 6) continue; DCULL.push({ o, x: sp.center.x, y: sp.center.y, z: sp.center.z, d2: (sp.radius < 1.6 ? 85 : 120) ** 2 }); } }

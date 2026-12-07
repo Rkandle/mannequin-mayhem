@@ -153,7 +153,7 @@ class Mannequin {
     const i = enemies.indexOf(this); if (i >= 0) enemies.splice(i, 1); shootDirty = true;
     const c = this.pos.clone(); c.y += 1.1 * this.scale; popFx(c, this.scale);
     SFX.breakApart();
-    G.kills++; const pts = (head ? 150 : 100) * (this.type === 'big' ? 2 : 1); addScore(pts, head ? 'CLEAN HIT +' + pts : 'TARGET DOWN +' + pts);
+    G.kills++; const pts = (head ? 150 : 100) * (this.type === 'big' ? 2 : 1); addScore(pts, head ? 'CLEAN HIT +' + pts : 'TARGET DOWN +' + pts); comboKill(pts);
     const r = Math.random(); if (r < 0.13) spawnPickup('health', this.pos.x, this.pos.y, this.pos.z, 30); else if (r < 0.3) spawnPickup('ammo', this.pos.x, this.pos.y, this.pos.z, 30);
   }
   // multi-floor routing: same floor -> the player; otherwise walk to the nearest connector (escalator / stairs) that leads toward the player's floor,
