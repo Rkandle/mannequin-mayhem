@@ -312,12 +312,14 @@ function buildLevel() {
   for (const F of [F1, F2]) for (const bx of BRIDGES[FLOORS.indexOf(F)]) for (const z of [-12, -4, 4, 12]) SPAWNS.push([bx[0] + 3, F, z]);
   for (const [x, y, z] of [[-26, 0, 4], [-12, 0, -5], [12, 0, 5], [26, 0, -4], [-60, 0, 0], [-90, 0, -10], [-80, 0, 12], [52, 0, 0], [62, 0, 12], [90, 0, -8], [120, 0, 10], [130, 0, -12], [-50, F1, 26], [-10, F1, -26], [50, F1, 26], [100, F1, -26], [-80, F1, -26], [130, F1, 26], [-30, F2, 26], [30, F2, -26], [90, F2, 26], [-90, F2, -26], [120, F2, -26], [-106, F1, 0], [146, F2, 0], [43, F1, 0], [11, F2, 0], [-77, F1, 0], [131, F2, 0]]) PICK_SPOTS.push([x, y, z]);
 }
-// TREE_R is the half-width of the trunk+canopy AABB, inset from the 3 m planter so the rim stays landable.
-// TREE_H is tall enough that a jump from the rim (peak ~1.07 m) cannot clear the foliage, and is just below the next slab (F + 5.1).
-const TREE_R = 1.05, TREE_H = 5.0;
+// Trunk is a tight AABB on the visible bole so the 3 m planter can be circled at floor level and the rim stays walkable.
+// Canopy starts above a full jump from the rim (feet peak ~y+1.97, head ~y+3.72) so it is not a low ceiling on the pot, but still fills the frond volume.
+// TREE_CANOPY_R matches the planter so boss/enemy nav footprints stay the same (bossPropHit ignores minY).
+const TREE_R = 0.4, TREE_H = 5.0, TREE_CANOPY_R = 1.5, TREE_CANOPY_Y = 3.8;
 function palmPlanter(x, z, y = 0) {
   boxAt(3, 0.9, 3, M.conc, x, y, z); const soil = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.05, 2.7), M.soil); soil.position.set(x, y + 0.9, z); scene.add(soil);
   addSolid(x - TREE_R, x + TREE_R, y + 0.9, y + TREE_H, z - TREE_R, z + TREE_R);
+  addSolid(x - TREE_CANOPY_R, x + TREE_CANOPY_R, y + TREE_CANOPY_Y, y + TREE_H, z - TREE_CANOPY_R, z + TREE_CANOPY_R);
   TREES.push([x, z, y]);
   let px = x, py = y + 0.9, pz = z; const lean = rand(-0.15, 0.15);
   for (let i = 0; i < 7; i++) { const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.16 - i * 0.012, 0.19 - i * 0.012, 0.6, 8), M.trunk); px += lean * 0.25; seg.position.set(px, py + 0.3, pz); seg.rotation.z = -lean; seg.castShadow = true; addMesh(seg); py += 0.58; }
