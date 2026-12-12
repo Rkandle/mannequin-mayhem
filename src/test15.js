@@ -575,7 +575,10 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
             const t0 = performance.now();
             const f = () => {
               n++;
-              if (performance.now() - t0 < ms) requestAnimationFrame(f);
+              // at well under 1 fps a 3 s window holds only 1-3 frames, so one slow frame swings the result;
+              // keep sampling past ms until at least 6 frames were seen (capped at 20 s)
+              const el = performance.now() - t0;
+              if (el < ms || (n < 6 && el < 20000)) requestAnimationFrame(f);
               else res(n / ((performance.now() - t0) / 1000));
             };
             requestAnimationFrame(f);
