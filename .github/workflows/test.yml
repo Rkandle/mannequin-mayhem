@@ -1,0 +1,33 @@
+name: Tests
+
+# Runs the full headless-Chrome suite (npm test): src/test2.js, src/test15.js, src/test17.js and src/test_debug_gate.js.
+# Every test page is opened with ?debug, which is what exposes window.__game; src/test_debug_gate.js also checks that the hooks stay hidden without it.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      # The tests launch Chrome at /usr/bin/google-chrome (preinstalled on ubuntu-latest) with SwiftShader software WebGL.
+      - name: Check Chrome
+        run: google-chrome --version
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run tests
+        run: npm test
