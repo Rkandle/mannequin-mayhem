@@ -561,13 +561,26 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       (ms) =>
         new Promise((res) => {
           let n = 0;
-          const t0 = performance.now();
-          const f = () => {
-            n++;
-            if (performance.now() - t0 < ms) requestAnimationFrame(f);
-            else res(n / ((performance.now() - t0) / 1000));
+          // warm-up: let 2 full rendered frames finish first, so a one-time shader / shadow recompilation
+          // (quality change, seeking into the blackout shot) is not counted inside the measurement window
+          let warm = 2;
+          const start = () => {
+            if (warm-- > 0) {
+              requestAnimationFrame(start);
+              return;
+            }
+            measure();
           };
-          requestAnimationFrame(f);
+          const measure = () => {
+            const t0 = performance.now();
+            const f = () => {
+              n++;
+              if (performance.now() - t0 < ms) requestAnimationFrame(f);
+              else res(n / ((performance.now() - t0) / 1000));
+            };
+            requestAnimationFrame(f);
+          };
+          requestAnimationFrame(start);
         }),
       ms,
     );
