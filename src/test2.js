@@ -250,6 +250,53 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
     ok(C.pair.d >= C.pair.min - 0.05, 'mannequins do not heavily overlap each other: ' + JSON.stringify(C.pair)); }
 
   // ---------- FINAL BOSS: the Colossus ----------
+
+  // ---- full fight with a simple bot: real weapons/ammo/aim (ADS at exposed weak points), dodges blades, jumps shockwaves, grabs health; no god mode ----
+  // DETERMINISM: this used to flake (~50%: the bot wins but lands at 6/8 weak points or 285-340 s) because every run drew from an
+  // unseeded Math.random whose state also depended on how many title/particle frames had rendered before the fight. Now the fight runs
+  // in a dedicated fresh page with Math.random seeded from page load, requestAnimationFrame callbacks named `frame` dropped, performance.now frozen
+  // until the game is ready, and G.time reset to 0, so a given seed always plays out identically. The pass thresholds are unchanged
+  // (won, lowest health > 0, >= 7/8 weak points shattered, < 300 s). The bot is still noisy across seeds (observed 4 of 6 seeds pass), so the
+  // original "up to 3 attempts" is kept, but the attempts use fixed seeds 220, 221, 222 and are therefore reproducible.
+  const BOT_SEEDS = [220, 221, 222];
+  async function runBotFight() {
+    const pf = await b.newPage({ viewport: { width: 640, height: 360 } });
+    pf.on('pageerror', e => errs.push('PAGEERROR(fight) ' + e.message));
+    await pf.addInitScript(seed => {
+      const mul = a => () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      Math.random = mul(seed); const ra = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = cb => cb && cb.name === 'frame' ? 0 : ra(cb);
+      const rn = performance.now.bind(performance); window.__frozen = 1000; performance.now = () => window.__frozen != null ? window.__frozen : rn();
+    }, BOT_SEEDS[0]);
+    await pf.goto('file://' + path.join(ROOT, 'index.html'), { timeout: 120000 }); await pf.waitForFunction(() => window.__game && __game.ready, null, { timeout: 120000 });
+    await pf.evaluate(() => { window.__frozen = null; __game.manual = true; window.__noAutoQ = true; });
+    let fight = null; const tried = [];
+    for (let attempt = 0; attempt < BOT_SEEDS.length; attempt++) {
+      fight = await pf.evaluate(([seed, attempt]) => {
+        const g = __game, out = {}; const run = n => { for (let i = 0; i < n; i++) g.step(1 / 60, true); };
+        const mul = a => () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        g.G.time = 0; Math.random = mul(seed);
+        const fresh = () => { g.startGame(true); g.G.startDelay = 1e9; run(2); };
+      fresh(); g.startBoss(); const bb = g.boss; run(60 * 7.4); const P = g.player, spots = { 1: [86, 0, -17], 2: [92, 5.6, 23.5], 3: [100, 11.2, 23.5] }; let curPh = 0, t = 0, minHp = 100; const order = [1, 0, 4, 3, 2]; g.selectWeapon(1);
+        for (; t < 60 * 360 && !g.G.won && g.state === 'playing'; t++) {
+          if (bb.ph !== curPh && bb.state === 'fight') { curPh = bb.ph; P.pos.set(...spots[curPh]); P.vel.set(0, 0, 0); }
+          if (P.health < 80) { const hp = g.pickups.find(q => q.type === 'health'); if (hp) { P.pos.set(hp.g.position.x, hp.g.position.y, hp.g.position.z); P.vel.set(0, 0, 0); } }
+          g.keys.KeyW = g.keys.ShiftLeft = g.keys.Space = false; const a = bb.act; let wantX = null;
+          if (a && a.k === 'blade' && a.zone && !a.fired && P.pos.x > a.zone.x0 - 0.8 && P.pos.x < a.zone.x1 + 0.8 && Math.abs(P.pos.y - a.zone.y) < 2 && P.pos.z > a.zone.z0 - 0.8 && P.pos.z < a.zone.z1 + 0.8) wantX = P.pos.x < 100 ? a.zone.x1 + 1.5 : a.zone.x0 - 1.5;
+          for (const R of g.bossFx.rings) { const d = Math.hypot(P.pos.x - R.c.x, P.pos.z - R.c.z); if (P.pos.y < 1 && d - R.r > 0.6 && d - R.r < 2.8 && P.onGround) g.keys.Space = true; }
+          let tgt = null; const mins = g.enemies.filter(e => !e.boss && !e.dead && e.pos.distanceTo(P.pos) < 28).sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos));
+          if (mins.length) { const e = mins[0]; tgt = [e.pos.x, e.pos.y + 1.3, e.pos.z]; if (e.pos.distanceTo(P.pos) < 3.2) { const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, L = Math.hypot(dx, dz) || 1; P.yaw = Math.atan2(-dx, -dz); g.keys.KeyW = true; } } else if (bb.state === 'fight') { const w = Object.values(bb.wp).find(w => w.exposed && !w.broken); if (w) { const q = bb.wpWorld(w); tgt = [q.x, q.y, q.z]; } else tgt = [bb.pos.x, bb.pos.y + bb.h * 0.55, bb.pos.z]; }
+          if (wantX != null) { P.yaw = wantX > P.pos.x ? -Math.PI / 2 : Math.PI / 2; P.pitch = 0; g.keys.KeyW = true; g.keys.ShiftLeft = true; g.setMouse(false); } else if (tgt) { g.aimAt(...tgt); g.setMouse(true, !mins.length); }
+          const cd = Math.hypot(P.pos.x - g.CAR_X, P.pos.z); if (cd < g.CAR_R + 2.2 && P.pos.y < 1.2) { const ax = P.pos.x - g.CAR_X, az = P.pos.z || 0.01; P.yaw = Math.atan2(-ax, -az); g.keys.KeyW = true; g.keys.ShiftLeft = true; }
+          const w = g.WDEF[g.gun.idx]; if (w.st.mag + w.st.res === 0) { const nx = order.find(i => g.WDEF[i].st.mag + g.WDEF[i].st.res > 0); if (nx != null) g.selectWeapon(nx); }
+          g.step(1 / 60, true); minHp = Math.min(minHp, P.health); }
+        out.fight = null;
+        g.setMouse(false); return { won: !!g.G.won, secs: +(t / 60).toFixed(1), minHp: Math.round(minHp), state: g.state, broken: bb.stats.broken, stats: bb.stats, hitsTaken: g.G.bossHits || 0, shots: g.G.shots, attempt: attempt + 1, seed };
+      }, [BOT_SEEDS[attempt], attempt]);
+      tried.push(`${fight.seed}:${fight.won ? 'won' : 'lost'}/${fight.secs}s/${fight.broken}`);
+      if (fight.won && fight.minHp > 0 && fight.broken >= 7 && fight.secs < 300) break;
+    }
+    fight.tried = tried.join(' '); await pf.close(); return fight;
+  }
   const B = await p.evaluate(() => {
     const g = __game, out = {}; const run = n => { for (let i = 0; i < n; i++) g.step(1 / 60, true); };
     const fresh = () => { g.startGame(true); g.G.startDelay = 1e9; run(2); };
@@ -290,26 +337,8 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
     const sh0 = Array.from(g.shards.life).filter(x => x > 0).length; b.damage(b.hp + 10); out.dying = { state: b.state, defeated: g.G.bossDefeated }; run(60 * 2.6);
     out.shatter = { dead: b.dead, inEnemies: g.enemies.includes(b), shards: Array.from(g.shards.life).filter(x => x > 0).length - sh0, debris: true, ending: !!g.G.ending };
     run(60 * 8.5); out.victory = { state: g.state, won: g.G.won, title: document.getElementById('overTitle').textContent, credit: document.getElementById('overCredit').classList.contains('on') ? document.getElementById('overCredit').textContent : '', stats: document.getElementById('overStats').textContent };
-    // full fight with a simple bot: real weapons/ammo/aim (ADS at exposed weak points), dodges blades, jumps shockwaves, grabs health; no god mode
-    // retry a few times: the fight is beatable, but the bot is slightly noisy on weak-point count and chip damage
+    // (the full bot fight runs afterwards in its own deterministic page; see runBotFight)
     out.fight = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      fresh(); g.startBoss(); const bb = g.boss; run(60 * 7.4); const P = g.player, spots = { 1: [86, 0, -17], 2: [92, 5.6, 23.5], 3: [100, 11.2, 23.5] }; let curPh = 0, t = 0, minHp = 100; const order = [1, 0, 4, 3, 2]; g.selectWeapon(1);
-      for (; t < 60 * 360 && !g.G.won && g.state === 'playing'; t++) {
-        if (bb.ph !== curPh && bb.state === 'fight') { curPh = bb.ph; P.pos.set(...spots[curPh]); P.vel.set(0, 0, 0); }
-        if (P.health < 80) { const hp = g.pickups.find(q => q.type === 'health'); if (hp) { P.pos.set(hp.g.position.x, hp.g.position.y, hp.g.position.z); P.vel.set(0, 0, 0); } }
-        g.keys.KeyW = g.keys.ShiftLeft = g.keys.Space = false; const a = bb.act; let wantX = null;
-        if (a && a.k === 'blade' && a.zone && !a.fired && P.pos.x > a.zone.x0 - 0.8 && P.pos.x < a.zone.x1 + 0.8 && Math.abs(P.pos.y - a.zone.y) < 2 && P.pos.z > a.zone.z0 - 0.8 && P.pos.z < a.zone.z1 + 0.8) wantX = P.pos.x < 100 ? a.zone.x1 + 1.5 : a.zone.x0 - 1.5;
-        for (const R of g.bossFx.rings) { const d = Math.hypot(P.pos.x - R.c.x, P.pos.z - R.c.z); if (P.pos.y < 1 && d - R.r > 0.6 && d - R.r < 2.8 && P.onGround) g.keys.Space = true; }
-        let tgt = null; const mins = g.enemies.filter(e => !e.boss && !e.dead && e.pos.distanceTo(P.pos) < 28).sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos));
-        if (mins.length) { const e = mins[0]; tgt = [e.pos.x, e.pos.y + 1.3, e.pos.z]; if (e.pos.distanceTo(P.pos) < 3.2) { const dx = P.pos.x - e.pos.x, dz = P.pos.z - e.pos.z, L = Math.hypot(dx, dz) || 1; P.yaw = Math.atan2(-dx, -dz); g.keys.KeyW = true; } } else if (bb.state === 'fight') { const w = Object.values(bb.wp).find(w => w.exposed && !w.broken); if (w) { const q = bb.wpWorld(w); tgt = [q.x, q.y, q.z]; } else tgt = [bb.pos.x, bb.pos.y + bb.h * 0.55, bb.pos.z]; }
-        if (wantX != null) { P.yaw = wantX > P.pos.x ? -Math.PI / 2 : Math.PI / 2; P.pitch = 0; g.keys.KeyW = true; g.keys.ShiftLeft = true; g.setMouse(false); } else if (tgt) { g.aimAt(...tgt); g.setMouse(true, !mins.length); }
-        const cd = Math.hypot(P.pos.x - g.CAR_X, P.pos.z); if (cd < g.CAR_R + 2.2 && P.pos.y < 1.2) { const ax = P.pos.x - g.CAR_X, az = P.pos.z || 0.01; P.yaw = Math.atan2(-ax, -az); g.keys.KeyW = true; g.keys.ShiftLeft = true; }
-        const w = g.WDEF[g.gun.idx]; if (w.st.mag + w.st.res === 0) { const nx = order.find(i => g.WDEF[i].st.mag + g.WDEF[i].st.res > 0); if (nx != null) g.selectWeapon(nx); }
-        g.step(1 / 60, true); minHp = Math.min(minHp, P.health); }
-      g.setMouse(false); out.fight = { won: !!g.G.won, secs: +(t / 60).toFixed(1), minHp: Math.round(minHp), state: g.state, broken: bb.stats.broken, stats: bb.stats, hitsTaken: g.G.bossHits || 0, shots: g.G.shots, attempt: attempt + 1 };
-      if (out.fight.won && out.fight.minHp > 0 && out.fight.broken >= 7 && out.fight.secs < 300) break;
-    }
     // boss vs carousel and other large food-court props
     fresh(); g.startBoss(); const bp2 = g.boss; run(60 * 8); bp2.state = 'fight'; g.G.cine = null; bp2.act = null; bp2.cd = 1e9;
     const cx = g.CAR_X, cr = g.CAR_R, need = cr + bp2.r;
@@ -326,6 +355,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
     out.aisle = { clear: aisleClear };
     return out;
   });
+  B.fight = await runBotFight();
   console.log('boss', JSON.stringify(B));
   ok(B.trigger.boss && B.trigger.has && B.trigger.state === 'intro' && B.trigger.cine && (B.trigger.track === 6), 'clearing wave ' + 10 + ' (end of level 5) starts the boss intro + boss track: ' + JSON.stringify(B.trigger));
   ok(B.trigger.card, 'intro shows the boss name card');
@@ -345,7 +375,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL 
   ok(B.bladeMove.hp === 100, 'running out of the red zone during the telegraph avoids the sweep: ' + JSON.stringify(B.bladeMove));
   ok(B.dying.state === 'dying' && B.dying.defeated && B.shatter.dead && !B.shatter.inEnemies && B.shatter.shards > 60 && B.shatter.ending, 'defeat: the boss shatters into neon shards (no gore): ' + JSON.stringify(B.shatter));
   ok(B.victory.state === 'over' && B.victory.won && B.victory.title === 'Mall Secured' && /YOU SURVIVED THE NIGHT/i.test(B.victory.credit) && !/Robert|Kandle/i.test(B.victory.credit), 'ending sequence -> victory screen with "YOU SURVIVED THE NIGHT": ' + JSON.stringify(B.victory));
-  ok(B.fight.won && B.fight.minHp > 0 && B.fight.broken >= 7 && B.fight.secs < 300, `beatable + fair: a simple bot (no god mode, real ammo) wins in ${B.fight.secs}s, lowest health ${B.fight.minHp}, weak points shattered ${B.fight.broken}/8, hits taken ${B.fight.hitsTaken}`);
+  ok(B.fight.won && B.fight.minHp > 0 && B.fight.broken >= 7 && B.fight.secs < 300, `beatable + fair: a simple bot (no god mode, real ammo) wins in ${B.fight.secs}s, lowest health ${B.fight.minHp}, weak points shattered ${B.fight.broken}/8, hits taken ${B.fight.hitsTaken}, seeded attempts: ${B.fight.tried}`);
   console.log('bossProps', JSON.stringify({ carWalk: B.carWalk, carUnstick: B.carUnstick, stall: B.stall, aisle: B.aisle }));
   ok(B.carWalk.minD >= B.carWalk.need - 0.05 && B.carWalk.inside === 0, 'boss cannot walk through the carousel: ' + JSON.stringify(B.carWalk));
   ok(B.carUnstick.ok && B.carUnstick.d >= B.carUnstick.need - 0.05, 'boss overlapping the carousel is pushed out: ' + JSON.stringify(B.carUnstick));

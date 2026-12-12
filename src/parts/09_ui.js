@@ -66,5 +66,6 @@ addEventListener('keydown', e => { if (e.code === 'Escape' && $('settings').clas
 applySettings(false);
 Object.assign(window.__game, { retroUniform: () => (matFinal ? matFinal.uniforms.uRetro.value : -1), COMBO, HS, RES, LVS, PAD, showResults, continueResults, comboKill, saveBest, ARCADES, HUMS, LIVED, padUpdate, PREF, applySettings, openSettings, closeSettings, quitToTitle, NM, PAL, shards: confetti, tracers, TRACKS, playTrack, musicLevel, INTRO, startIntro, skipIntro, finishIntro, startFromMenu, unlockMenu, menuAct, menuSelect, MENU_TRACK, LIGHTS });
 Object.defineProperty(window.__game, 'menuReady', { get: () => menuReady }); Object.defineProperty(window.__game, 'menuSel', { get: () => menuSel }); Object.defineProperty(window.__game, 'menuBusy', { get: () => menuBusy });
+window.__game.normalFixes = fixSceneNormals(scene, wScene); window.__game.fixSceneNormals = () => fixSceneNormals(scene, wScene);
 $('loadMsg').textContent = 'Ready';
 requestAnimationFrame(() => requestAnimationFrame(() => { $('loading').classList.add('done'); window.__game.ready = true; }));

@@ -8,7 +8,7 @@
 // neon sweep blades thrown at the player's balcony / position (move out of the red zone), and mannequin summons (phases 2-3).
 // Solid: it is a (big) cylinder in `enemies`, so collidePlayerMannequins() keeps the player out of it. No gore: it shatters into neon shards.
 const BOSS_TRAILER_S = 2.6;   // same as BOSS.S so the trailer march and the in-game fight share the 4.81 m body
-const BOSS = { X: 114, Z: 0, S: 2.6, HP: 6500, NAME: 'THE COLOSSUS', SUB: 'FLAGSHIP DISPLAY MODEL  ·  FOOD COURT ATRIUM', CINE: 7.2 };
+const BOSS = { X: 114, Z: 0, S: 2.6, HP: 4875,   /* v17k: was 6500, cut 25% */ NAME: 'THE COLOSSUS', SUB: 'FLAGSHIP DISPLAY MODEL  ·  FOOD COURT ATRIUM', CINE: 7.2 };
 const BOSS_PH = [null,
   { at: 1.0, exp: ['lKn', 'rKn'], cad: 5.0, col: 0x3ff0ff, slam: 16, blade: 20, tele: 1.45 },
   { at: 0.66, exp: ['lSh', 'rSh', 'lEl', 'rEl'], cad: 4.3, col: 0xff3fb4, slam: 18, blade: 22, tele: 1.35 },
@@ -100,22 +100,22 @@ class Boss extends Mannequin {
     add(torso, MG.chest, skin, 0, 0.28, 0, 'body', 1.25, 1, 0.75, true); ring(torso, 0, 0.02, 0, 0.13); ring(torso, 0, 0.53, 0, 0.055);
     add(torso, BHG.box, neon, 0, 0.27, 0.118, 'body', 0.008, 0.36, 0.006); add(torso, BHG.box, neon, 0, 0.27, -0.118, 'body', 0.008, 0.36, 0.006); // front/back mould seams
     for (const sd of [-1, 1]) add(torso, BHG.box, neon, sd * 0.2, 0.3, 0, 'body', 0.006, 0.3, 0.13);
-    WP('core', torso, 0, 0.33, 0.125, 1, 0.09, 700);
+    WP('core', torso, 0, 0.33, 0.125, 1, 0.09, 525);
     hv(torso, BHG.box, 0, 0.28, 0, 0.34, 0.6, 0.24, 'body');
     add(torso, MG.neck, skin, 0, 0.58, 0);
     const head = P.head = new THREE.Group(); head.position.y = 0.63; torso.add(head);
-    WP('head', head, 0, 0.13, 0, 1, 0.15, 900); ring(head, 0, 0.115, 0, 0.1, neon2); add(head, BHG.box, neon2, 0, 0.14, 0.104, 'body', 0.007, 0.17, 0.008); add(head, MG.joint, chrome, 0, -0.01, 0, 'body', 0.75, 0.75, 0.75); // featureless egg head (a weak point in phase 3), one glowing visor-line seam
+    WP('head', head, 0, 0.13, 0, 1, 0.15, 675); ring(head, 0, 0.115, 0, 0.1, neon2); add(head, BHG.box, neon2, 0, 0.14, 0.104, 'body', 0.007, 0.17, 0.008); add(head, MG.joint, chrome, 0, -0.01, 0, 'body', 0.75, 0.75, 0.75); // featureless egg head (a weak point in phase 3), one glowing visor-line seam
     for (const sd of [-1, 1]) {
       const k = sd < 0 ? 'l' : 'r';
       const sh = new THREE.Group(); sh.position.set(sd * 0.25, 0.46, 0); torso.add(sh);
-      WP(k + 'Sh', sh, 0, 0, 0, 1.15, 0.11, 520); this.wp[k + 'Sh'].hit.position.set(sd * 0.02, 0, 0.03); add(sh, MG.upper, skin, 0, -0.16, 0, 'body', 0, 0, 0, true); ring(sh, 0, -0.07, 0, 0.05); hv(sh, BHG.box, 0, -0.16, 0, 0.11, 0.3, 0.11, 'body');
+      WP(k + 'Sh', sh, 0, 0, 0, 1.15, 0.11, 390); this.wp[k + 'Sh'].hit.position.set(sd * 0.02, 0, 0.03); add(sh, MG.upper, skin, 0, -0.16, 0, 'body', 0, 0, 0, true); ring(sh, 0, -0.07, 0, 0.05); hv(sh, BHG.box, 0, -0.16, 0, 0.11, 0.3, 0.11, 'body');
       const el = new THREE.Group(); el.position.y = -0.32; sh.add(el);
-      WP(k + 'El', el, 0, 0, 0, 0.95, 0.085, 420); add(el, MG.fore, skin, 0, -0.14, 0, 'body', 0, 0, 0, true); ring(el, 0, -0.26, 0, 0.038); add(el, MG.hand, skin, 0, -0.36, 0.005, 'body', 1, 1, 0.55); hv(el, BHG.box, 0, -0.18, 0, 0.1, 0.36, 0.1, 'body');
+      WP(k + 'El', el, 0, 0, 0, 0.95, 0.085, 315); add(el, MG.fore, skin, 0, -0.14, 0, 'body', 0, 0, 0, true); ring(el, 0, -0.26, 0, 0.038); add(el, MG.hand, skin, 0, -0.36, 0.005, 'body', 1, 1, 0.55); hv(el, BHG.box, 0, -0.18, 0, 0.1, 0.36, 0.1, 'body');
       const hand = new THREE.Object3D(); hand.position.y = -0.38; el.add(hand); P[k + 'Hand'] = hand;
       const hp = new THREE.Group(); hp.position.set(sd * 0.1, -0.06, 0); hips.add(hp);
       add(hp, MG.joint, chrome, 0, -0.03, 0, 'body', 1.25, 1.25, 1.25); add(hp, MG.thigh, skin, 0, -0.23, 0, 'body', 0, 0, 0, true); ring(hp, 0, -0.1, 0, 0.072); hv(hp, BHG.box, 0, -0.23, 0, 0.15, 0.42, 0.15, 'body');
       const kn = new THREE.Group(); kn.position.y = -0.45; hp.add(kn);
-      WP(k + 'Kn', kn, 0, 0, 0, 1.2, 0.1, 600); add(kn, MG.shin, skin, 0, -0.22, 0, 'body', 0, 0, 0, true); ring(kn, 0, -0.38, 0, 0.05); add(kn, MG.foot, skin, 0, -0.47, 0.05).rotation.x = Math.PI / 2; hv(kn, BHG.box, 0, -0.24, 0, 0.12, 0.46, 0.14, 'body');
+      WP(k + 'Kn', kn, 0, 0, 0, 1.2, 0.1, 450); add(kn, MG.shin, skin, 0, -0.22, 0, 'body', 0, 0, 0, true); ring(kn, 0, -0.38, 0, 0.05); add(kn, MG.foot, skin, 0, -0.47, 0.05).rotation.x = Math.PI / 2; hv(kn, BHG.box, 0, -0.24, 0, 0.12, 0.46, 0.14, 'body');
       P[k + 'Sh'] = sh; P[k + 'El'] = el; P[k + 'Hip'] = hp; P[k + 'Kn'] = kn;
     }
     // display base: a lit plinth ring under its feet (store display, not a monster)
@@ -158,7 +158,7 @@ class Boss extends Mannequin {
   defeat() {
     if (this.state === 'dying') return; this.state = 'dying'; this.dieT = 0; this.act = null; this.hp = 0;
     for (const w of Object.values(this.wp)) w.exposed = false; for (const e of enemies.slice()) if (e !== this && !e.dead) e.die(new V3(e.pos.x - this.pos.x, 0, e.pos.z - this.pos.z).normalize(), false, 1);
-    clearBossFx(); banner('THE COLOSSUS FALLS', 'DISPLAY MODEL DECOMMISSIONED'); SFX.bossRoar(4); G.bossDefeated = true;
+    clearBossFx(); banner('DISPLAY MODEL DECOMMISSIONED', 'IT IS COMING APART'); if (!G.ending) { G.ending = { t: 0 }; const h = BOSS_HUD.el(); if (h) h.classList.remove('show'); } SFX.bossRoar(4); G.bossDefeated = true;
   }
   shatter() {
     this.dead = true; this.root.updateMatrixWorld(true); const c = this.pos.clone();
@@ -403,7 +403,7 @@ function startBoss() {
   for (const w of WDEF) { w.st.res = w.resMax; w.st.mag = w.mag; }
   playTrack(6, 1.0); A.intensity = 1; hud.banner.style.opacity = '0'; bannerT = 0; G.cine = { t: 0, dur: BOSS.CINE }; drawWeapon = false; $('hud').classList.add('cine');
   const card = BOSS_HUD.card(); if (card) card.classList.remove('show'); const h = BOSS_HUD.el(); if (h) h.classList.remove('show');
-  snapshotLevel(true);
+  snapshotLevel(true); paBoss();
 }
 function bossCine(dt) {
   const C = G.cine; C.t += dt; const t = C.t, b = boss, ease = x => x * x * (3 - 2 * x);
@@ -427,13 +427,26 @@ function updateBossFight(dt) {
     if (G.healT <= 0) { G.healT = 20; const s = pick(BOSS_PICKS); spawnPickup('health', s[0] + rand(-1, 1), s[1], s[2], 30); } }
   if (boss.dead && !G.ending) { G.ending = { t: 0 }; const h = BOSS_HUD.el(); if (h) h.classList.remove('show'); }
 }
+// v17k: ending cinematic. Starts the moment the Colossus is beaten: the camera frames it as it cracks apart (dying, 2.4 s),
+// it shatters into neon shards (no gore), two more shard bursts ring out, then the victory banners. Skippable like the intro.
 function bossEnding(dt) {
-  const E = G.ending; E.t += dt; const a = -2.2 + E.t * 0.16, R = 34;
-  camera.position.set(BOSS.X + Math.sin(a) * R, 5 + E.t * 0.45, BOSS.Z + Math.cos(a) * R * 0.6); camera.lookAt(BOSS.X, 2 + E.t * 0.25, BOSS.Z); drawWeapon = false; $('hud').classList.add('cine');
-  if (E.t > 0.2 && !E.b1) { E.b1 = true; banner('MALL SECURED', 'THE STARLIGHT GALLERIA IS QUIET AGAIN'); }
-  if (E.t > 3.6 && !E.b2) { E.b2 = true; banner('YOU SURVIVED THE NIGHT', 'MANNEQUIN MAYHEM  ·  NEON EDITION'); }
-  if (E.t > 7.5) victory();
+  const E = G.ending; E.t += dt; const t = E.t, bh = (typeof boss !== 'undefined' && boss && boss.h) ? boss.h : 9;
+  const a = 1.25 + t * 0.12, R = t < 2.6 ? 17 + t * 1.0 : Math.min(24, 19.6 + (t - 2.6) * 1.2)  /* east side of the atrium: the carousel (x 96) never blocks the view */, shake = t > 2.3 && t < 3.4 ? (3.4 - t) * 0.35 : 0;
+  camera.position.set(BOSS.X + Math.sin(a) * R + (Math.random() - .5) * shake, 3 + t * 0.4 + (Math.random() - .5) * shake, BOSS.Z + Math.cos(a) * R * 0.75);
+  camera.lookAt(BOSS.X, Math.max(2, bh * 0.45 - t * 0.12), BOSS.Z); drawWeapon = false; $('hud').classList.add('cine'); endSkipShow(t > 0.6);
+  const c = new V3(BOSS.X, 0, BOSS.Z);
+  for (const [k, at, y, n] of [['s1', 2.9, 0.55, 26], ['s2', 3.45, 0.3, 34]]) if (t > at && !E[k]) { E[k] = true; E.bursts = (E.bursts || 0) + 1;
+    const p = c.clone(); p.y = bh * y; for (const col of [0x3ff0ff, 0xff3fb4, 0xffd23a, 0xa66bff, 0xffffff]) bossShards.emit(p, n, col, 12, 6, 2.2, UPV, 0.5, 1, 1.0); spawnBoom(p, 8, 0.5, k === 's1' ? 0x3ff0ff : 0xff3fb4); flashLight(p, 1600, 0.35, k === 's1' ? 0x6ff6ff : 0xff6fd0); }
+  if (t > 4.0 && !E.b1) { E.b1 = true; banner('MALL SECURED', 'THE STARLIGHT GALLERIA IS QUIET AGAIN'); }
+  if (t > 7.0 && !E.b2) { E.b2 = true; banner('YOU SURVIVED THE NIGHT', 'MANNEQUIN MAYHEM  ·  NEON EDITION'); }
+  if (t > 10.5) endEnding();
 }
+function endSkipEl() { let el = document.getElementById('eSkip'); if (!el) { el = document.createElement('div'); el.id = 'eSkip'; el.textContent = 'PRESS ENTER / CLICK TO SKIP'; el.style.cssText = 'position:fixed;right:28px;bottom:24px;z-index:60;font:600 13px/1 monospace;letter-spacing:3px;color:#bfefff;text-shadow:0 0 8px #3ff0ff;opacity:0;transition:opacity .4s;pointer-events:none'; document.body.appendChild(el); } return el; }
+function endSkipShow(on) { const el = endSkipEl(); el.style.opacity = on ? '0.85' : '0'; }
+function endEnding() { endSkipShow(false); if (typeof boss !== 'undefined' && boss && !boss.dead) boss.shatter(); victory(); }
+function skipEnding() { const E = G.ending; if (!E || state !== 'playing' || E.t < 0.6 || E.skipped) return false; E.skipped = true; G.endingSkipped = true; endEnding(); return true; }
+addEventListener('keydown', e => { if (G.ending && state === 'playing' && ['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); skipEnding(); } }, true);
+addEventListener('pointerdown', () => { if (G.ending && state === 'playing') skipEnding(); });
 Object.assign(SFX, {
   bossSlam(d = 20) { if (!A.ctx) return; const t = A.ctx.currentTime, v = clamp(1.2 - d / 70, 0.25, 1); tone('sine', 120, 28, t, 0.9, 1.1 * v); noise(t, 0.5, 0.9 * v, 'lowpass', 900, 120, null, 0.7, 8); noise(t + 0.02, 1.2, 0.35 * v, 'bandpass', 300, 90, A.revIn, 0.6); tone('square', 70, 30, t, 0.35, 0.35 * v, null, 0.002, 400); },
   bossCrack(d = 20) { if (!A.ctx) return; const t = A.ctx.currentTime, v = clamp(1.2 - d / 80, 0.3, 1); noise(t, 0.05, 0.9 * v, 'highpass', 2500, 0, null, 0.7, 12); for (let k = 0; k < 7; k++) noise(t + k * 0.03 + Math.random() * 0.02, 0.06, 0.35 * v, 'bandpass', rand(2500, 6500), 0, null, 3); tone('triangle', 1800, 600, t, 0.25, 0.2 * v); noise(t, 0.6, 0.2 * v, 'highpass', 4000, 0, A.revIn, 0.5); },

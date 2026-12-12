@@ -32,7 +32,7 @@ function turnTo(a, b, mx) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.
 
 
 // ---- navigation grid (A* on 2-unit cells, per level) ----
-const NAVS = 2, NX0 = -116, NZ0 = -130, NNX = Math.ceil(272 / NAVS), NNZ = Math.ceil(260 / NAVS), NAVC = [new Uint8Array(NNX * NNZ), new Uint8Array(NNX * NNZ), new Uint8Array(NNX * NNZ)]; // one grid per floor
+const NAVS = 2, NX0 = -124, NZ0 = -130, NNX = Math.ceil(290 / NAVS), NNZ = Math.ceil(260 / NAVS), NAVC = [new Uint8Array(NNX * NNZ), new Uint8Array(NNX * NNZ), new Uint8Array(NNX * NNZ)]; // one grid per floor
 const inRampZone = (x, z) => { for (const c of CONNS) { const b = c.zone; if (x > b[0] - 0.8 && x < b[1] + 0.8 && z > b[2] - 0.6 && z < b[3] + 0.6) return true; } return false; };
 function navFree(lv, ix, iz) { if (ix < 0 || iz < 0 || ix >= NNX || iz >= NNZ) return false; const k = iz * NNX + ix, c = NAVC[lv]; if (!c[k]) { const x = NX0 + (ix + .5) * NAVS, z = NZ0 + (iz + .5) * NAVS; const y0 = FLOORS[lv]; c[k] = (inRampZone(x, z) || blocked(x, z, y0, y0 + 1.8, 0.55) || Math.abs(groundAt(x, z, y0, 0.3) - y0) > 0.25) ? 2 : 1; /* blocked, connector footprint, or no floor (void) */ } return c[k] === 1; }
 const navCell = (x, z) => [Math.floor((x - NX0) / NAVS), Math.floor((z - NZ0) / NAVS)];
