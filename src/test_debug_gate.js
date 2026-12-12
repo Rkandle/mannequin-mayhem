@@ -104,10 +104,23 @@ const ok = (c, m) => {
       await p.waitForTimeout(1500);
       // the game's own loop must keep requesting frames (no test-side rAF is involved)
       const r0 = await p.evaluate(() => window.__testRaf);
-      // 3 s window, >= 3 frames: tolerant of slow software-GL CI runners, but a stopped loop gives 0
-      await p.waitForTimeout(3000);
-      const frames = (await p.evaluate(() => window.__testRaf)) - r0;
-      ok(frames >= 3, 'the game render loop keeps running (' + frames + ' frames in 3 s)');
+      // the loop must keep scheduling new frames: wait (generously, software-GL CI frames can take several
+      // seconds each) until 3 more frames were requested; a stopped loop never gets there and fails
+      const t0 = Date.now();
+      let frames = 0;
+      while (Date.now() - t0 < 90000) {
+        frames = (await p.evaluate(() => window.__testRaf)) - r0;
+        if (frames >= 3) break;
+        await p.waitForTimeout(250);
+      }
+      ok(
+        frames >= 3,
+        'the game render loop keeps running (' +
+          frames +
+          ' frames in ' +
+          ((Date.now() - t0) / 1000).toFixed(1) +
+          ' s)',
+      );
     }
     ok(
       errs.length === 0,
