@@ -9,7 +9,7 @@
     "build": "python3 src/build.py",
     "format": "prettier --write \"src/parts/*.js\" \"src/test*.js\"",
     "format:check": "prettier --check \"src/parts/*.js\" \"src/test*.js\"",
-    "test": "node src/test2.js && node src/test15.js && node src/test17.js"
+    "test": "node src/test2.js && node src/test15.js && node src/test17.js && node src/test_debug_gate.js"
   },
   "dependencies": {
     "three": "^0.160.0"

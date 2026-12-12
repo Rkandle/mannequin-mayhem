@@ -149,7 +149,7 @@ document.querySelectorAll('#tRetro button').forEach((b) =>
     SFX.ui();
   }),
 );
-// ---- v15 main menu: "press any key" gate, keyboard + mouse navigation, hover/select sounds ----
+// ---- main menu: "press any key" gate, keyboard + mouse navigation, hover/select sounds ----
 const MENU_TRACK = 7,
   mItems = [...document.querySelectorAll('#mItems .mi')];
 let menuReady = false,
@@ -282,7 +282,7 @@ addEventListener('keydown', (e) => {
 });
 // first interaction on the title screen starts the title track (browsers require a gesture before audio)
 applySettings(false);
-Object.assign(window.__game, {
+Object.assign(debugApi, {
   retroUniform: () => (matFinal ? matFinal.uniforms.uRetro.value : -1),
   COMBO,
   HS,
@@ -320,15 +320,16 @@ Object.assign(window.__game, {
   MENU_TRACK,
   LIGHTS,
 });
-Object.defineProperty(window.__game, 'menuReady', { get: () => menuReady });
-Object.defineProperty(window.__game, 'menuSel', { get: () => menuSel });
-Object.defineProperty(window.__game, 'menuBusy', { get: () => menuBusy });
-window.__game.normalFixes = fixSceneNormals(scene, wScene);
-window.__game.fixSceneNormals = () => fixSceneNormals(scene, wScene);
+Object.defineProperty(debugApi, 'menuReady', { get: () => menuReady });
+Object.defineProperty(debugApi, 'menuSel', { get: () => menuSel });
+Object.defineProperty(debugApi, 'menuBusy', { get: () => menuBusy });
+debugApi.normalFixes = fixSceneNormals(scene, wScene);
+debugApi.fixSceneNormals = () => fixSceneNormals(scene, wScene);
+if (DEBUG_MODE) window.__game = debugApi;
 $('loadMsg').textContent = 'Ready';
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     $('loading').classList.add('done');
-    window.__game.ready = true;
+    debugApi.ready = true;
   }),
 );

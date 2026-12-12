@@ -1,4 +1,4 @@
-// ================= v17 MALL PA ANNOUNCER (gameplay) =================
+// ================= MALL PA ANNOUNCER (gameplay) =================
 // The garbled ceiling-speaker "announcer" from the intro, now heard during play: a chime, then unintelligible formant-vowel speech with sibilant noise through a
 // band-limited PA bus (HP 420 / LP 3400), a short slap echo + reverb send, and a click-off. Each announcement is built from a seeded random script (syllables, pitch,
 // speaking rate, chime, voice colour) so no two sound alike. Routed through the SFX bus (so SFX volume and mute apply), ducks the music bus by ~3.5 dB while it plays

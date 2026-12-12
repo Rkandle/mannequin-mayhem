@@ -1,4 +1,4 @@
-// ================= v15 INTRO CINEMATIC: rendered live in the engine (no video). ~46 s, skippable, letterboxed, film grain =================
+// ================= INTRO CINEMATIC: rendered live in the engine (no video). ~46 s, skippable, letterboxed, film grain =================
 // Shot list (all camera moves are code-driven, lights/signs/mannequins are the real game objects):
 //  S1  0.4- 8.2  closing time: low lateral dolly past the lit shop windows, focus pull, mall muzak
 //  S2  8.2-12.6  tilt up to the ceiling lights while the PA chime + announcement play (synthesised)           --match cut on the light panels-->

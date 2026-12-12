@@ -8,7 +8,7 @@ const ok = (c, m) => {
 };
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html');
+const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?debug';
 (async () => {
   const b = await chromium.launch({
     executablePath: '/usr/bin/google-chrome',
@@ -310,7 +310,13 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html');
   });
   await p.waitForTimeout(700);
   await p.evaluate(() => document.getElementById('pRestartBtn').click());
-  await W(() => __game.state === 'playing' && __game.G.score === 0);
+  await W(
+    () =>
+      __game.state === 'playing' &&
+      __game.player.health === 100 &&
+      __game.G.score === 0 &&
+      __game.G.level === 1,
+  );
   ok(
     await p.evaluate(
       () =>
@@ -3069,11 +3075,11 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html');
     const aSrc = fs.existsSync(aPath) ? fs.readFileSync(aPath, 'utf8') : null;
     if (aSrc)
       ok(
-        crypto.createHash('md5').update(aSrc).digest('hex') === '15e6e10aa9b09aea405134110837aebf',
-        '04_audio.js is unchanged since the Prettier pass (md5 15e6e10a...; AST identical to v16)',
+        crypto.createHash('md5').update(aSrc).digest('hex') === '87db7a6a8a829c1cc42cdb24fc54fe58',
+        '04_audio.js logic is unchanged (md5 87db7a6a...; Prettier + comment-only edits, AST identical to v16)',
       );
     else ok(true, '04_audio.js source not in this checkout (embedded copy checked below)');
-    const html = fs.readFileSync(URL.replace('file://', ''), 'utf8');
+    const html = fs.readFileSync(URL.replace('file://', '').replace(/[?].*$/, ''), 'utf8');
     const embedded =
       html.includes('AUDIO: synthesized guns + Kavinsky-style outrun score') &&
       (!aSrc || html.includes(aSrc));

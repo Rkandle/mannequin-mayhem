@@ -13,7 +13,7 @@ const BOSS = {
   Z: 0,
   S: 2.6,
   HP: 4875,
-  /* v17k: was 6500, cut 25% */ NAME: 'THE COLOSSUS',
+  /* tuned down 25% from the original 6500 */ NAME: 'THE COLOSSUS',
   SUB: 'FLAGSHIP DISPLAY MODEL  ·  FOOD COURT ATRIUM',
   CINE: 7.2,
 };
@@ -85,8 +85,8 @@ function bossWarn(t) {
 // Height is 1.85 * S = 4.81 m, radius 0.3 * S = 0.78 m: the largest uniform scale that walks under F1 slabs (5.1 m) and the visible bridge fascia (4.85 m)
 // plus the F1→F2 escalator undersides (4.9 m). That opens the whole ground floor (wings, spine, court, under-bridge corridors). Overpasses stay off the graph;
 // the player and ordinary mannequins keep using NAVC / navPath unchanged. Upper floors: bossFitsLevel is ground-only (see comment on the helper).
-const BOSS_R = 0.3 * BOSS.S,
-  BOSS_H = 1.85 * BOSS.S,
+const BOSS_R = MANNEQUIN.BOSS_RADIUS * BOSS.S,
+  BOSS_H = MANNEQUIN.HEIGHT * BOSS.S,
   BOSS_NAV_R = BOSS_R + 0.35,
   BOSS_STEP = 0.85; // it steps over anything lower than 0.85 m (tables, chairs, benches); everything taller blocks it
 const BOSS_WALK = 3.3,
@@ -120,11 +120,9 @@ function bossBlockedAt(x, z, r) {
 const BN = {
   c: [0, 1, 2].map(() => new Uint8Array(NNX * NNZ)),
   e: [0, 1, 2].map(() => new Int8Array(NNX * NNZ * 8)),
-  g: new Float32Array(NNX * NNZ),
-  from: new Int32Array(NNX * NNZ),
-  mark: new Int32Array(NNX * NNZ),
-  stamp: 0,
 };
+const BOSS_NAV_SCRATCH = new NavScratch();
+const BOSS_NAV_MAX_ITERS = 9000;
 function bossNavFree(lv, ix, iz) {
   if (!bossFitsLevel(lv) || ix < 0 || iz < 0 || ix >= NNX || iz >= NNZ) return false;
   const k = iz * NNX + ix,
@@ -191,84 +189,19 @@ function bossNavPath(lv, ax, az, bx, bz) {
     gz0 = clamp(B[1], 0, NNZ - 1),
     gnear = bossNearest(lv, gx0, gz0, 3),
     goal = gnear ? gnear[1] * NNX + gnear[0] : -1;
-  const start = a[1] * NNX + a[0];
-  BN.stamp++;
-  const heap = [[0, start]];
-  BN.g[start] = 0;
-  BN.from[start] = -1;
-  BN.mark[start] = BN.stamp;
-  let found = false,
-    iters = 0,
-    bestK = start,
-    bestH = 1e9;
-  const push = (n) => {
-    heap.push(n);
-    let i = heap.length - 1;
-    while (i > 0) {
-      const p = (i - 1) >> 1;
-      if (heap[p][0] <= heap[i][0]) break;
-      [heap[p], heap[i]] = [heap[i], heap[p]];
-      i = p;
-    }
-  };
-  const pop = () => {
-    const t = heap[0],
-      l = heap.pop();
-    if (heap.length) {
-      heap[0] = l;
-      let i = 0;
-      for (;;) {
-        let m = i;
-        const c1 = 2 * i + 1,
-          c2 = c1 + 1;
-        if (c1 < heap.length && heap[c1][0] < heap[m][0]) m = c1;
-        if (c2 < heap.length && heap[c2][0] < heap[m][0]) m = c2;
-        if (m === i) break;
-        [heap[m], heap[i]] = [heap[i], heap[m]];
-        i = m;
-      }
-    }
-    return t;
-  };
-  while (heap.length && iters++ < 9000) {
-    const [, cur] = pop();
-    const cx = cur % NNX,
-      cz = (cur / NNX) | 0;
-    const hh = (cx - gx0) * (cx - gx0) + (cz - gz0) * (cz - gz0);
-    if (hh < bestH) {
-      bestH = hh;
-      bestK = cur;
-    }
-    if (cur === goal) {
-      found = true;
-      bestK = cur;
-      break;
-    }
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dz) continue;
-        const nx = cx + dx,
-          nz = cz + dz;
-        if (!bossNavFree(lv, nx, nz) || !bossNavEdge(lv, cx, cz, dx, dz)) continue;
-        if (dx && dz && (!bossNavFree(lv, cx + dx, cz) || !bossNavFree(lv, cx, cz + dz))) continue;
-        const k = nz * NNX + nx,
-          ng = BN.g[cur] + (dx && dz ? 1.414 : 1);
-        if (BN.mark[k] === BN.stamp && BN.g[k] <= ng) continue;
-        BN.mark[k] = BN.stamp;
-        BN.g[k] = ng;
-        BN.from[k] = cur;
-        const hx = Math.abs(nx - gx0),
-          hz = Math.abs(nz - gz0);
-        push([ng + (hx + hz) + (1.414 - 2) * Math.min(hx, hz), k]);
-      }
-  }
-  const out = [];
-  for (let k = bestK; k !== -1; k = BN.from[k])
-    out.push(
-      new V3(NX0 + ((k % NNX) + 0.5) * NAVS, FLOORS[lv], NZ0 + (((k / NNX) | 0) + 0.5) * NAVS),
-    );
-  out.reverse();
-  out.reached = found;
+  const res = gridAStar(
+    BOSS_NAV_SCRATCH,
+    a[1] * NNX + a[0],
+    goal,
+    gx0,
+    gz0,
+    (ix, iz) => bossNavFree(lv, ix, iz),
+    (cx, cz, dx, dz) => bossNavEdge(lv, cx, cz, dx, dz),
+    BOSS_NAV_MAX_ITERS,
+    true,
+  );
+  const out = tracePath(BOSS_NAV_SCRATCH, lv, res.end);
+  out.reached = res.found;
   return out;
 }
 function bossLineFree(x0, z0, x1, z1, r) {
@@ -294,8 +227,8 @@ class Boss extends Mannequin {
       facing: -Math.PI / 2,
     });
     this.boss = true;
-    this.r = 0.3 * BOSS.S;
-    this.h = 1.85 * BOSS.S;
+    this.r = MANNEQUIN.BOSS_RADIUS * BOSS.S;
+    this.h = MANNEQUIN.HEIGHT * BOSS.S;
     this.state = 'intro';
     this.ph = 1;
     this.act = null;
@@ -904,8 +837,8 @@ class Boss extends Mannequin {
     if (this.state === 'march') {
       if (this.scale !== BOSS_TRAILER_S) {
         this.scale = BOSS_TRAILER_S;
-        this.r = 0.3 * BOSS_TRAILER_S;
-        this.h = 1.85 * BOSS_TRAILER_S;
+        this.r = MANNEQUIN.BOSS_RADIUS * BOSS_TRAILER_S;
+        this.h = MANNEQUIN.HEIGHT * BOSS_TRAILER_S;
       }
       unstickBoss(this);
     } else if (this.state === 'fight') this.nudgeOut(dt);
@@ -1539,7 +1472,7 @@ function updateBossFight(dt) {
     if (h) h.classList.remove('show');
   }
 }
-// v17k: ending cinematic. Starts the moment the Colossus is beaten: the camera frames it as it cracks apart (dying, 2.4 s),
+// Ending cinematic. Starts the moment the Colossus is beaten: the camera frames it as it cracks apart (dying, 2.4 s),
 // it shatters into neon shards (no gore), two more shard bursts ring out, then the victory banners. Skippable like the intro.
 function bossEnding(dt) {
   const E = G.ending;

@@ -5,7 +5,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lerp = (a, b, t) => a + (b - a) * t;
 const $ = (id) => document.getElementById(id);
-// v17n: degenerate triangles left some merged weapon / glove vertices with zero-length normals. three's lit shaders do
+// World gravity in m/s^2: pulls the player, the mannequins and anything else that falls.
+const GRAVITY = 18;
+// Degenerate triangles left some merged weapon / glove vertices with zero-length normals. three's lit shaders do
 // normalize(vNormal), which is NaN for a zero vector on Metal / ANGLE GPUs (SwiftShader quietly returns 0). Repair any zero or
 // non-finite normal with an outward fallback so no lit mesh can feed NaN into the HDR target.
 function fixNormals(geo) {
@@ -139,7 +141,7 @@ wScene.add(wFlash);
 const POST = { ok: false, on: false, bloom: true, quality: 0 };
 let rtScene, rtB1, rtB2, quadScene, quad, quadCam, matBright, matBlur, matFinal;
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
-// v17n: every post pass sanitises its inputs (NaN / Inf / negative -> 0, HDR capped below the half-float max of 65504) so a single
+// Every post pass sanitises its inputs (NaN / Inf / negative -> 0, HDR capped below the half-float max of 65504) so a single
 // bad pixel can never be smeared by the bloom blur into pixelated black blocks on Metal / ANGLE / Firefox / Safari GPUs.
 const GLSL_SAN =
   'vec3 san(vec3 c){ float s=c.r+c.g+c.b; if(!(s>=0.0) || !(s<1.5e5) || !(c.r>=0.0) || !(c.g>=0.0) || !(c.b>=0.0)) return vec3(0.); return min(c,vec3(6e4)); }';
@@ -157,7 +159,7 @@ vec3 aces(vec3 c){ const mat3 I=mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,
  const mat3 O=mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602));
  c*=1./0.6; c=I*c; c=RRT(c); c=O*c; return clamp(c,0.,1.); }
 void main(){
- vec2 uv=vUv; vec2 cc=uv-.5; uv=.5+cc*(1.+uRetro*.07*dot(cc,cc));   // v17 retro: slight CRT barrel
+ vec2 uv=vUv; vec2 cc=uv-.5; uv=.5+cc*(1.+uRetro*.07*dot(cc,cc));   // retro filter: slight CRT barrel
  vec2 d=uv-.5; float r2=dot(d,d); vec2 off=d*r2*uCA;
  float jit=uRetro*(hash(vec2(floor(uv.y*180.),floor(uTime*24.)))-.5)*.0016; vec2 bl=vec2(uRetro*.0028+jit,0.);   // VHS chroma bleed + line jitter
  vec3 c=san(vec3(texture2D(tScene,uv+off+bl).r,texture2D(tScene,uv+vec2(jit,0.)).g,texture2D(tScene,uv-off-bl).b));

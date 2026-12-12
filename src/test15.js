@@ -8,7 +8,7 @@ const ok = (c, m) => {
 };
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html');
+const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?debug';
 (async () => {
   const b = await chromium.launch({
     executablePath: '/usr/bin/google-chrome',
@@ -434,6 +434,9 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html');
       ov: document.getElementById('intro').classList.contains('on'),
     }));
     await p.waitForTimeout(700);
+    await W(() => !document.getElementById('intro').classList.contains('on'), null, 3000).catch(
+      () => {},
+    );
     const k2 = await p.evaluate(() => ({
       ov: document.getElementById('intro').classList.contains('on'),
       signs: __game.INTRO.signs.length,

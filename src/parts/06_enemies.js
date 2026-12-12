@@ -170,90 +170,162 @@ function navNearest(lv, ix, iz) {
       }
   return null;
 }
-const _g = new Float32Array(NNX * NNZ),
-  _from = new Int32Array(NNX * NNZ),
-  _mark = new Int32Array(NNX * NNZ);
-let _stamp = 0;
+// ---- grid A* shared by the mannequin navigator (navPath) and the boss navigator (bossNavPath) ----
+// A binary min-heap of (priority, cell) pairs packed into two parallel typed arrays, so queueing a node never allocates.
+class NavHeap {
+  constructor(capacity = 2048) {
+    this.prio = new Float64Array(capacity);
+    this.cell = new Int32Array(capacity);
+    this.size = 0;
+  }
+  clear() {
+    this.size = 0;
+  }
+  grow() {
+    const prio = new Float64Array(this.prio.length * 2),
+      cell = new Int32Array(this.cell.length * 2);
+    prio.set(this.prio);
+    cell.set(this.cell);
+    this.prio = prio;
+    this.cell = cell;
+  }
+  push(prio, cell) {
+    if (this.size === this.prio.length) this.grow();
+    let i = this.size++;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.prio[parent] <= prio) break;
+      this.prio[i] = this.prio[parent];
+      this.cell[i] = this.cell[parent];
+      i = parent;
+    }
+    this.prio[i] = prio;
+    this.cell[i] = cell;
+  }
+  // removes the lowest-priority entry and returns its cell
+  pop() {
+    const top = this.cell[0],
+      n = --this.size;
+    if (n > 0) {
+      const prio = this.prio[n],
+        cell = this.cell[n];
+      let i = 0;
+      for (;;) {
+        let m = i,
+          mp = prio;
+        const c1 = 2 * i + 1,
+          c2 = c1 + 1;
+        if (c1 < n && this.prio[c1] < mp) {
+          m = c1;
+          mp = this.prio[c1];
+        }
+        if (c2 < n && this.prio[c2] < mp) m = c2;
+        if (m === i) break;
+        this.prio[i] = this.prio[m];
+        this.cell[i] = this.cell[m];
+        i = m;
+      }
+      this.prio[i] = prio;
+      this.cell[i] = cell;
+    }
+    return top;
+  }
+}
+// Per-search working memory for one nav grid. 'mark' holds the stamp of the search that last touched a cell, so nothing needs clearing between searches.
+class NavScratch {
+  constructor() {
+    this.g = new Float32Array(NNX * NNZ); // cost so far
+    this.from = new Int32Array(NNX * NNZ); // previous cell on the best known route (-1 at the start)
+    this.mark = new Int32Array(NNX * NNZ);
+    this.stamp = 0;
+    this.heap = new NavHeap();
+  }
+}
+const NAV_SCRATCH = new NavScratch();
+const NAV_MAX_ITERS = 30000;
+const NAV_DIAGONAL_COST = 1.414;
+// 8-connected A* over the nav grid. Cells are indexed iz * NNX + ix.
+//   walkable(ix, iz)         -> may a body stand in this cell?
+//   edgeFree(cx, cz, dx, dz) -> may it step from cell (cx, cz) by (dx, dz)?
+// The search ends at cell 'goal' (-1 = never). The heuristic aims at cell (tx, tz). With 'trackClosest' it also remembers the visited cell
+// nearest (tx, tz). Returns { found, end }: 'end' is the goal when found, else that closest cell (or the start when not tracking).
+function gridAStar(S, start, goal, tx, tz, walkable, edgeFree, maxIters, trackClosest) {
+  const { g, from, mark, heap } = S,
+    stamp = ++S.stamp;
+  heap.clear();
+  heap.push(0, start);
+  g[start] = 0;
+  from[start] = -1;
+  mark[start] = stamp;
+  let found = false,
+    iters = 0,
+    end = start,
+    endDist = 1e9;
+  while (heap.size && iters++ < maxIters) {
+    const cur = heap.pop(),
+      cx = cur % NNX,
+      cz = (cur / NNX) | 0;
+    if (trackClosest) {
+      const d = (cx - tx) * (cx - tx) + (cz - tz) * (cz - tz);
+      if (d < endDist) {
+        endDist = d;
+        end = cur;
+      }
+    }
+    if (cur === goal) {
+      found = true;
+      end = cur;
+      break;
+    }
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue;
+        const nx = cx + dx,
+          nz = cz + dz;
+        if (!walkable(nx, nz) || !edgeFree(cx, cz, dx, dz)) continue;
+        if (dx && dz && (!walkable(cx + dx, cz) || !walkable(cx, cz + dz))) continue; // no cutting corners
+        const k = nz * NNX + nx,
+          ng = g[cur] + (dx && dz ? NAV_DIAGONAL_COST : 1);
+        if (mark[k] === stamp && g[k] <= ng) continue;
+        mark[k] = stamp;
+        g[k] = ng;
+        from[k] = cur;
+        const hx = Math.abs(nx - tx),
+          hz = Math.abs(nz - tz);
+        heap.push(ng + (hx + hz) + (NAV_DIAGONAL_COST - 2) * Math.min(hx, hz), k);
+      }
+  }
+  return { found, end };
+}
+// walks the 'from' links back from cell 'end' and returns the route as world-space nodes (y = floor height of level lv), start first
+function tracePath(S, lv, end) {
+  const out = [];
+  for (let k = end; k !== -1; k = S.from[k])
+    out.push(
+      new V3(NX0 + ((k % NNX) + 0.5) * NAVS, FLOORS[lv], NZ0 + (((k / NNX) | 0) + 0.5) * NAVS),
+    );
+  out.reverse();
+  return out;
+}
 function navPath(lv, ax, az, bx, bz) {
   let a = navCell(ax, az),
     b = navCell(bx, bz);
   a = navNearest(lv, a[0], a[1]);
   b = navNearest(lv, b[0], b[1]);
   if (!a || !b) return null;
-  const start = a[1] * NNX + a[0],
-    goal = b[1] * NNX + b[0];
-  _stamp++;
-  const heap = [[0, start]];
-  _g[start] = 0;
-  _from[start] = -1;
-  _mark[start] = _stamp;
-  const push = (n) => {
-    heap.push(n);
-    let i = heap.length - 1;
-    while (i > 0) {
-      const p = (i - 1) >> 1;
-      if (heap[p][0] <= heap[i][0]) break;
-      [heap[p], heap[i]] = [heap[i], heap[p]];
-      i = p;
-    }
-  };
-  const pop = () => {
-    const t = heap[0],
-      l = heap.pop();
-    if (heap.length) {
-      heap[0] = l;
-      let i = 0;
-      for (;;) {
-        let m = i;
-        const c1 = 2 * i + 1,
-          c2 = c1 + 1;
-        if (c1 < heap.length && heap[c1][0] < heap[m][0]) m = c1;
-        if (c2 < heap.length && heap[c2][0] < heap[m][0]) m = c2;
-        if (m === i) break;
-        [heap[m], heap[i]] = [heap[i], heap[m]];
-        i = m;
-      }
-    }
-    return t;
-  };
-  const gx = b[0],
-    gz = b[1];
-  let found = false,
-    iters = 0;
-  while (heap.length && iters++ < 30000) {
-    const [, cur] = pop();
-    if (cur === goal) {
-      found = true;
-      break;
-    }
-    const cx = cur % NNX,
-      cz = (cur / NNX) | 0;
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dz) continue;
-        const nx = cx + dx,
-          nz = cz + dz;
-        if (!navFree(lv, nx, nz) || !navEdge(lv, cx, cz, dx, dz)) continue;
-        if (dx && dz && (!navFree(lv, cx + dx, cz) || !navFree(lv, cx, cz + dz))) continue;
-        const k = nz * NNX + nx,
-          ng = _g[cur] + (dx && dz ? 1.414 : 1);
-        if (_mark[k] === _stamp && _g[k] <= ng) continue;
-        _mark[k] = _stamp;
-        _g[k] = ng;
-        _from[k] = cur;
-        const hx = Math.abs(nx - gx),
-          hz = Math.abs(nz - gz);
-        push([ng + (hx + hz) + (1.414 - 2) * Math.min(hx, hz), k]);
-      }
-  }
-  if (!found) return null;
-  const out = [];
-  for (let k = goal; k !== -1; k = _from[k])
-    out.push(
-      new V3(NX0 + ((k % NNX) + 0.5) * NAVS, FLOORS[lv], NZ0 + (((k / NNX) | 0) + 0.5) * NAVS),
+  const goal = b[1] * NNX + b[0],
+    res = gridAStar(
+      NAV_SCRATCH,
+      a[1] * NNX + a[0],
+      goal,
+      b[0],
+      b[1],
+      (ix, iz) => navFree(lv, ix, iz),
+      (cx, cz, dx, dz) => navEdge(lv, cx, cz, dx, dz),
+      NAV_MAX_ITERS,
+      false,
     );
-  out.reverse();
-  return out;
+  return res.found ? tracePath(NAV_SCRATCH, lv, goal) : null;
 }
 function lineFree(x0, z0, x1, z1, y, r) {
   const d = Math.hypot(x1 - x0, z1 - z0),
@@ -264,13 +336,32 @@ function lineFree(x0, z0, x1, z1, y, r) {
   }
   return true;
 }
+// Mannequin body and behaviour tuning (metres, seconds, m/s unless noted).
+const MANNEQUIN = {
+  RADIUS: 0.36, // collision cylinder radius at scale 1
+  HEIGHT: 1.85, // collision cylinder height at scale 1
+  BOSS_RADIUS: 0.3, // the Colossus is built slimmer than an ordinary mannequin
+  WAKE_TIME: 0.55, // seconds of 'waking' twitching before the hunt starts
+  IDLE_DAMP: 0.8, // per-frame horizontal velocity damping while frozen or waking
+  KNOCK_PUSH: 4, // horizontal shove from a knock-back
+  KNOCK_POP: 2.5, // upward hop from a knock-back
+  KNOCK_DAMP: 3, // horizontal velocity decay rate (1/s) while knocked back
+  KNOCK_RISE_AT: 0.55, // below this much knock time left the mannequin gets back up
+  KNOCK_TILT: 1.5, // how far (rad) it topples while knocked down
+  CHARGE_RANGE: 9, // closer than this (and roughly level) it sprints straight at the player
+  FAR_RANGE: 22, // farther than this it also runs, to catch up
+  STOP_RANGE: 0.95, // it stops walking when this close to the player
+  MELEE_RANGE: 1.4,
+  MELEE_COOLDOWN: 1.05,
+  MELEE_WINDUP: 0.35, // length of the swing animation
+};
 class Mannequin {
   constructor(x, y, z, o) {
     this.pos = new V3(x, y, z);
     this.vel = new V3();
     this.scale = o.scale;
-    this.r = 0.36 * o.scale;
-    this.h = 1.85 * o.scale;
+    this.r = MANNEQUIN.RADIUS * o.scale;
+    this.h = MANNEQUIN.HEIGHT * o.scale;
     this.onGround = true;
     this.hp = this.maxHp = o.hp;
     this.walk = o.walk;
@@ -509,7 +600,7 @@ class Mannequin {
   wake() {
     if (this.state !== 'frozen') return;
     this.state = 'waking';
-    this.wakeT = 0.55;
+    this.wakeT = MANNEQUIN.WAKE_TIME;
     SFX.creak(clamp(1 - this.pos.distanceTo(player.pos) / 30, 0, 1));
   }
   hit(dmg, head, dir, imp = 1) {
@@ -528,9 +619,9 @@ class Mannequin {
     this.knockT = t;
     this.knockMax = t;
     this.state = this.state === 'frozen' ? 'hunt' : this.state;
-    this.vel.x += dir.x * 4;
-    this.vel.z += dir.z * 4;
-    this.vel.y = 2.5;
+    this.vel.x += dir.x * MANNEQUIN.KNOCK_PUSH;
+    this.vel.z += dir.z * MANNEQUIN.KNOCK_PUSH;
+    this.vel.y = MANNEQUIN.KNOCK_POP;
     this.onGround = false;
     this.tiltDir = Math.random() < 0.5 ? -1 : 1;
   }
@@ -681,44 +772,60 @@ class Mannequin {
       dz = player.pos.z - this.pos.z,
       dist = Math.hypot(dx, dz),
       dy = player.pos.y - this.pos.y;
-    if (this.knockT > 0) {
-      this.knockT -= dt;
-      const up = this.knockT < 0.55,
-        target = up ? 0 : -1.5 * (this.tiltDir || 1);
-      this.tilt += (target - this.tilt) * Math.min(1, dt * (up ? 5 : 12));
-      this.vel.x *= Math.exp(-3 * dt);
-      this.vel.z *= Math.exp(-3 * dt);
-      this.vel.y -= 18 * dt;
-      moveEntity(this, dt);
-      this.sync();
-      if (this.knockT <= 0) this.tilt = 0;
-      return;
+    if (this.knockT > 0) this.updateKnockback(dt);
+    else if (this.state === 'frozen') this.updateFrozen(dt, dist, dy);
+    else if (this.state === 'waking') this.updateWaking(dt, dx, dz);
+    else this.updateHunt(dt, dx, dz, dist, dy);
+  }
+  // gravity plus collision-resolved movement
+  fallAndMove(dt) {
+    this.vel.y -= GRAVITY * dt;
+    moveEntity(this, dt);
+  }
+  // shared by the statue states (frozen / waking): bleed off sideways velocity, fall, move and refresh the mesh
+  standStill(dt) {
+    this.vel.x *= MANNEQUIN.IDLE_DAMP;
+    this.vel.z *= MANNEQUIN.IDLE_DAMP;
+    this.fallAndMove(dt);
+    this.sync();
+  }
+  updateKnockback(dt) {
+    this.knockT -= dt;
+    const up = this.knockT < MANNEQUIN.KNOCK_RISE_AT,
+      target = up ? 0 : -MANNEQUIN.KNOCK_TILT * (this.tiltDir || 1);
+    this.tilt += (target - this.tilt) * Math.min(1, dt * (up ? 5 : 12));
+    const damp = Math.exp(-MANNEQUIN.KNOCK_DAMP * dt);
+    this.vel.x *= damp;
+    this.vel.z *= damp;
+    this.fallAndMove(dt);
+    this.sync();
+    if (this.knockT <= 0) this.tilt = 0;
+  }
+  updateFrozen(dt, dist, dy) {
+    this.wakeTimer -= dt;
+    if (this.wakeTimer <= 0 || (dist < this.wakeDist && Math.abs(dy) < 3)) this.wake();
+    this.standStill(dt);
+  }
+  updateWaking(dt, dx, dz) {
+    this.wakeT -= dt;
+    this.facing = turnTo(this.facing, Math.atan2(dx, dz), dt * 7);
+    if (Math.random() < 0.3) {
+      this.P.head.rotation.z = rand(-0.5, 0.5);
+      this.P.torso.rotation.y = rand(-0.3, 0.3);
     }
-    if (this.state === 'frozen') {
-      this.wakeTimer -= dt;
-      if (this.wakeTimer <= 0 || (dist < this.wakeDist && Math.abs(dy) < 3)) this.wake();
-      this.vel.x *= 0.8;
-      this.vel.z *= 0.8;
-      this.vel.y -= 18 * dt;
-      moveEntity(this, dt);
-      this.sync();
-      return;
+    if (this.wakeT <= 0) this.state = 'hunt';
+    this.standStill(dt);
+  }
+  // hit the player when close enough and the swing is off cooldown
+  tryMelee(dx, dz, dist, dy) {
+    if (dist < MANNEQUIN.MELEE_RANGE && Math.abs(dy) < 1.3 && this.attackCd <= 0) {
+      this.attackCd = MANNEQUIN.MELEE_COOLDOWN;
+      this.attackT = MANNEQUIN.MELEE_WINDUP;
+      damagePlayer(this.dmg, dx / (dist || 1), dz / (dist || 1));
+      SFX.swing(1);
     }
-    if (this.state === 'waking') {
-      this.wakeT -= dt;
-      this.facing = turnTo(this.facing, Math.atan2(dx, dz), dt * 7);
-      if (Math.random() < 0.3) {
-        this.P.head.rotation.z = rand(-0.5, 0.5);
-        this.P.torso.rotation.y = rand(-0.3, 0.3);
-      }
-      if (this.wakeT <= 0) this.state = 'hunt';
-      this.vel.x *= 0.8;
-      this.vel.z *= 0.8;
-      this.vel.y -= 18 * dt;
-      moveEntity(this, dt);
-      this.sync();
-      return;
-    }
+  }
+  updateHunt(dt, dx, dz, dist, dy) {
     const tgt0 = this.pathTarget(),
       tgt = this.navGoal(tgt0, dt);
     let tx = tgt.x - this.pos.x,
@@ -743,19 +850,18 @@ class Mannequin {
     tz /= tl;
     const [sx, sz] = this.steer(tx, tz);
     const same = Math.abs(dy) < 2.2;
-    const charging = same && dist < 9 && Math.abs(dy) < 2.5;
-    const far = !charging && dist > 22,
+    const charging = same && dist < MANNEQUIN.CHARGE_RANGE && Math.abs(dy) < 2.5;
+    const far = !charging && dist > MANNEQUIN.FAR_RANGE,
       lurch = charging || far ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(this.phase * Math.PI));
     let spd =
       (charging ? this.run : far ? this.run * 0.95 : this.walk) *
       lurch *
       (this.attackT > 0 ? 0.3 : 1);
-    if (dist < 0.95 && Math.abs(dy) < 1.3) spd = 0;
+    if (dist < MANNEQUIN.STOP_RANGE && Math.abs(dy) < 1.3) spd = 0;
     const k = 1 - Math.exp(-7 * dt);
     this.vel.x += (sx * spd - this.vel.x) * k;
     this.vel.z += (sz * spd - this.vel.z) * k;
-    this.vel.y -= 18 * dt;
-    moveEntity(this, dt);
+    this.fallAndMove(dt);
     this.facing = turnTo(
       this.facing,
       charging && dist < 3 ? Math.atan2(dx, dz) : Math.atan2(sx, sz),
@@ -770,12 +876,7 @@ class Mannequin {
       this.lastPos.copy(this.pos);
       this.stuckT = 0;
     }
-    if (dist < 1.4 && Math.abs(dy) < 1.3 && this.attackCd <= 0) {
-      this.attackCd = 1.05;
-      this.attackT = 0.35;
-      damagePlayer(this.dmg, dx / (dist || 1), dz / (dist || 1));
-      SFX.swing(1);
-    }
+    this.tryMelee(dx, dz, dist, dy);
     const hs = Math.hypot(this.vel.x, this.vel.z);
     this.phase += dt * (0.6 + hs * 0.9);
     if (Math.floor(this.phase) !== this.lastStep) {
@@ -803,7 +904,7 @@ class Mannequin {
     P.head.rotation.z = this.headTilt;
     if (this.attackT > 0) {
       this.attackT -= dt;
-      const s = 1 - this.attackT / 0.35;
+      const s = 1 - this.attackT / MANNEQUIN.MELEE_WINDUP;
       P.rSh.rotation.x = -2.7 + s * 2.4;
       P.lSh.rotation.x = -1.5;
       P.rEl.rotation.x = -0.3;
@@ -825,7 +926,7 @@ class Mannequin {
     }
   }
 }
-// ---- GB-2: solid mannequins. Each live mannequin is a vertical cylinder (radius e.r, feet pos.y .. pos.y+h). ----
+// ---- Solid mannequins. Each live mannequin is a vertical cylinder (radius e.r, feet pos.y .. pos.y+h). ----
 // The player is pushed out along the contact normal (position correction) and the velocity component INTO the mannequin is removed,
 // so the remaining tangential velocity slides around it. Dead/shattered mannequins are removed from `enemies`, so they stop blocking.
 const MQ_SKIN = 0.004; // tiny extra gap so we end the frame just outside contact (no re-penetration jitter)

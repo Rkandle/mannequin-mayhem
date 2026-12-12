@@ -1,4 +1,4 @@
-// ================= v17j: MALL ENDS =================
+// ================= MALL ENDS =================
 // West end (opposite the food court): STARLIGHT CINEMA 8 on level 3 over two anchor department stores (levels 1-2).
 // East end (food court end): an anchor department store on every level. Each is a real walk-in room built
 // behind the end-wall line (x < WX0 / x > WX1), so every walkway in front stays exactly as it was.
@@ -1492,7 +1492,7 @@ function endTheater(room, inst, P) {
     eDeco(0.4, 0.3, 0.45, M.dark, px, cy + 0.15, 0.6);
   }
   planeAt(10, 1.56, C.menu, xo(7.97), y0 + 3.1, 0, ryM, 0, false);
-  // v17o: all eight auditorium doors in one row on the back wall, numbered 1..8 from the far RIGHT (-z, facing into the theater from the mall) to the far LEFT (+z)
+  // All eight auditorium doors in one row on the back wall, numbered 1..8 from the far RIGHT (-z, facing into the theater from the mall) to the far LEFT (+z)
   [-19.5, -15.5, -11.5, -7.5, 7.5, 11.5, 15.5, 19.5].forEach((z, i) => {
     const n = i + 1;
     planeAt(2.4, 2.6, C.door, xo(7.97), y0 + 1.3, z, ryM, 0, false);
@@ -1510,7 +1510,7 @@ function endTheater(room, inst, P) {
 const mn3 = Math.min,
   mx3 = Math.max;
 
-// ---------- v17o: wing anchor department stores (BELMONT & CO. north, GRAND MERCANTILE south): per-level high sign + lit glass display windows ----------
+// ---------- wing anchor department stores (BELMONT & CO. north, GRAND MERCANTILE south): per-level high sign + lit glass display windows ----------
 const WING_INST = { fig: [[], [], [], []], stack: [] }; // merged into the end-room instanced decor by endsBuild
 const WING_SUBS = [
   'FASHIONS \u00b7 BEAUTY \u00b7 GIFTS',
