@@ -12,7 +12,7 @@ function comboKill(pts) {
 }
 function saveBest() { if (G.score > HS.best) { HS.best = G.score; setBest(G.score); } }
 function polishReset() { COMBO.n = 0; COMBO.t = 0; COMBO.mult = 1; COMBO.best = 0; HS.best = getBest(); hideResults(); }
-// ---------- per-level results card (shown during the break after a level is cleared; Enter / A skips ahead) ----------
+// ---------- per-level results card (shown during the break after a level is cleared; Enter skips ahead) ----------
 const LVS = { lv: 0, t0: 0, shots: 0, hits: 0, kills: 0, score0: 0, combo: 0 }, RES = { on: false, lv: 0 };
 function levelStart(lv) { Object.assign(LVS, { lv, t0: G.played, shots: G.shots, hits: G.hits, kills: G.kills, score0: G.score, combo: 0 }); COMBO.best = 0; }
 const lvBest = () => { try { return JSON.parse(localStorage.getItem('mmneon_lvbest') || '{}') || {}; } catch (e) { return {}; } };
@@ -30,7 +30,7 @@ function updatePolishHUD(dt) {
   if (COMBO.t > 0) { COMBO.t -= dt; if (COMBO.t <= 0) { COMBO.t = 0; COMBO.n = 0; COMBO.mult = 1; } }
   const on = COMBO.n >= 2; $('combo').classList.toggle('on', on); if (on) { setText($('comboX'), 'cx', '\u00d7' + COMBO.mult); setText($('comboN'), 'cn', COMBO.n + ' combo'); $('comboBar').style.width = (100 * COMBO.t / COMBO_WIN).toFixed(1) + '%'; }
   const b = Math.max(HS.best, G.score), nb = G.score > HS.best && HS.best > 0; setText($('bestHud'), 'hb', (nb ? 'New best ' : 'Best ') + String(b).padStart(6, '0')); if (last.nb !== nb) { last.nb = nb; $('bestHud').classList.toggle('new', nb); }
-  if (RES.on) { const n = G.intermission > 0 ? Math.ceil(G.intermission) : G.bossPending > 0 ? Math.ceil(G.bossPending) : 0; setText($('resNext'), 'rn', RES.sub ? RES.sub + (n ? '  \u00b7  ' + n : '') : 'Next level in ' + n + '  \u00b7  Enter / A to continue');
+  if (RES.on) { const n = G.intermission > 0 ? Math.ceil(G.intermission) : G.bossPending > 0 ? Math.ceil(G.bossPending) : 0; setText($('resNext'), 'rn', RES.sub ? RES.sub + (n ? '  \u00b7  ' + n : '') : 'Next level in ' + n + '  \u00b7  Enter to continue');
     if ((G.intermission <= 0 && G.bossPending <= 0) || G.boss) hideResults(); }
 }
 // ---------- gamepad (standard mapping): sticks move / look, triggers fire / aim, buttons jump / reload / switch / pause; menus are navigable ----------
@@ -77,6 +77,7 @@ function padUpdate(dt) {
       if (!menuReady) { if (A_ || B_ || START) unlockMenu(); }
       else { if (ny) menuSelect(menuSel + ny, true); if (A_ || START) menuAct(mItems[menuSel].dataset.act); } }
     else if (state === 'intro' && (A_ || START)) skipIntro();
+    else if (state === 'playing' && G.ending && (A_ || START)) skipEnding();
   }
   PAD.prev = gp.buttons.map((b, i) => B(i));
 }

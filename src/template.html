@@ -31,7 +31,9 @@ button{font-family:inherit}
 .screen .in{transform:translateY(16px);opacity:.0;transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .6s ease}
 .screen.show .in{transform:none;opacity:1}
 .screen.show .in.d2{transition-delay:.08s}
-.screen.center{align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(26,10,52,.72),rgba(8,3,18,.94))}
+.screen.center{align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(26,10,52,.72),rgba(8,3,18,.94));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px 0;box-sizing:border-box}
+/* v17o: safe centring - auto margins centre the panel when it fits and collapse to 0 when it does not, so the top (heading) and bottom (Back) are always reachable by scrolling */
+.screen.center>.panelc{margin:auto;flex:none}
 #title{align-items:center;justify-content:space-between;gap:4vw;padding:0 6vw;background:linear-gradient(90deg,rgba(11,4,26,.94) 0%,rgba(11,4,26,.74) 40%,rgba(11,4,26,.2) 100%)}
 .tcol{max-width:620px;flex:0 1 auto;min-width:0}
 .eyebrow{font-size:12px;font-weight:600;letter-spacing:6px;text-transform:uppercase;color:var(--cyan);text-shadow:0 0 10px rgba(63,240,255,.55);margin-bottom:16px}

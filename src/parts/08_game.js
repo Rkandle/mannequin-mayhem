@@ -245,7 +245,7 @@ function startWave(n, opt) {
   const disp = Math.min(4 + n, 12); for (let i = 0; i < disp && G.toSpawn > 0; i++) if (spawnEnemy(true)) G.toSpawn--;
   const L = LEVELS[lv];
   if (n > 1 && !keepAmmo) { spawnPickup('health'); if (n % 2 === 0) spawnPickup('health'); spawnPickup('ammo'); spawnPickup('ammo'); for (const w of WDEF) w.st.res = Math.min(w.resMax, w.st.res + Math.ceil(w.resMax * 0.1)); }
-  if (newLevel) { levelStart(lv); if (!keepAmmo) snapshotLevel(false); banner('LEVEL ' + lv, L.name.toUpperCase() + '  ·  ' + (lv === 5 ? 'FINAL LEVEL' : 'LEVEL ' + lv + ' OF 5')); playTrack(lv); setTimeout(() => { if (state === 'playing') toast('♪ NOW PLAYING  ·  ' + TRACKS[lv].name.toUpperCase()); }, 1600); }
+  if (newLevel) { levelStart(lv); if (!keepAmmo) snapshotLevel(false); banner('LEVEL ' + lv, L.name.toUpperCase() + '  ·  ' + (lv === 5 ? 'FINAL LEVEL' : 'LEVEL ' + lv + ' OF 5')); playTrack(lv); paLevelStart(); setTimeout(() => { if (state === 'playing') toast('♪ NOW PLAYING  ·  ' + TRACKS[lv].name.toUpperCase()); }, 1600); }
   else banner('WAVE ' + n, L.name.toUpperCase() + '  ·  ' + pick(['CONTACTS INBOUND', 'HOLD THE ATRIUM', 'STAY MOBILE', 'ALL UNITS ACTIVE', 'MAINTAIN FIRE', 'SECURE THE CONCOURSE']));
   SFX.wave();
 }
@@ -257,7 +257,7 @@ function updateWaves(dt) {
   G.spawnT -= dt; const maxAlive = Math.min(8 + G.wave * 2, 26);
   if (G.toSpawn > 0 && enemies.length < maxAlive && G.spawnT <= 0) { if (spawnEnemy(false)) G.toSpawn--; G.spawnT = Math.max(0.6, 2.4 - G.wave * 0.15); }
   if (G.toSpawn <= 0 && enemies.length === 0 && G.wave >= FINAL_WAVE) { G.bossPending = 6; G.score += 250 * G.wave; showResults(G.level, 'Something huge is waking up in the food court'); SFX.pickup(); return; }
-  if (G.toSpawn <= 0 && enemies.length === 0) { G.intermission = 7; const bonus = 250 * G.wave; G.score += bonus; if (levelOf(G.wave + 1) !== G.level) { G.intermission = 10; showResults(G.level); } else banner('WAVE ' + G.wave + ' CLEARED', '+' + bonus + ' BONUS  ·  NEXT WAVE IN 7'); SFX.pickup(); }
+  if (G.toSpawn <= 0 && enemies.length === 0) { G.intermission = 7; const bonus = 250 * G.wave; G.score += bonus; if (levelOf(G.wave + 1) !== G.level) { G.intermission = 10; showResults(G.level); } else { banner('WAVE ' + G.wave + ' CLEARED', '+' + bonus + ' BONUS  ·  NEXT WAVE IN 7'); paWaveCleared(); } SFX.pickup(); }
 }
 function clearWorld() {
   for (const e of enemies) { scene.remove(e.root); for (const m of e.mats) m.dispose(); } enemies.length = 0;
@@ -269,7 +269,7 @@ function resetGame() {
   for (const w of WDEF) { w.st.mag = w.mag; w.st.res = w.res0; }
   Object.assign(gun, { idx: 0, fireCd: 0, kick: 0, bloom: 0, ads: 0, flashT: 0, recoil: 0, sprint: 0, reloading: false, sw: null, swapK: 0, queued: false, sinceShot: 9, heat: 0 }); showVM(); updateWeaponList();
   Object.assign(G, { wave: 0, level: 0, score: 0, kills: 0, toSpawn: 0, spawnT: 0, intermission: 0, startDelay: 1.5, shots: 0, hits: 0, heads: 0, played: 0, boss: false, bossPending: 0, bossDefeated: false, cine: null, ending: null, won: false, levelSnap: null });
-  boss = null; clearBossFx(); $('hud').classList.remove('cine'); for (const id of ['bossHud', 'bossCard']) { const el = $(id); if (el) el.classList.remove('show'); } A.intensity = 0; polishReset(); levelStart(1);
+  paReset(); boss = null; clearBossFx(); $('hud').classList.remove('cine'); for (const id of ['bossHud', 'bossCard']) { const el = $(id); if (el) el.classList.remove('show'); } A.intensity = 0; polishReset(); levelStart(1);
   spawnPickup('health', -56, 0, 4); spawnPickup('ammo', -66, 0, -6); banner('GET READY', 'STARLIGHT GALLERIA  ·  AFTER HOURS'); mouseDown = false; adsHeld = false;
 }
 function snapshotLevel(bossFight) {
@@ -295,7 +295,7 @@ function restoreSnap(s) {
   mouseDown = false; adsHeld = false; for (const k in keys) keys[k] = false; polishReset();
 }
 function cleanFightState() {
-  clearWorld(); clearBossFx(); boss = null;
+  paReset(); clearWorld(); clearBossFx(); boss = null;
   G.cine = null; G.ending = null; G.won = false; G.boss = false; G.bossPending = 0; G.bossDefeated = false; G.toSpawn = 0; G.spawnT = 0; G.intermission = 0; G.startDelay = 0;
   $('hud').classList.remove('cine'); SCOPE_EL.style.display = 'none';
   for (const id of ['bossHud', 'bossCard']) { const el = $(id); if (el) el.classList.remove('show'); }
@@ -401,15 +401,16 @@ function updateHUD(dt) {
 // ================= MINIMAP =================
 const MM = { c: $('mmc'), R: 120, RANGE: 50, PPU: 3 }; MM.ctx = MM.c.getContext('2d');
 MM.floorMap = (fl) => {
-  const X0 = -118, Z0 = -130, W = 276, H = 260, [c, g] = mkc(W * MM.PPU, H * MM.PPU); MM.X0 = X0; MM.Z0 = Z0; MM.W = W; MM.H = H;
+  const X0 = -126, Z0 = -130, W = 292, H = 260, [c, g] = mkc(W * MM.PPU, H * MM.PPU); MM.X0 = X0; MM.Z0 = Z0; MM.W = W; MM.H = H;
   const rect = (x0, x1, z0, z1, fill) => { g.fillStyle = fill; g.fillRect((x0 - X0) * MM.PPU, (z0 - Z0) * MM.PPU, (x1 - x0) * MM.PPU, (z1 - z0) * MM.PPU); };
   const fy = FLOORS[fl];
-  if (fl === 0) { rect(WX0, FC_X, -WZ, WZ, 'rgba(150,160,150,0.20)'); rect(FC_X, WX1, -WZ, WZ, 'rgba(160,150,130,0.22)'); for (const w of WINGS) rect(w.c - WHW, w.c + WHW, Math.min(w.s * WZ, w.s * WZ1), Math.max(w.s * WZ, w.s * WZ1), 'rgba(150,160,170,0.20)'); }
+  if (fl === 0) { rect(WX0, FC_X, -WZ, WZ, 'rgba(150,160,150,0.20)'); rect(FC_X, WX1, -WZ, WZ, 'rgba(160,150,130,0.22)'); for (const w of WINGS) rect(w.c - WHW, w.c + WHW, Math.min(w.s * WZ, w.s * WZ1), Math.max(w.s * WZ, w.s * WZ1), 'rgba(150,160,170,0.20)'); for (const r of ENDS.rooms) if (r.fl === 0) rect(r.x0, r.x1, r.z0, r.z1, 'rgba(170,160,180,0.24)'); }
   else { rect(WX0, WX1, VZ, WZ, 'rgba(210,220,210,0.16)'); rect(WX0, WX1, -WZ, -VZ, 'rgba(210,220,210,0.16)'); rect(WX0, VX0, -VZ, VZ, 'rgba(210,220,210,0.16)'); rect(VX1, WX1, -VZ, VZ, 'rgba(210,220,210,0.16)'); for (const b of BRIDGES[fl] || []) rect(b[0], b[0] + 6, -VZ, VZ, 'rgba(210,220,210,0.16)'); for (const w of WINGS) { const a = Math.min(w.s * WZ, w.s * WZE), b = Math.max(w.s * WZ, w.s * WZE), e0 = Math.min(w.s * WZE, w.s * WZ1), e1 = Math.max(w.s * WZE, w.s * WZ1); rect(w.c - WHW, w.c - WVH, a, b, 'rgba(210,220,210,0.16)'); rect(w.c + WVH, w.c + WHW, a, b, 'rgba(210,220,210,0.16)'); rect(w.c - WHW, w.c + WHW, e0, e1, 'rgba(210,220,210,0.16)'); } }
   for (const s of solids) { const h = s.maxY - s.minY; if (s.maxY < fy - 0.6 + 0.01 && fl > 0) continue; if (s.minY > fy + 2.4 || s.maxY < fy + 0.4 || s.maxY - s.minY < 0.3) continue;
     if (s.ramp) rect(s.minX, s.maxX, s.minZ, s.maxZ, 'rgba(214,190,120,0.35)'); else if (h > 2.2 && s.minY <= fy + 0.3) rect(s.minX, s.maxX, s.minZ, s.maxZ, h > 8 ? 'rgba(235,238,230,0.9)' : 'rgba(190,200,190,0.55)'); else if (s.minY <= fy + 0.3 && h > 0.2) rect(s.minX, s.maxX, s.minZ, s.maxZ, 'rgba(160,175,165,0.5)'); }
   g.fillStyle = 'rgba(230,230,220,0.8)'; g.font = 'bold 20px Arial Narrow, Arial'; g.textAlign = 'center';
-  if (fl === 0) { g.fillText('FOOD COURT', (CAR_X - X0) * MM.PPU, (-24 - Z0) * MM.PPU); g.fillText('ANCHOR', (-96 - X0) * MM.PPU, (-14 - Z0) * MM.PPU); g.fillText('ATRIUM', (FOUNT_X - X0) * MM.PPU, (-9 - Z0) * MM.PPU); for (const w of WINGS) g.fillText(w.anchor, (w.c - X0) * MM.PPU, (w.s * 118 - Z0) * MM.PPU); } else g.fillText('LEVEL ' + (fl + 1), (-90 - X0) * MM.PPU, (0 - Z0) * MM.PPU);
+  if (fl === 0) { g.fillText('FOOD COURT', (CAR_X - X0) * MM.PPU, (-24 - Z0) * MM.PPU);  g.fillText('ATRIUM', (FOUNT_X - X0) * MM.PPU, (-9 - Z0) * MM.PPU); for (const w of WINGS) g.fillText(w.anchor, (w.c - X0) * MM.PPU, (w.s * 118 - Z0) * MM.PPU); } else g.fillText('LEVEL ' + (fl + 1), (-86 - X0) * MM.PPU, (0 - Z0) * MM.PPU);
+  for (const r of ENDS.rooms) if (r.fl === fl) g.fillText(r.kind === 'cinema' ? 'CINEMA 8' : r.name, ((r.sd === 'W' ? -100 : 140) - X0) * MM.PPU, (-14 - Z0) * MM.PPU);
   return c;
 };
 MM.maps = [0, 1, 2].map(MM.floorMap); MM.map = MM.maps[0];
@@ -444,7 +445,7 @@ function frame() {
   if (state === 'playing' && !window.__noAutoQ && PREF.quality === 'auto') { qTimer += real; if (qTimer > 4) { qTimer = 0; if (emaDt > 1 / 22 && POST.quality < 3) applyQuality(POST.quality + 1); } }
 }
 function step(dt, noRender) {
-  G.time += dt; updateSpray(dt); updateMotes(dt, player.pos); if (carousel) carousel.rotation.y += dt * 0.25;
+  G.time += dt; paUpdate(dt); updateSpray(dt); updateMotes(dt, player.pos); updateVolumetrics(dt, G.time); if (carousel) carousel.rotation.y += dt * 0.25;
   if (state === 'playing') {
     G.played += dt; if (G.cine) bossCine(dt); else if (G.ending) bossEnding(dt); else { updatePlayer(dt); updateGun(dt); } if (G.cine || G.ending) { drawWeapon = false; SCOPE_EL.style.display = 'none'; }
     for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (!e.dead) e.update(dt); } separateMannequins(); if (!G.cine) collidePlayerMannequins();
@@ -470,7 +471,7 @@ function spawnTitleDisplay() {   // a few mannequins standing around the food-co
 spawnTitleDisplay();
 updateWeaponList(); camera.position.set(103, 11.6, 16); camera.lookAt(89, 3.3, -1.5); camera.fov = 58; camera.updateProjectionMatrix(); frame();
 // test / debug hooks
-window.__game = {
+window.__game = { VOL, BOSS_DEF: BOSS, skipEnding, GLOVES, MAP_STORES, ENDS, endsWallAudit, ATTR, END_NAMES, updateCarousel, FOUNT_X, WX0, WX1,
   startGame, pauseGame, resumeGame, restartLevel, snapshotLevel, get levelSnap() { return G.levelSnap; }, step, doRender, applyQuality, selectWeapon, startReload, explode, fire: () => fire(curW(), curW().st),
   get state() { return state; }, player, gun, enemies, G, keys, WDEF, solids, levelMeshes, nades, pickups, camera, scene, POST, A, renderer, LIGHTS, FIX, SFX,
   set manual(v) { manual = v; }, get manual() { return manual; }, requestRender() { renderReq = true; },
@@ -478,5 +479,5 @@ window.__game = {
   aimAt(x, y, z) { const dx = x - player.pos.x, dy = y - (player.pos.y + EYE), dz = z - player.pos.z; player.yaw = Math.atan2(-dx, -dz); player.pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
   rayLevel(a, b) { const d = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); raycaster.set(new V3(...a), d.normalize()); raycaster.far = L; const h = raycaster.intersectObjects(levelMeshes, false); return h.length ? h[0].distance : -1; },
   spawnAt(x, y, z, o) { const e = spawnEnemy(false, [x, y, z], o && o.type); if (e) { e.state = 'frozen'; e.wakeTimer = 1e9; e.wakeDist = 0; if (o && o.hp) e.hp = e.maxHp = o.hp; } return e; },
-  gameOver: () => gameOver(), victory, startWave, startBoss, get boss() { return boss; }, BOSS, BOSS_PH, BOSS_TRAILER_S, BOSS_WAVES, BOSS_MINION_CAP, bossFx, FINAL_WAVE, levelOf, LEVELS, SPAWNS, DISPLAY, TREES, TREE_R, TREE_H, TREE_CANOPY_R, TREE_CANOPY_Y, navPath, blocked, groundAt, FLOORS, START, CONNS, BRIDGES, WINGS, WING_DIM: { WHW, WVH, WZ, WZE, WZ1 }, get MERGE_STATS() { return MERGE_STATS; }, get DCULL() { return [DCULL.length, DCULL_N]; }, collidePlayerMannequins, PICK_SPOTS, WM, wScene, wCamera, vm, wFlash, drawW(v) { drawWeapon = v; }, RAILS, SLABS, SIGN_MESHES, auditSigns, CAR_X, CAR_R, bossPropHit, resolveBossMove, unstickBoss, isLargeBossProp, bossNavPath, bossBlockedAt, isOverpassCell, bossFitsLevel, BOSS_R, BOSS_H, BOSS_NAV_R, BOSS_WALK, pointInSolidProj, segmentSolidProj, RAIL_VIS_H, mmCanvas: MM.c, heavy() { return { solids: solids.length, meshes: levelMeshes.length, fix: FIX.length }; }
+  gameOver: () => gameOver(), victory, startWave, startBoss, get boss() { return boss; }, BOSS, BOSS_PH, BOSS_TRAILER_S, BOSS_WAVES, BOSS_MINION_CAP, bossFx, FINAL_WAVE, levelOf, LEVELS, SPAWNS, DISPLAY, TREES, TREE_TOPS, TREE_R, TREE_H, TREE_CANOPY_R, TREE_CANOPY_Y, KIOSKS, PHOTO_BOOTHS, DISPLAY_CAR, get PA() { return PA; }, playPA, stopPA, paScript, paUpdate, paWaveCleared, paLevelStart, paBoss, paQueue, navPath, blocked, groundAt, FLOORS, START, CONNS, BRIDGES, WINGS, WING_DIM: { WHW, WVH, WZ, WZE, WZ1 }, get MERGE_STATS() { return MERGE_STATS; }, get DCULL() { return [DCULL.length, DCULL_N]; }, collidePlayerMannequins, PICK_SPOTS, WM, wScene, wCamera, vm, wFlash, drawW(v) { drawWeapon = v; }, RAILS, SLABS, SIGN_MESHES, auditSigns, CAR_X, CAR_R, bossPropHit, resolveBossMove, unstickBoss, isLargeBossProp, bossNavPath, bossBlockedAt, isOverpassCell, bossFitsLevel, BOSS_R, BOSS_H, BOSS_NAV_R, BOSS_WALK, pointInSolidProj, segmentSolidProj, RAIL_VIS_H, mmCanvas: MM.c, heavy() { return { solids: solids.length, meshes: levelMeshes.length, fix: FIX.length }; }
 };

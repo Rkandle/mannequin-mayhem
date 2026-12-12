@@ -24,7 +24,7 @@ const WM = {
   rubber: std({ color: 0x151516, roughness: 0.95, envMapIntensity: 0.3 }),
   akwood: std({ map: woodTex('#9a4c1c', '70,25,8'), roughness: 0.5, envMapIntensity: 0.9 }), akwoodC: std({ map: woodTex('#9a4c1c', '70,25,8', true), roughness: 0.5, envMapIntensity: 0.9 }),
   walnut: std({ map: woodTex('#7a4824', '40,18,6'), roughness: 0.48, envMapIntensity: 0.9 }), walnutC: std({ map: woodTex('#7a4824', '40,18,6', true), roughness: 0.48, envMapIntensity: 0.9 }),
-  glove: std({ color: 0x101117, roughness: 0.7 }), sleeve: std({ color: 0x1e2434, roughness: 0.6, envMapIntensity: 0.8 }),
+  glove: std({ color: 0x0b0b0e, roughness: 0.42, metalness: 0.08 }), gloveKnuckle: std({ color: 0x16161b, roughness: 0.55, metalness: 0.05 }), gloveSeam: std({ color: 0x050506, roughness: 0.6 }), gloveStrap: std({ color: 0x1b1b21, roughness: 0.5 }), gloveSnap: std({ color: 0x8a8f99, roughness: 0.25, metalness: 0.9 }), sleeve: std({ color: 0x1e2434, roughness: 0.6, envMapIntensity: 0.8 }),
   lens: std({ color: 0x0c1a22, metalness: 0.9, roughness: 0.05, envMapIntensity: 1.6 }), brass: std({ color: 0xb28f40, metalness: 0.9, roughness: 0.34 }), shellRed: std({ color: 0x7a2a20, roughness: 0.6 })
 };
 // ---------- NEON EDITION: sleek sci-fi energy weapons: dark matte bodies, glowing coils / emitters / energy cells ----------
@@ -125,17 +125,123 @@ function GB(target) {
   };
 }
 const meshAt = (g, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
-const palmG = new THREE.BoxGeometry(0.052, 0.09, 0.085), fingG = new THREE.CapsuleGeometry(0.0115, 0.048, 3, 6), thumbG = new THREE.CapsuleGeometry(0.012, 0.04, 3, 6);
-function limb(g, a, b, r, mat) { const A = new V3(...a), B = new V3(...b), d = B.clone().sub(A), len = d.length(); const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.12, len, 10), mat); m.position.copy(A).add(B).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize()); g.add(m); return m; }
-function rightHand(g, x, y, z, rx = 0) {
-  const h = new THREE.Group(); h.position.set(x, y, z); h.rotation.x = rx; g.add(h);
-  meshAt(h, palmG, WM.glove, 0, 0, 0.04); for (let i = 0; i < 4; i++) meshAt(h, fingG, WM.glove, 0, 0.03 - i * 0.022, -0.026, 0, 0, Math.PI / 2).scale.set(1, 1, 1);
-  meshAt(h, thumbG, WM.glove, -0.03, 0.035, -0.005, 1.2, 0, 0.1); limb(g, [x + 0.02, y - 0.03, z + 0.09], [x + 0.14, y - 0.3, z + 0.55], 0.034, WM.sleeve);
+// v17l: sculpted smooth leather glove. Palm + cuff + sleeve are ONE continuous lofted surface; fingers/thumb are tapered tubes with hemispherical tips;
+// all vertices are shared/welded with smooth normals (flatShading off); procedural leather grain / bump / roughness / stitch maps.
+const GLOVES = [], GL_TAU = Math.PI * 2;
+const glRnd = (() => { let s = 0x1d2c3b4a; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296); })();   // private PRNG: leaves the game's RNG stream untouched
+function glBlob(g, W, H, x, y, r, rgb, a) { for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) { const cx = x + ox, cy = y + oy; if (cx + r < 0 || cx - r > W || cy + r < 0 || cy - r > H) continue; const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + rgb + ',0)'); g.fillStyle = gr; g.fillRect(cx - r, cy - r, r * 2, r * 2); } }
+function glTexSet(W, H, o) {
+  const [bc, bg] = mkc(W, H), [rc, rg] = mkc(W, H), [cc, cg] = o.color ? mkc(W, H) : [null, null];
+  bg.fillStyle = '#7a7a7a'; bg.fillRect(0, 0, W, H); rg.fillStyle = 'rgb(' + o.rough + ',' + o.rough + ',' + o.rough + ')'; rg.fillRect(0, 0, W, H); if (cg) { cg.fillStyle = o.color; cg.fillRect(0, 0, W, H); }
+  const n = Math.round(W * H / 24);
+  for (let i = 0; i < n; i++) { const x = glRnd() * W, y = glRnd() * H, r = 1.3 + glRnd() * 2.1, a = .14 + glRnd() * .22; glBlob(bg, W, H, x, y, r, '255,255,255', a); glBlob(rg, W, H, x, y, r, '24,24,24', a * .8); if (cg) glBlob(cg, W, H, x, y, r * 1.1, '74,76,92', a * .45); }
+  bg.strokeStyle = 'rgba(0,0,0,.15)'; bg.lineWidth = .8; for (let i = 0; i < n / 14; i++) { const x = 8 + glRnd() * (W - 16), y = 8 + glRnd() * (H - 16), a = glRnd() * 6.28, l = 3 + glRnd() * 6; bg.beginPath(); bg.moveTo(x, y); bg.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); bg.stroke(); }
+  if (o.extra) o.extra(bg, rg, cg);
+  return { bump: T(bc, false), rough: T(rc, false), color: cc ? T(cc, true) : null };
 }
-function leftHand(g, x, y, z) {
-  const h = new THREE.Group(); h.position.set(x, y, z); g.add(h);
-  meshAt(h, new THREE.BoxGeometry(0.065, 0.032, 0.09), WM.glove, 0, -0.035, 0); for (let i = 0; i < 4; i++) meshAt(h, fingG, WM.glove, 0.034, -0.01, -0.03 + i * 0.022, Math.PI / 2, 0, 0).rotation.set(0, 0, 0);
-  meshAt(h, thumbG, WM.glove, -0.034, -0.005, -0.02, 1.2, 0, -0.2); limb(g, [x - 0.01, y - 0.07, z + 0.06], [x - 0.15, y - 0.32, z + 0.55], 0.036, WM.sleeve);
+const GL_LEATHER = glTexSet(256, 256, { rough: 146, extra: bg => { bg.fillStyle = 'rgba(0,0,0,.55)'; bg.fillRect(0, 0, 2, 256); bg.fillRect(254, 0, 2, 256); bg.fillStyle = 'rgba(255,255,255,.7)'; for (let y = 2; y < 256; y += 12) { bg.fillRect(5, y, 2, 7); bg.fillRect(249, y, 2, 7); } } });
+const GL_CUFFT = glTexSet(512, 128, { rough: 150, color: '#101015', extra: (bg, rg, cg) => { for (const y of [16, 108]) { bg.fillStyle = 'rgba(0,0,0,.55)'; bg.fillRect(0, y + 5, 512, 1.6); for (let x = 0; x < 512; x += 8) { bg.fillStyle = 'rgba(255,255,255,.85)'; bg.fillRect(x, y, 5, 2.4); cg.fillStyle = 'rgba(128,134,158,.9)'; cg.fillRect(x, y, 5, 2.4); } } } });
+const GL_WEAVE = glTexSet(128, 128, { rough: 205, extra: bg => { for (let y = 0; y < 128; y += 4) for (let x = 0; x < 128; x += 4) { bg.fillStyle = ((x + y) / 4) % 2 ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.2)'; bg.fillRect(x, y, 3, 3); } } });
+const glPhys = o => new THREE.MeshPhysicalMaterial(Object.assign({ flatShading: false, side: THREE.FrontSide }, o));
+WM.glove = glPhys({ color: 0x0b0b0e, roughness: .95, roughnessMap: GL_LEATHER.rough, bumpMap: GL_LEATHER.bump, bumpScale: 1.3, metalness: .06, sheen: 1, sheenColor: new THREE.Color(0x4a5068), sheenRoughness: .42, clearcoat: .2, clearcoatRoughness: .5, envMapIntensity: 1.8 });
+WM.gloveCuff = glPhys({ color: 0xffffff, map: GL_CUFFT.color, roughness: .95, roughnessMap: GL_CUFFT.rough, bumpMap: GL_CUFFT.bump, bumpScale: 1.5, metalness: .05, sheen: 1, sheenColor: new THREE.Color(0x4a5068), sheenRoughness: .45, clearcoat: .15, clearcoatRoughness: .55, envMapIntensity: 1.7 });
+WM.gloveStrap = glPhys({ color: 0x24252d, roughness: .85, roughnessMap: GL_LEATHER.rough, bumpMap: GL_LEATHER.bump, bumpScale: 1.1, metalness: .05, sheen: 1, sheenColor: new THREE.Color(0x5a6078), sheenRoughness: .4, envMapIntensity: 1.6 });
+WM.gloveSnap = glPhys({ color: 0x9a9fab, roughness: .28, metalness: .9, envMapIntensity: 1.6 });
+WM.sleeve = glPhys({ color: 0x1e2434, roughness: .95, roughnessMap: GL_WEAVE.rough, bumpMap: GL_WEAVE.bump, bumpScale: .9, metalness: 0, sheen: .6, sheenColor: new THREE.Color(0x3a4666), sheenRoughness: .6, envMapIntensity: .9 });
+WM.gloveKnuckle = WM.gloveSeam = WM.glove;
+// cardinal Hermite interpolation through [d, a, b, ...] knots (non-uniform spacing)
+function glCR(k, d) {
+  const n = k.length; if (d <= k[0][0]) return k[0].slice(1); if (d >= k[n - 1][0]) return k[n - 1].slice(1);
+  let i = 0; while (i < n - 2 && d > k[i + 1][0]) i++;
+  const p0 = k[Math.max(0, i - 1)], p1 = k[i], p2 = k[i + 1], p3 = k[Math.min(n - 1, i + 2)], h = p2[0] - p1[0], t = (d - p1[0]) / h, t2 = t * t, t3 = t2 * t;
+  const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+  return p1.slice(1).map((_, j) => { const b = p1[j + 1], c = p2[j + 1], m1 = (c - p0[j + 1]) / (p2[0] - p0[0]) * h, m2 = (p3[j + 1] - b) / (p3[0] - p1[0]) * h; return h00 * b + h10 * m1 + h01 * c + h11 * m2; });
+}
+function glFrame(cu, L, ref, d) { const u = Math.min(1, Math.max(0, d / L)), P = cu.getPointAt(u), T = cu.getTangentAt(u).normalize(), N = ref.clone().addScaledVector(T, -ref.dot(T)).normalize(); return { P, T, N, B: new V3().crossVectors(T, N) }; }
+// loft: swept (super)elliptical cross-sections along a smooth curve; welded rings, optional hemispherical end caps with a single shared pole vertex
+function glLoft(o) {
+  const cu = o.curve, L = cu.getLength(), nr = o.nr || 24, ex = 2 / (o.exp || 2), nc = o.nc || 8, pos = [], uv = [], tris = [], rings = [], vL = o.vLen || .066;
+  const ring = (d, F, rx, ry, k, ax) => {
+    const base = pos.length / 3, C = F.P.clone().addScaledVector(F.T, ax);
+    for (let j = 0; j <= nr; j++) {
+      const th = j / nr * GL_TAU, c = Math.cos(th), s = Math.sin(th), x = Math.sign(c) * Math.pow(Math.abs(c), ex), y = Math.sign(s) * Math.pow(Math.abs(s), ex);
+      const v = C.clone().addScaledVector(F.N, x * rx * k).addScaledVector(F.B, y * ry * k);
+      if (o.disp) { const f = o.disp(d, c, s, v); if (f !== 1) v.sub(C).multiplyScalar(f).add(C); }
+      pos.push(v.x, v.y, v.z); uv.push(j / nr + (o.seam || 0), (d - (o.v0 || 0)) / vL);
+    }
+    rings.push({ base, d, C }); return base;
+  };
+  const ds = o.ds, F0 = glFrame(cu, L, o.ref, ds[0]), F1 = glFrame(cu, L, o.ref, ds[ds.length - 1]), pr0 = o.prof(ds[0]), pr1 = o.prof(ds[ds.length - 1]);
+  let tip0 = -1, tip1 = -1;
+  if (o.cap0 > 0) { tip0 = pos.length / 3; const t = F0.P.clone().addScaledVector(F0.T, -o.cap0); pos.push(t.x, t.y, t.z); uv.push(.5, (ds[0] - o.cap0) / vL); for (let k = 1; k < nc; k++) { const ph = k / nc * Math.PI / 2; ring(ds[0], F0, pr0[0], pr0[1], Math.sin(ph), -o.cap0 * Math.cos(ph)); } }
+  const b0 = rings.length; for (const d of ds) { const pr = o.prof(d); ring(d, glFrame(cu, L, o.ref, d), pr[0], pr[1], 1, 0); }
+  if (o.cap1 > 0) { for (let k = nc - 1; k >= 1; k--) { const ph = k / nc * Math.PI / 2; ring(ds[ds.length - 1], F1, pr1[0], pr1[1], Math.sin(ph), o.cap1 * Math.cos(ph)); } tip1 = pos.length / 3; const t = F1.P.clone().addScaledVector(F1.T, o.cap1); pos.push(t.x, t.y, t.z); uv.push(.5, (ds[ds.length - 1] + o.cap1) / vL); }
+  for (let i = 0; i < rings.length - 1; i++) { const a = rings[i].base, c = rings[i + 1].base, dm = (rings[i].d + rings[i + 1].d) / 2;
+    for (let j = 0; j < nr; j++) { tris.push([a + j, c + j, a + j + 1, dm], [a + j + 1, c + j, c + j + 1, dm]); } }
+  if (tip0 >= 0) for (let j = 0; j < nr; j++) tris.push([tip0, rings[0].base + j, rings[0].base + j + 1, -1e9]);
+  if (tip1 >= 0) { const a = rings[rings.length - 1].base; for (let j = 0; j < nr; j++) tris.push([a + j, tip1, a + j + 1, 1e9]); }
+  const geo = new THREE.BufferGeometry(), idx = [], gr = o.groups || [[1e12, 0]]; let lo = -2e9;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  for (const [hi, mi] of gr) { const st = idx.length; for (const t of tris) if (t[3] > lo && t[3] <= hi) idx.push(t[0], t[1], t[2]); if (idx.length > st) geo.addGroup(st, idx.length - st, mi); lo = hi; }
+  geo.setIndex(pos.length / 3 > 65000 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1)); geo.computeVertexNormals();
+  const mid = rings[b0 + (rings.length - b0 >> 1)], nA = geo.attributes.normal, pA = geo.attributes.position, q = mid.base;
+  const dot = nA.getX(q) * (pA.getX(q) - mid.C.x) + nA.getY(q) * (pA.getY(q) - mid.C.y) + nA.getZ(q) * (pA.getZ(q) - mid.C.z);
+  if (dot < 0) { const ia = geo.index.array; for (let i = 0; i < ia.length; i += 3) { const t = ia[i + 1]; ia[i + 1] = ia[i + 2]; ia[i + 2] = t; } geo.computeVertexNormals(); }
+  for (const r of rings) { const a = r.base, b = r.base + nr; let x = nA.getX(a) + nA.getX(b), y = nA.getY(a) + nA.getY(b), z = nA.getZ(a) + nA.getZ(b); const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; nA.setXYZ(a, x, y, z); nA.setXYZ(b, x, y, z); }
+  nA.needsUpdate = true; geo.computeBoundingSphere(); return geo;
+}
+const glMesh = (h, geo, mat) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; h.add(m); return m; };
+function glFinger(h, pts, r0, ref, o = {}) {
+  const cu = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p)), false, 'centripetal'); cu.arcLengthDivisions = 300; const L = cu.getLength(), n = Math.max(24, Math.round(L / .0013)), ds = [];
+  for (let i = 0; i <= n; i++) ds.push(L * i / n);
+  const taper = o.taper == null ? .27 : o.taper, bump = (s, c) => Math.exp(-(((s - c) / .05) ** 2));
+  const prof = d => { const s = d / L, r = r0 * (1 - taper * s) * (1 + .045 * (bump(s, .36) + bump(s, .68))) * (o.base ? 1 + o.base * Math.exp(-((s / .3) ** 2)) : 1); return [r, r * .96]; };
+  return glMesh(h, glLoft({ curve: cu, ref, ds, prof, nr: 22, cap0: r0 * .6, cap1: prof(L)[0] * .95, seam: -.25 }), WM.glove);
+}
+// palm -> cuff -> sleeve profile along the arm: [arc length from the knuckle line, half-thickness, half-width]
+const GL_PROF = [[0, .013, .046], [.012, .0165, .045], [.035, .0175, .041], [.06, .0165, .034], [.082, .0152, .0285], [.094, .0215, .0305], [.125, .0285, .0315], [.146, .0325, .0335], [.1535, .0345, .0345], [.157, .0325, .0325], [.161, .0305, .0305], [.2, .0315, .0315], [.4, .0385, .0385], [.75, .047, .047]];
+function glArm(h, palmPts, El, ref, disp, bl = .4) {
+  const V = a => new V3(...a), W = V(palmPts[palmPts.length - 1]), P1 = V(palmPts[palmPts.length - 2]), dirA = El.clone().sub(W).normalize(), dirP = W.clone().sub(P1).normalize();
+  const Q1 = W.clone().addScaledVector(dirP.clone().multiplyScalar(1 - bl).addScaledVector(dirA, bl).normalize(), .07), Q2 = Q1.clone().addScaledVector(dirA.clone().multiplyScalar(.8).addScaledVector(dirP, .2).normalize(), .15);
+  const cu = new THREE.CatmullRomCurve3([...palmPts.map(V), Q1, Q2, El], false, 'centripetal'); cu.arcLengthDivisions = 700; const L = cu.getLength(), ds = [];
+  for (let d = 0; d < L; d += d < .14 ? .003 : d < .165 ? .0015 : .02) ds.push(d); ds.push(L);
+  const prof = d => glCR(GL_PROF, d);
+  glMesh(h, glLoft({ curve: cu, ref, ds, prof, nr: 40, exp: 2.3, cap0: .012, cap1: .02, seam: -.25, v0: .094, vLen: .066, disp, groups: [[.0925, 0], [.1585, 1], [1e9, 2]] }), [WM.glove, WM.gloveCuff, WM.sleeve]);
+  // leather wrist strap: a rounded welt band that grows out of the cuff surface
+  const sd = []; for (let d = .1125; d <= .1295; d += .001) sd.push(d); sd.push(.1295);
+  const sp = d => { const [rx, ry] = glCR(GL_PROF, d), t = (d - .121) / .0085, off = .0018 * Math.sqrt(Math.max(0, 1 - t * t)); return [rx + off, ry + off]; };
+  glMesh(h, glLoft({ curve: cu, ref, ds: sd, prof: sp, nr: 40, v0: .094, vLen: .066 }), WM.gloveStrap);
+  // press stud on the upper face of the strap
+  const F = glFrame(cu, L, ref, .121), [rx, ry] = sp(.121); let a = F.N.y, b = F.B.y; const l = Math.hypot(a, b) || 1; a /= l; b /= l;
+  const dir = F.N.clone().multiplyScalar(a).addScaledVector(F.B, b).normalize(), sn = F.P.clone().addScaledVector(F.N, a * rx).addScaledVector(F.B, b * ry);
+  const snap = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, GL_TAU, 0, Math.PI / 2), WM.gloveSnap); snap.scale.set(.0052, .0021, .0052); snap.position.copy(sn).addScaledVector(dir, .0004); snap.quaternion.setFromUnitVectors(new V3(0, 1, 0), dir); snap.frustumCulled = false; h.add(snap);
+}
+// right hand wrapped round a pistol grip. G = measured grip box in the hand frame {zf: front face z, zb: back face z, yb: grip bottom y}; mir/side/nf/lift/El allow a mirrored support hand
+function rightHand(g, x, y, z, rx = 0, G = { zf: -.023, zb: .022, yb: -.0365 }) {
+  const mir = !!G.mir, h = new THREE.Group(); h.position.set(x, y, z); h.rotation.x = rx; g.add(h); h.userData.glove = true; h.userData.side = G.side || 'R'; GLOVES.push(h); h.updateMatrix();
+  const X = new V3(mir ? -1 : 1, 0, 0), Y = new V3(0, 1, 0), El = new V3(...(G.El || [.14, -.3, .55])).applyMatrix4(h.matrix.clone().invert());
+  const sF = G.zf + .023, sB = G.zb - .022, dy = G.yb + .0485 + (G.lift || 0), cl = (v, a, b) => Math.min(b, Math.max(a, v));
+  const wz = z => z + sF + (sB - sF) * cl((z + .023) / .045, 0, 1), wx = x => (x + .0035 * cl(x / .012, -1, 1)) * (mir ? -1 : 1), wp = q => [wx(q[0]), q[1] + dy, wz(q[2])];
+  glArm(h, [[.0225, -.002, 0], [.0225, -.001, .045], [.0225, 0, .09]].map(wp), El, X, (d, c, s, p) => d > .04 ? 1 : 1 + .1 * Math.exp(-(((d - .006) / .014) ** 2)) * Math.max(0, c) ** 2 * (.5 + .5 * Math.cos(GL_TAU * (p.y - dy - .03) / .022)));
+  const nf = G.nf || 4;
+  for (let i = 4 - nf; i < 4; i++) { const yy = .03 - i * .022, r = i === 3 ? .0095 : .0112, L = i === 3 ? .8 : 1;
+    glFinger(h, [[.022, yy, .016], [.024, yy, .004], [.022, yy, -.026 * L], [-.008 * L, yy, -.034], [-.026 * L, yy, -.02]].map(wp), r, Y); }
+  glFinger(h, [[.016, .03, .07], [-.004, .042, .052], [-.022, .042, .03], [-.032, .04, .004], [-.03, .036, -.022]].map(wp), .0155, Y, { taper: .3 });
+  return h;
+}
+// left hand cradling a round / oval fore-end from below: palm flush under it, fingers sweep up its right side, thumb up its left side. C = {yb: underside y, hw: half width} in the hand frame
+function leftHand(g, x, y, z, ry = 0, C = { yb: .027, hw: .03 }) {
+  const h = new THREE.Group(); h.position.set(x, y, z); h.rotation.y = ry; g.add(h); h.userData.glove = true; h.userData.side = 'L'; GLOVES.push(h); h.updateMatrix();
+  const Y = new V3(0, 1, 0), Zr = new V3(0, 0, 1), El = new V3(-.15, -.32, .55).applyMatrix4(h.matrix.clone().invert());
+  const hw = C.hw, cy = C.yb + hw, yp = C.yb - .0135, D = Math.PI / 180, pt = (rho, deg, zz) => [rho * Math.cos(deg * D), cy + rho * Math.sin(deg * D), zz];
+  glArm(h, [[.012, yp, .003], [-.022, yp - .003, .01], [-.05, yp - .012, .032]], El, Y, (d, c, s, p) => d > .04 ? 1 : 1 + .1 * Math.exp(-(((d - .006) / .014) ** 2)) * Math.max(0, -c) ** 2 * (.5 + .5 * Math.cos(GL_TAU * (p.z + .03) / .022)), .85);
+  for (let i = 0; i < 4; i++) { const zz = -.03 + i * .022, r = i === 3 ? .0095 : .011, rho = hw + r * .9;
+    glFinger(h, [-105, -80, -48, -14, 22].map(a => pt(rho, a, zz)), r, Zr); }
+  // v17m: support thumb. Base (thenar) is rooted inside the left edge of the palm, then the thumb runs forward (-z) along the upper-left contour of the fore-end,
+  // hugging it and curving slightly inward toward the top near the tip. Shorter and thicker than a finger.
+  const rT = .0152, rt = hw + rT * .86, tl = C.tl == null ? 1 : C.tl;
+  glFinger(h, [[-.0, yp - .004, .034], [-.03, yp + .003, .026], [-.041, yp + .011, .012], [rt * Math.cos(-172 * D), cy + rt * Math.sin(-172 * D) + .004, -.01], [rt * Math.cos(-168 * D), cy + rt * Math.sin(-168 * D) + .006, -.032 * tl - .002], [rt * Math.cos(-154 * D) + .004, cy + rt * Math.sin(-154 * D) + .011, -.052 * tl - .004]], rT, Y, { taper: .22, base: .3 });
+  glFinger(h, [[-.004, yp - .002, .03], [-.026, yp + .004, .012], [rt * Math.cos(-172 * D), cy + rt * Math.sin(-172 * D), -.006], [rt * Math.cos(-170 * D), cy + rt * Math.sin(-170 * D) + .003, -.03 * tl - .004], [rt * Math.cos(-156 * D) + .004, cy + rt * Math.sin(-156 * D) + .006, -.052 * tl - .004]], rT, Y, { taper: .22, base: .34 });
   return h;
 }
 // ---------- shared firearm parts ----------
@@ -202,7 +308,7 @@ function buildRifle() {
   // --- charging handle
   P.chandle = new THREE.Group(); P.chandle.position.set(0, .048, .112); g.add(P.chandle); const CB = GB(P.chandle);
   CB.a(E([[.0, .0], [.014, .0], [.016, -.006], [.0, -.006]], .01, { r: .002, b: .0008 }), black); CB.a(E([[.014, .0], [.024, .0], [.026, -.004], [.024, .006], [.014, .006]], .026, { r: .002, b: .001 }), black); CB.done();
-  rightHand(g, 0, -.13, .105, -.35); leftHand(g, 0, -.06, -.34);
+  rightHand(g, 0, -.13, .105, -.35, { zf: -.045, zb: .005, yb: -.012 }); leftHand(g, 0, -.06, -.34, 0, { yb: .027, hw: .03 });
   const mz = new THREE.Object3D(); mz.position.set(0, 0, -.89); g.add(mz); const ej = new THREE.Object3D(); ej.position.set(.025, .03, -.02); g.add(ej);
   return { g, P, muzzle: mz, eject: ej, sightY: .082, rearZ: .048, flash: .9 };
 }
@@ -251,7 +357,7 @@ function buildAK() {
   MB.a(E([[-.064, -.2], [-.136, -.2], [-.136, -.208], [-.064, -.208]], .038, { r: .002 }), steel); MB.done();
   P.chandle = new THREE.Group(); P.chandle.position.set(.0245, .008, -.02); g.add(P.chandle); const CB = GB(P.chandle);
   CB.a(E([[.018, .0], [.0, .0], [-.004, .014], [.004, .018], [.018, .01]], .005, { r: .002, b: .001 }), steel); CB.a(SPH(.0045, 8), steel, .003, .018, .012); CB.done();
-  rightHand(g, 0, -.115, .115, -.3); leftHand(g, 0, -.06, -.37);
+  rightHand(g, 0, -.115, .115, -.3, { zf: -.052, zb: -.008, yb: -.025 }); leftHand(g, 0, -.06, -.37, 0, { yb: .024, hw: .027 });
   const mz = new THREE.Object3D(); mz.position.set(0, 0, -.72); g.add(mz); const ej = new THREE.Object3D(); ej.position.set(.028, .018, -.02); g.add(ej);
   return { g, P, muzzle: mz, eject: ej, sightY: .062, rearZ: -.15, flash: 1.0 };
 }
@@ -283,8 +389,8 @@ function buildShotgun() {
   PB.a(L(fp, 24), walnutC, 0, -.0215, 0);
   PB.a(L([[.019, -.27], [.019, -.282], [.0145, -.282], [.0145, -.27]], 18), black, 0, -.0215, 0);
   for (const sx of [-1, 1]) PB.a(CY(.0036, -.12, -.285, 8), steel, sx * .0185, -.0215, 0);
-  PB.done(); leftHand(P.pump, 0, -.05, -.36);
-  rightHand(g, 0, -.12, .115, -.32);
+  PB.done(); leftHand(P.pump, 0, -.05, -.36, 0, { yb: -.003, hw: .029 });
+  rightHand(g, 0, -.12, .115, -.32, { zf: -.036, zb: .015, yb: -.012 });
   P.shell = new THREE.Group(); g.add(P.shell); const SB = GB(P.shell); SB.a(CY(.0095, -.025, .025, 12), NM.shotgun.shellRed); SB.a(CY(.0098, .025, .036, 12), brass); SB.done(); P.shell.visible = false;
   const mz = new THREE.Object3D(); mz.position.set(0, .013, -.82); g.add(mz); const ej = new THREE.Object3D(); ej.position.set(.025, .01, .0); g.add(ej);
   return { g, P, muzzle: mz, eject: ej, sightY: .056, rearZ: -.02, flash: 1.5 };
@@ -315,7 +421,7 @@ function buildPistol() {
   B.a(RB(.0036, .006, .026, .002), black, .0156, .008, .04); B.a(RB(.032, .007, .014, .002), black, 0, -.0005, -.112);
   B.a(SPH(.0022, 7), steel, .0156, .004, -.04); B.a(SPH(.0022, 7), steel, -.0156, .004, -.04); B.a(TOR(.0045, .0013, 12), steel, 0, -.121, .09, Math.PI / 2, 0, 0);
   B.done();
-  rightHand(g, 0, -.045, .068, -.2); leftHand(g, -.02, -.095, .07).rotation.set(0, .3, 0);
+  rightHand(g, 0, -.045, .068, -.2, { zf: -.05, zb: .012, yb: -.058 }); rightHand(g, 0, -.045, .068, -.2, { zf: -.05, zb: .012, yb: -.058, mir: true, side: 'L', nf: 3, lift: -.012, El: [-.15, -.3, .55] });
   const mz = new THREE.Object3D(); mz.position.set(0, .0275, -.154); g.add(mz); const ej = new THREE.Object3D(); ej.position.set(.018, .035, -.02); g.add(ej);
   P.mag = null; return { g, P, muzzle: mz, eject: ej, sightY: .0545, rearZ: .052, flash: .55 };
 }
@@ -359,7 +465,7 @@ function buildSniper() {
   HB.a(CX(.0044, .008, .052, 10), steel, 0, -.002, 0, 0, 0, -.28); HB.a(SPH(.0125, 14), steel, .06, -.016, 0); HB.a(CX(.0065, .0, .012, 12), steel, 0, 0, 0); HB.done();
   P.shell = new THREE.Group(); g.add(P.shell); const SB = GB(P.shell); SB.a(CY(.0058, -.03, .03, 10), NM.sniper.brass); SB.a(L([[.0058, -.03], [.0045, -.05], [.0, -.055]], 10), steel); SB.done(); P.shell.visible = false;
   const mz = new THREE.Object3D(); mz.position.set(0, .004, -.89); g.add(mz); const ej = new THREE.Object3D(); ej.position.set(.025, .02, .05); g.add(ej);
-  rightHand(g, 0, -.135, .105, -.35); leftHand(g, 0, -.1, -.3);
+  rightHand(g, 0, -.135, .105, -.35, { zf: -.023, zb: .032, yb: -.012 }); leftHand(g, 0, -.1, -.3, 0, { yb: .043, hw: .025 });
   return { g, P, muzzle: mz, eject: ej, sightY: .092, rearZ: .17, flash: 1.3 };
 }
 function buildGL() {
@@ -388,7 +494,7 @@ function buildGL() {
   BB.a(E([[-.36, .0215], [-.365, .0215], [-.368, .0325], [-.361, .0325]], .01, { r: .0006, b: .0004 }), black);
   BB.done();
   P.shell = new THREE.Group(); g.add(P.shell); const SB = GB(P.shell); SB.a(CY(.0195, -.027, .027, 16), brass); SB.a(CY(.0205, .027, .036, 16), steel); SB.a(L([[.0155, -.027], [.0075, -.062], [0, -.066]], 14), black); SB.done(); P.shell.visible = false;
-  rightHand(g, 0, -.115, .105, -.32); leftHand(g, 0, -.095, -.12);
+  rightHand(g, 0, -.115, .105, -.32, { zf: -.026, zb: .022, yb: -.012 }); leftHand(g, 0, -.095, -.12, 0, { yb: .063, hw: .029 });
   const mz = new THREE.Object3D(); mz.position.set(0, .016, -.43); P.barrel.add(mz); mz.position.set(0, 0, -.42); const ej = new THREE.Object3D(); ej.position.set(0, .03, .05); g.add(ej);
   return { g, P, muzzle: mz, eject: ej, sightY: .08, rearZ: .03, flash: 1.0 };
 }

@@ -157,10 +157,11 @@ function introUpdate(dt) {
   if (t >= INTRO.dur) finishIntro(true);
 }
 // ---- score + sound design, scheduled once on its own buses so a skip can silence everything instantly ----
-function introAudio() {
+function introAudio() { if (!A.ctx) return; A.iSrc = recSources(A.ctx, introAudioBuild); INTRO.srcs = A.iSrc; }   // every oscillator / noise source the intro schedules is recorded, so a skip can really stop them
+function introAudioBuild() {
   if (!A.ctx) return; const ctx = A.ctx, t0 = ctx.currentTime + 0.06; INTRO.t0 = t0;
   const M = ctx.createGain(); M.gain.value = PREF.music * 2.2; M.connect(A.master); const S = ctx.createGain(); S.gain.value = 1.5; S.connect(A.sfx); A.iM = M; A.iS = S;
-  const at = s => t0 + s, prv = ctx.createGain(); prv.gain.value = 0.5; prv.connect(A.revIn);
+  const at = s => t0 + s, prv = ctx.createGain(); prv.gain.value = 0.5; prv.connect(A.revIn); A.iPrv = prv;
   const pa = ctx.createBiquadFilter(); pa.type = 'highpass'; pa.frequency.value = 420; const pl = ctx.createBiquadFilter(); pl.type = 'lowpass'; pl.frequency.value = 3400; const pq = ctx.createBiquadFilter(); pq.type = 'peaking'; pq.frequency.value = 1500; pq.gain.value = 6; const pg = ctx.createGain(); pg.gain.value = 1; pa.connect(pq); pq.connect(pl); pl.connect(pg); pg.connect(S); pl.connect(prv);
   // --- room tone + mains hum (saw through lowpass; pitch sags and a section's worth of load drops out at each zone, then spins down at the breaker)
   const bed = ctx.createBufferSource(); bed.buffer = A.noise; bed.loop = true; const bf = ctx.createBiquadFilter(); bf.type = 'lowpass'; bf.frequency.value = 260; const bg = ctx.createGain(); bg.gain.setValueAtTime(0.0001, at(0)); bg.gain.linearRampToValueAtTime(0.1, at(2)); bg.gain.setValueAtTime(0.1, at(I_BRK - 0.2)); bg.gain.exponentialRampToValueAtTime(0.0001, at(I_BRK + 0.6)); bed.connect(bf); bf.connect(bg); bg.connect(S); bed.start(at(0)); bed.stop(at(21.2));
@@ -239,10 +240,15 @@ function introAudio() {
     }
   }
 }
-function introAudioStop(fast) { const ctx = A.ctx; if (!ctx) return; const t = ctx.currentTime; for (const g of [A.iM, A.iS]) if (g) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + (fast ? 0.18 : 0.6)); setTimeout(() => { try { g.disconnect(); } catch (e) { } }, fast ? 400 : 1000); } A.iM = A.iS = null; }
+function introAudioStop(fast) {   // silence ALL intro audio: dry buses, the reverb send (it feeds the shared reverb), and every scheduled source (muzak, PA chime + announcer, hum, drop)
+  const ctx = A.ctx; if (!ctx) return; const t = ctx.currentTime, fd = fast ? 0.18 : 0.6;
+  for (const g of [A.iM, A.iS, A.iPrv]) if (g) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fd); setTimeout(() => { try { g.disconnect(); } catch (e) { } }, fast ? 400 : 1000); }
+  for (const s of (A.iSrc || [])) { try { s.stop(t + fd + 0.02); } catch (e) { } }
+  A.iM = A.iS = A.iPrv = null; A.iSrc = null;
+}
 // ---- flow ----
 function startIntro() {
-  if (state === 'intro') return; initAudio(); clearWorld(); boss = null; clearBossFx(); for (const k in keys) keys[k] = false; mouseDown = false; adsHeld = false;
+  if (state === 'intro') return; initAudio(); stopPA(true); paReset(); clearWorld(); boss = null; clearBossFx(); for (const k in keys) keys[k] = false; mouseDown = false; adsHeld = false;
   state = 'intro'; INTRO.on = true; INTRO.t = 0; INTRO.key = ''; INTRO.skipping = false; INTRO.last = -1; INTRO.heroOut = null; INTRO.music = false; INTRO.slam = false; INTRO.out = false; drawWeapon = false; SCOPE_EL.style.display = 'none'; showScreen(null);
   if (A.music) { A.music.gain.cancelScheduledValues(0); A.music.gain.value = musicLevel(); }
   introCollect(); introActors(); introApplyLight(0); introCamera(0);
