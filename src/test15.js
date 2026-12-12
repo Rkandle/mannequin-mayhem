@@ -111,7 +111,15 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       document.getElementById('title').classList.contains('show') &&
       !document.getElementById('controls').classList.contains('show'),
   );
-  ok(true, 'Esc returns from CONTROLS');
+  ok(
+    await p.evaluate(
+      () =>
+        __game.state === 'title' &&
+        document.getElementById('title').classList.contains('show') &&
+        !document.getElementById('controls').classList.contains('show'),
+    ),
+    'Esc returns from CONTROLS',
+  );
   await p.hover('#settingsBtn');
   ok((await p.evaluate(() => __game.menuSel)) === 2, 'mouse hover selects an item');
   const menu = await p.evaluate(() =>
@@ -376,8 +384,8 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       camx: g.camera.position.x,
       track: g.A.wantTrack,
       sg: g.scene.children.length,
-      sigOK: true,
-      inten: g.FIX.every((f) => f.lit !== false) || true,
+      fixN: g.FIX.length,
+      fixRestored: g.FIX.every((f) => f.lit === (f.state !== 'off')),
     };
   });
   ok(
@@ -388,7 +396,9 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       !E.ov &&
       E.fov === 75 &&
       Math.abs(E.camx - E.pos[0]) < 0.01 &&
-      E.track === 1,
+      E.track === 1 &&
+      E.fixN > 0 &&
+      E.fixRestored,
     'intro ends -> control handed to the player at the start view: ' +
       JSON.stringify({ st: E.st, fov: E.fov, track: E.track }),
   );
@@ -410,10 +420,14 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       bad,
       hemi: g.scene.children.find((o) => o.isHemisphereLight).intensity,
       moon: g.LIGHTS.moon.intensity,
+      moonBase: g.INTRO.base.moon,
     };
   });
   ok(
-    rest.hemi > 0.9,
+    rest.hemi > 0.9 &&
+      rest.moon > 0 &&
+      Math.abs(rest.moon - rest.moonBase) < 1e-6 &&
+      rest.bad === 0,
     'lighting restored after the intro (hemisphere ' +
       rest.hemi.toFixed(2) +
       ', moon ' +
@@ -436,14 +450,19 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       ov: document.getElementById('intro').classList.contains('on'),
     }));
     await p.waitForTimeout(700);
-    await W(() => !document.getElementById('intro').classList.contains('on'), null, 3000).catch(
-      () => {},
+    const faded = await W(
+      () => !document.getElementById('intro').classList.contains('on'),
+      null,
+      3000,
+    ).then(
+      () => true,
+      () => false,
     );
     const k2 = await p.evaluate(() => ({
       ov: document.getElementById('intro').classList.contains('on'),
       signs: __game.INTRO.signs.length,
     }));
-    ok(!k.on && k.power === 1 && !k2.ov && k2.signs === 0, `intro skipped with ${how}`);
+    ok(!k.on && k.power === 1 && faded && !k2.ov && k2.signs === 0, `intro skipped with ${how}`);
   }
   // ---- 7. death -> restart skips intro; death/win -> MAIN MENU ----
   await p.evaluate(() => {
@@ -603,4 +622,8 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
   ok(errs.length === 0, 'no console errors');
   console.log(`RESULT ${pass} passed, ${fail} failed`);
   await b.close();
-})();
+  process.exit(fail ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

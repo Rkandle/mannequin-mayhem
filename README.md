@@ -46,7 +46,7 @@ The project demonstrates how human creative direction, critical evaluation and s
   - Reinforcement waves of 2, 3 and 4 mannequins arrive at 75%, 50% and 25% health, with at most six minions alive and a slow trickle below 25%.
 - **Adaptive performance:** In Auto quality (the default), the game checks every 4 s and steps down one of four levels whenever its smoothed frame time is above 1/22 s (about 22 fps). It only ever steps down during a session. High renders at a pixel ratio capped at 1.5 with bloom and post-processing; Medium caps the pixel ratio at 1; Low turns bloom and post-processing off; Lowest also drops the pixel ratio to 0.8 and disables shadow maps. Settings also offer fixed High, Medium and Low.
 - **Fair aiming:** Every shot (and every Scatter Laser pellet) is a raycast against invisible, simplified hit volumes: a body box, a legs box and a head sphere per mannequin. These are larger than the visible mesh; the head sphere has a 0.25 m radius against a visible head of roughly 0.12 m. Spread is lowest when aimed and standing still, and widens with firing, movement and jumping. The Scatter Laser and Ion Sidearm lose damage with distance, to a floor of 15%.
-- **Tested:** 474 automated tests (223 in `test2`, 51 in `test15`, 185 in `test17`, 15 in `test_debug_gate`) run in headless Chrome through Node.js and Playwright. They cover, for example, mannequins routing between floors, walking every escalator and staircase, the boss's weak points and pathing, a scripted bot beating the Colossus without god mode, and `window.__game` staying hidden unless the page is opened with `?debug`. [![Tests](https://github.com/Rkandle/mannequin-mayhem/actions/workflows/test.yml/badge.svg)](https://github.com/Rkandle/mannequin-mayhem/actions)
+- **Tested:** 477 automated tests (225 in `test2`, 51 in `test15`, 185 in `test17`, 16 in `test_debug_gate`) run in headless Chrome through Node.js and Playwright. They cover, for example, mannequins routing between floors, walking every escalator and staircase, the boss's weak points and pathing, a scripted bot beating the Colossus without god mode, and `window.__game` staying hidden unless the page is opened with `?debug`. [![Tests](https://github.com/Rkandle/mannequin-mayhem/actions/workflows/test.yml/badge.svg)](https://github.com/Rkandle/mannequin-mayhem/actions)
 - **Code tour:**
   - [`src/parts/06_enemies.js`](src/parts/06_enemies.js): mannequin rigs and hit volumes, the nav grids, `NavHeap` and the shared A*, and multi-floor routing and chase behaviour.
   - [`src/parts/06b_boss.js`](src/parts/06b_boss.js): the Colossus, with its phase table, weak points, telegraphed attacks, reinforcement waves, body-sized nav grid and intro cinematic.
@@ -63,7 +63,7 @@ The project demonstrates how human creative direction, critical evaluation and s
 
 The automated test suite covers gameplay mechanics, spatial navigation, collision detection, environmental consistency, level progression, boss behavior and runtime stability.
 
-**Validation Result: 474 automated tests passed in headless Chrome.**
+**Validation Result: 477 automated tests passed in headless Chrome.**
 
 ## Features
 

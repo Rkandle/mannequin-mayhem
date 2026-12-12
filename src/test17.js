@@ -1119,6 +1119,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
   );
   ok(
     KK.items &&
+      KK.items.length > 0 &&
       KK.items.every(
         (i) =>
           i.faces === 2 &&
@@ -1134,11 +1135,13 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       ')',
   );
   ok(
-    KK.items && KK.items.every((i) => i.along > 0.95 && i.solid),
+    KK.items && KK.items.length > 0 && KK.items.every((i) => i.along > 0.95 && i.solid),
     'each kiosk is solid and its long axis runs along its hallway',
   );
   ok(
-    KK.loops && KK.loops.every((l) => !l.stuck && !l.startBlk && l.reached === l.need),
+    KK.loops &&
+      KK.loops.length === 2 &&
+      KK.loops.every((l) => !l.stuck && !l.startBlk && l.reached === l.need),
     'player can walk around a hallway kiosk and a wing kiosk: ' + JSON.stringify(KK.loops),
   );
   const nearN = KK.items.filter((i) => Math.hypot(i.x - 0, i.z - 0) <= 3).length,
@@ -1570,7 +1573,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       JSON.stringify(UK.loops),
   );
   ok(
-    UK.spawnBad === 0 && UK.nav.every((a) => a.every(Boolean)),
+    UK.spawnBad === 0 && UK.nav.length > 0 && UK.nav.every((a) => a.length > 0 && a.every(Boolean)),
     'upper-floor spawns and balcony/wing navigation still work (spawnBad=' +
       UK.spawnBad +
       ', nav=' +
@@ -1858,7 +1861,8 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       ' chairs)',
   );
   ok(
-    CH.res.filter((r) => !r.tipped).every((r) => r.backDot < -0.9),
+    CH.res.filter((r) => !r.tipped).length >= 40 &&
+      CH.res.filter((r) => !r.tipped).every((r) => r.backDot < -0.9),
     'every upright chair has its backrest on the far side from the table (max back-to-table dot ' +
       Math.max(...CH.res.filter((r) => !r.tipped).map((r) => r.backDot)).toFixed(3) +
       ')',
@@ -2062,7 +2066,8 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
     'map up = the way the viewer faces (opposite the lit face normal); marker and labels stay upright on the panel',
   );
   ok(
-    MF.filter((i) => i.lv === 0).every((i) => i.fountain[2] > 115 && i.fountain[1] > 95),
+    MF.filter((i) => i.lv === 0).length > 0 &&
+      MF.filter((i) => i.lv === 0).every((i) => i.fountain[2] > 115 && i.fountain[1] > 95),
     'ground maps draw the fountain exactly where it stands in the level, in every rotation (' +
       MF.filter((i) => i.lv === 0)
         .map((i) => i.fountain.join('/'))
@@ -2941,7 +2946,9 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
   ok(
     CARX.nRope === 4 &&
       CARX.nPost >= 10 &&
+      CARX.ropeBlocked.length === 4 &&
       CARX.ropeBlocked.every(Boolean) &&
+      CARX.ropeClear.length === 1 &&
       CARX.ropeClear.every(Boolean),
     'rope is a wall for a walker but a jumper clears it (' +
       CARX.nPost +
@@ -2952,13 +2959,13 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       ')',
   );
   ok(
-    CARX.walkIn.every((w) => w.outside),
+    CARX.walkIn.length === 6 && CARX.walkIn.every((w) => w.outside),
     'walking straight into the rope from every side stops outside it (' +
       CARX.walkIn.map((w) => w.nm + ' ' + w.x + ',' + w.z).join('; ') +
       ')',
   );
   ok(
-    CARX.jumpIn.every((w) => w.enteredRope),
+    CARX.jumpIn.length === 4 && CARX.jumpIn.every((w) => w.enteredRope),
     'the player can jump over the rope from the long sides and from both ends (' +
       CARX.jumpIn.map((w) => w.nm + (w.enteredRope ? ' in' : ' OUT') + ' @' + w.ev).join(', ') +
       ')',
@@ -2997,7 +3004,8 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       ')',
   );
   ok(
-    CARX.shot.every((s) => s.hit || (s.y > 1.2 && s.dx !== 0)) &&
+    CARX.shot.length === 12 &&
+      CARX.shot.every((s) => s.hit || (s.y > 1.2 && s.dx !== 0)) &&
       CARX.shot.filter((s) => s.y <= 0.9).every((s) => s.hit),
     'shots at the body, windows and cabin are stopped (' +
       CARX.shot.filter((s) => s.hit).length +
@@ -3075,16 +3083,17 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       fs = require('fs');
     const aPath = path.join(ROOT, 'src/parts/04_audio.js');
     const aSrc = fs.existsSync(aPath) ? fs.readFileSync(aPath, 'utf8') : null;
-    if (aSrc)
-      ok(
+    // src/parts/04_audio.js is tracked in the repo, so a missing file is a failure, not a skip
+    ok(
+      !!aSrc &&
         crypto.createHash('md5').update(aSrc).digest('hex') === '87db7a6a8a829c1cc42cdb24fc54fe58',
-        '04_audio.js logic is unchanged (md5 87db7a6a...; Prettier + comment-only edits, AST identical to v16)',
-      );
-    else ok(true, '04_audio.js source not in this checkout (embedded copy checked below)');
+      '04_audio.js is present and its logic is unchanged (md5 87db7a6a...; Prettier + comment-only edits, AST identical to v16)',
+    );
     const html = fs.readFileSync(URL.replace('file://', '').replace(/[?].*$/, ''), 'utf8');
     const embedded =
       html.includes('AUDIO: synthesized guns + Kavinsky-style outrun score') &&
-      (!aSrc || html.includes(aSrc));
+      !!aSrc &&
+      html.includes(aSrc);
     ok(embedded, 'the built page embeds the unchanged 04_audio.js');
     await load();
     await p.evaluate(() => {
@@ -3204,9 +3213,13 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       'the announcement is really built: ' + LV.srcs + ' oscillator / noise sources scheduled',
     );
     // --- ducking: the music bus ducks ~3.5 dB while it plays, and restores; the music's own gain is not touched ---
-    await p
+    // a timeout here is not swallowed silently: it is recorded and fails the ducking check below
+    const duckSeen = await p
       .waitForFunction(() => __game.A.paDuck.gain.value < 0.7, null, { timeout: 15000 })
-      .catch(() => {});
+      .then(
+        () => true,
+        () => false,
+      );
     await p.waitForTimeout(300);
     const DK = await p.evaluate(() => {
       const g = __game;
@@ -3219,7 +3232,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       };
     });
     ok(
-      DK.db <= -3.0 && DK.db >= -4.0 && Math.abs(DK.music - DK.level) < 1e-6,
+      duckSeen && DK.db <= -3.0 && DK.db >= -4.0 && Math.abs(DK.music - DK.level) < 1e-6,
       'music bus ducked ' +
         DK.db.toFixed(2) +
         ' dB (target -3.5 dB) while the PA plays; the music track gain itself is unchanged (' +
