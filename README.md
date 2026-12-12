@@ -38,7 +38,7 @@ The project demonstrates how human creative direction, critical evaluation and s
 
 ## Technical Highlights
 
-- **Multi-floor pathfinding:** One shared 8-connected A* serves every mannequin, running over lazily built, cached per-floor nav grids (2 m cells, one grid per floor). Its open set is a binary min-heap packed into two typed arrays (`NavHeap`), and per-search scratch buffers are reused rather than reallocated. A mannequin on a different floor than the player walks to the nearest escalator or staircase that leads toward them, rides it, and re-plans on arrival.
+- **Multi-floor pathfinding:** One shared 8-connected A* serves every mannequin, running over lazily built, cached per-floor nav grids (2 m cells, one grid per floor). Its open set is a binary min-heap packed into two typed arrays (`NavHeap`), and per-search scratch buffers are reused rather than reallocated. A mannequin on a different floor than the player walks to the nearest escalator or staircase that leads toward them, takes it, and re-plans on arrival.
 - **Fully procedural assets:** Sound effects and the darksynth soundtrack are synthesized at runtime with the Web Audio API (oscillators, noise, filters, convolver reverb), and textures are drawn to canvas in code. The game loads no external image or audio files.
 - **Three-phase boss fight:** The Colossus is a 4.8 m, 4,875 HP boss driven by a data table that switches phase at 100%, 66% and 33% health.
   - Each phase exposes different glowing weak points: knees, then shoulders and elbows, then head and chest core. Weak points take direct damage and crack and shatter into neon shards; the armoured body takes much less.
