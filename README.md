@@ -65,6 +65,16 @@ The automated test suite covers gameplay mechanics, spatial navigation, collisio
 
 **Validation Result: 477 automated tests passed in headless Chrome.**
 
+## Evaluation Integrity & Quality Assurance
+
+Following initial development, I directed a [comprehensive integrity audit](https://github.com/Rkandle/mannequin-mayhem/commit/50145e18aedf31186177672f934d673fdffc027e) of the AI-generated automated test suite to identify false-positive results, vacuous assertions, insufficient validation criteria and suppressed failures.
+
+The audit strengthened acceptance criteria, eliminated always-passing assertions, improved failure propagation and refined performance measurement across execution environments.
+
+The resulting suite comprises 477 automated tests, with continuous integration through GitHub Actions.
+
+This process demonstrates the importance of independently evaluating not only AI-generated outputs, but also the reliability of the mechanisms used to assess them.
+
 ## Features
 
 - Three-story 1980s neon mall, about 25,000 m² on the ground floor
