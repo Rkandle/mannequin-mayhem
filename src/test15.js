@@ -34,7 +34,9 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
     });
   };
   const sh = (id) => p.evaluate((id) => document.getElementById(id).classList.contains('show'), id);
-  const W = (fn, arg, t = 8000) => p.waitForFunction(fn, arg, { timeout: t });
+  // GitHub-hosted runners render with software WebGL and are slower, so CI gets 4x the wait budget
+  const W = (fn, arg, t = 8000) =>
+    p.waitForFunction(fn, arg, { timeout: process.env.CI ? t * 4 : t });
   const stepTo = (T) =>
     p.evaluate((T) => {
       const g = __game;
