@@ -115,7 +115,7 @@ const M = {
     return std({ map: t, roughness: 0.45 });
   })(),
 };
-// ================= NEON MALL v10: THREE STORIES =================
+// ================= NEON MALL: THREE STORIES =================
 // Footprint 264 x 60 m per floor (old mall: 192 x 40 ground + two 8 m balcony strips). Floors at y = 0 / 5.6 / 11.2, roof at 16.8.
 // Floors 1 and 2 are galleries (a ring of 8 m strips + the two end slabs + bridges) around one huge open void, so the whole
 // ground floor (galleria, fountain, food court) is visible from every balcony. Floors are joined by two escalator banks
@@ -197,7 +197,7 @@ const SPAWNS = [],
 const ARCADES = [],
   HUMS = [],
   SHAFTS = [],
-  LIVED = { arc: null, glow: null, pools: null, fglow: null, jets: null, t: 0 }; // v17 lived-in mall
+  LIVED = { arc: null, glow: null, pools: null, fglow: null, jets: null, t: 0 }; // lived-in mall effects
 const BRIDGES = {
   1: [
     [-80, -74],
@@ -737,7 +737,7 @@ function anchorTex() {
     g.fillRect(i * 175, 0, 6, 512);
   }
   for (const fyy of [20, 190, 360]) {
-    /* v17o: the baked dark side windows are gone - real lit glass display windows (03_ends.js: wingAnchorFronts) stand there now */ g.fillStyle =
+    /* the baked dark side windows are gone - real lit glass display windows (03_ends.js: wingAnchorFronts) stand there now */ g.fillStyle =
       '#101214';
     g.fillRect(380, fyy + 10, 264, 140);
     g.fillStyle = 'rgba(80,100,110,.35)';
@@ -810,7 +810,7 @@ function buildWing(W, ci0) {
   // anchor department store facade (three stories) at the far end
   planeAt(2 * WHW, CEIL, anchorTex(), c, CEIL / 2, Z(WZ1 - 0.3), s > 0 ? Math.PI : 0, 0, true);
   {
-    wingAnchorFronts(W); // v17o: a store-name sign + two lit mannequin windows flanking the closed doors, on every level
+    wingAnchorFronts(W); // a store-name sign + two lit mannequin windows flanking the closed doors, on every level
     const ws = signBox(12, 1.6, 0.2, signMat(W.name, s > 0 ? 0 : 4, 'on'));
     ws.rotation.y = s > 0 ? 0 : Math.PI;
     ws.position.set(c, 15.2, Z(WZ + 0.3));
@@ -1061,7 +1061,7 @@ function buildLevel() {
           );
     }
   }
-  // v17j: the two end walls are now the storefronts of the end rooms (03_ends.js: endsBuild)
+  // the two end walls are now the storefronts of the end rooms (03_ends.js: endsBuild)
   // ---- ceilings / skylights ----
   for (const y of [F1 - SLAB, F2 - SLAB, CEIL]) {
     ceilRect(WX0, WX1, VZ, WZ, y);
@@ -1099,8 +1099,8 @@ function buildLevel() {
         shop(name, t, idx, x, fy, fh, s);
       }
   for (const W of WINGS) ci = buildWing(W, ci);
-  // v17j: the old west-wall anchor facade canvas (removed when the end rooms replaced it) drew stain(30) + noiseFill(1024x512) here.
-  // Draw it again off-screen (plus its sign texture) so later Math.random draws (rubble, paper, food-court tables/chairs, ...) stay close to the v17i stream.
+  // The old west-wall anchor facade canvas (removed when the end rooms replaced it) drew stain(30) + noiseFill(1024x512) here.
+  // Draw it again off-screen (plus its sign texture) so later Math.random draws (rubble, paper, food-court tables/chairs, ...) stay close to the sequence the level layout was tuned against.
   // (Within ~40 draws: the moved stalls / end rooms change a few later draws, so the food-court seating is a similar but not identical random layout.)
   {
     const [c, g] = mkc(1024, 512);
@@ -1108,7 +1108,6 @@ function buildLevel() {
     noiseFill(g, 1024, 512, 18);
     signMat('ASHFORD & KNOX', 5, 'on'); /* its unlit face drew stain(10) + noiseFill(512x96) */
   }
-  // v17p: the random red EXIT signs over storefronts were removed
   // ---- fountain (still running) ----
   {
     const fx = FOUNT_X;
@@ -1142,7 +1141,7 @@ function buildLevel() {
     addMesh(bowl);
     fountainNeon(
       fx,
-    ); /* v17j: neon rim/foot/bowl rings, underwater lights, tile trim - visuals only, collider unchanged */
+    ); /* neon rim/foot/bowl rings, underwater lights, tile trim - visuals only, collider unchanged */
   }
   // ---- planters, benches, covers: ground ----
   for (const [px, pz] of [
@@ -1167,7 +1166,7 @@ function buildLevel() {
       pz,
       0,
       px === -76 && pz === 0 ? 4 : 0,
-    ); /* v17p: the ground palm at (-76, 0) stands under the level-2 west cross-bridge: 4 trunk segments keep its crown >= 1 m under the bridge underside */
+    ); /* the ground palm at (-76, 0) stands under the level-2 west cross-bridge: 4 trunk segments keep its crown >= 1 m under the bridge underside */
   for (const [bx, bz, br] of [
     [-30, 6.2, 0],
     [-30, -6.2, 0],
@@ -1301,7 +1300,7 @@ function buildLevel() {
     scene.add(ip);
   }
   foodCourt();
-  endsBuild(); // v17j: cinema + anchor department stores at both ends, wing-end storefronts
+  endsBuild(); // cinema + anchor department stores at both ends, wing-end storefronts
   buildRailMeshes();
   finalizeKioskMaps(); // per-kiosk map faces (needs slabs, connectors, shops and the food court to exist)
   // photo booths: busy open spots - ground spine east concourse (-16, 0), level 2 north balcony (55, 26), level 3 south balcony (-88, -26). Front faces +z / -z / +z.
@@ -1390,7 +1389,7 @@ function palmPlanter(x, z, y = 0, forceSeg = 0) {
   const soil = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.05, 2.7), M.soil);
   soil.position.set(x, y + 0.9, z);
   scene.add(soil);
-  // v17o: palms standing on an upper floor are shortened (4 / 5 trunk segments instead of 7) so the highest frond stays >= 1 m under the slab / roof above
+  // palms standing on an upper floor are shortened (4 / 5 trunk segments instead of 7) so the highest frond stays >= 1 m under the slab / roof above
   const nSeg = forceSeg || (y < 1 ? 7 : y < 8 ? 4 : 5),
     topH = y < 1 && !forceSeg ? TREE_H : 0.9 + nSeg * 0.58 + 0.8;
   addSolid(x - TREE_R, x + TREE_R, y + 0.9, y + topH, z - TREE_R, z + TREE_R);
@@ -1437,7 +1436,7 @@ function palmPlanter(x, z, y = 0, forceSeg = 0) {
     for (let i = scene.children.length - 8; i < scene.children.length; i++)
       top.expandByObject(scene.children[i]);
     TREE_TOPS.push([x, z, y, top.max.y, top.min.x, top.max.x, top.min.z, top.max.z]);
-  } // v17o: world-space frond extents for the overhead-clearance audit
+  } // world-space frond extents for the overhead-clearance audit
 }
 function bench(x, z, y = 0, ry = 0) {
   const gr = new THREE.Group();
@@ -1695,7 +1694,7 @@ function kioskDirectory() {
       y += 14;
     }
   });
-  // v17j: anchors + cinema band (both mall ends, every level, and the two wing anchors)
+  // anchors + cinema band (both mall ends, every level, and the two wing anchors)
   g.save();
   g.shadowColor = CYAN;
   g.shadowBlur = 14;
@@ -2338,7 +2337,7 @@ function foodCourt() {
     ['S', 140],
   ].forEach(([wall, p], i) =>
     defs.push({ n: KD[6 + i][0], k: KD[6 + i][1], wall, p }),
-  ); /* v17j: east wall is the anchor store now; two stalls moved to the blank 131-152 m runs */
+  ); /* east wall is the anchor store now; two stalls moved to the blank 131-152 m runs */
   defs.forEach((d, i) => {
     const g = new THREE.Group();
     const rotY = d.wall === 'N' ? Math.PI : d.wall === 'S' ? 0 : -Math.PI / 2;
@@ -2600,7 +2599,7 @@ function foodCourt() {
   );
   rim.position.y = 4.65;
   carousel.add(rim);
-  carouselDetail(carousel); // v17j (03_attractions.js): neon canopy edge + chasing bulbs, rounding boards, centre column, finial, instanced detailed horses on twisted brass poles
+  carouselDetail(carousel); // see 03_attractions.js: neon canopy edge + chasing bulbs, rounding boards, centre column, finial, instanced detailed horses on twisted brass poles
   boxAt(7.4, 0.5, 2.6, M.conc, CAR_X, 0, 0, true, false, false);
   boxAt(2.6, 0.5, 7.4, M.conc, CAR_X, 0, 0, true, false, false);
   const cs = signMat('STARLIGHT CAROUSEL', 0, 'on');
@@ -2634,7 +2633,7 @@ function foodCourt() {
       scene.add(b);
       tagSign(b, 'FOOD COURT hanging', 'sign');
     }
-  } // v17j: hangs over the food-court atrium (the east wall is the anchor store now)
+  } // hangs over the food-court atrium (the east wall is the anchor store now)
 }
 // ---------- lights: fixtures + dynamic nearest-light pool ----------
 function addFix(x, y, z, floor, state) {
@@ -3048,7 +3047,7 @@ function buildAtmosphere() {
       for (let z = sk.z0 + sk.sz / 2; z < sk.z1; z += sk.sz) {
         if (Math.random() > 0.55 || n > 26) continue;
         n++;
-        /* v17k: more skylight shafts (same RNG draws) */ const w = sk.sx * 0.8,
+        /* more skylight shafts (same RNG draws) */ const w = sk.sx * 0.8,
           d = sk.sz * 0.8;
         for (const along of [0, 1]) {
           const geo = new THREE.BufferGeometry();
@@ -3350,7 +3349,7 @@ function mergeStatic() {
     if (shootSet.has(list[0])) levelMeshes.push(mm);
     for (const m of list) {
       for (const ch of m.children.slice()) scene.attach(ch);
-      /* v17j: keep un-merged children (sign faces on signBox) - they used to vanish with their merged parent */ if (
+      /* keep un-merged children (sign faces on signBox) - they used to vanish with their merged parent */ if (
         m.parent
       )
         m.parent.remove(m);
@@ -3451,7 +3450,7 @@ function auditSigns() {
   };
 }
 
-// ================= v17: a more lived-in mall (glossy floors, light pools, arcade glow, fountain jets, buzzing signs) =================
+// ================= a more lived-in mall (glossy floors, light pools, arcade glow, fountain jets, buzzing signs) =================
 // Everything here is decorative: nothing is added to levelMeshes (shots) or solids (movement / nav), and no Math.random() is used,
 // so the layout, collisions and routing are exactly as before. Instanced where it repeats (~6 extra draw calls in total).
 function glowTex(kind) {
@@ -4717,7 +4716,7 @@ const PHOTO_BOOTH_SPOTS = [
 buildLevel();
 finishLevel();
 
-// ================= v17k: VOLUMETRIC LIGHTING =================
+// ================= VOLUMETRIC LIGHTING =================
 // Extra atmosphere on top of the skylight shafts: soft overhead haze, downward light cones from the lit ceiling fluorescents
 // (warm white) and from neon balcony tubes / shop signs (their own neon colour), plus drifting dust in the beams.
 // All additive, depth-write off, no real lights added, deterministic (no Math.random) so the level RNG stream is unchanged.
@@ -4758,7 +4757,7 @@ function buildVolumetrics() {
   const coneTex = volConeTex();
   // view-dependent beam shader: bright where you look through the middle of the cone, fading to nothing at its silhouette,
   // towards the floor, far away (fog-like) and when the camera is right inside it (so it never becomes a solid wall of colour).
-  // v17n: NaN-safe. With 4x MSAA, real GPUs evaluate varyings at sample points that can lie just OUTSIDE the triangle, so vUv.y
+  // NaN-safe. With 4x MSAA, real GPUs evaluate varyings at sample points that can lie just OUTSIDE the triangle, so vUv.y
   // was extrapolated slightly below 0 along each cone's bottom rim and pow(negative, 1.6) = NaN on Metal/ANGLE. Additive blending
   // wrote that NaN into the HDR target and the quarter-res bloom blur smeared it into big pixelated black blocks/rings.
   // Now: every pow() base is clamped to >= 1e-4, every normalize() is length-guarded and the output is clamped finite.

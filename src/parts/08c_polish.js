@@ -1,6 +1,6 @@
-// ================= v17 POLISH: lived-in mall visuals, optional retro filter, pause/score/combo, gamepad, results =================
-// Gameplay + intro music is the v16 Future Club score (04_audio.js). No reactive layers, no Dark Drive, no Music Style setting.
-// Ambience: noise-based fountain hiss and neon crackle removed so the soundscape matches v16; visual jets/signs/arcades stay.
+// ================= POLISH: lived-in mall visuals, optional retro filter, pause/score/combo, gamepad, results =================
+// Gameplay + intro music is the Future Club score (04_audio.js). No reactive layers, no Dark Drive, no Music Style setting.
+// Ambience: noise-based fountain hiss and neon crackle removed so the soundscape stays free of those layers; visual jets/signs/arcades stay.
 // ---------- score: combo multiplier + on-HUD best ----------
 const COMBO = { n: 0, t: 0, mult: 1, best: 0 },
   COMBO_WIN = 4;

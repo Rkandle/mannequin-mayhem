@@ -32,7 +32,7 @@ button{font-family:inherit}
 .screen.show .in{transform:none;opacity:1}
 .screen.show .in.d2{transition-delay:.08s}
 .screen.center{align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(26,10,52,.72),rgba(8,3,18,.94));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px 0;box-sizing:border-box}
-/* v17o: safe centring - auto margins centre the panel when it fits and collapse to 0 when it does not, so the top (heading) and bottom (Back) are always reachable by scrolling */
+/* safe centring - auto margins centre the panel when it fits and collapse to 0 when it does not, so the top (heading) and bottom (Back) are always reachable by scrolling */
 .screen.center>.panelc{margin:auto;flex:none}
 #title{align-items:center;justify-content:space-between;gap:4vw;padding:0 6vw;background:linear-gradient(90deg,rgba(11,4,26,.94) 0%,rgba(11,4,26,.74) 40%,rgba(11,4,26,.2) 100%)}
 .tcol{max-width:620px;flex:0 1 auto;min-width:0}
@@ -165,7 +165,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 #bossCard .nm{display:inline-block;padding:0 .14em;margin-top:6px;font:900 italic clamp(48px,7vw,104px)/1 var(--disp);letter-spacing:6px;background:linear-gradient(180deg,#fff 0%,#ffd6f0 40%,#ff4fb8 66%,#8a35ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(255,63,180,.75)) drop-shadow(0 3px 0 rgba(20,0,40,.9))}
 #bossCard .st{margin-top:8px;font:700 12px var(--f);letter-spacing:6px;text-transform:uppercase;color:var(--g)}
 #hud.cine>*:not(#bossCard):not(#bossHud):not(#banner):not(#results){opacity:0!important}
-/* ---------- v17: combo / best / results / gamepad focus / retro fallback ---------- */
+/* ---------- combo / best / results / gamepad focus / retro fallback ---------- */
 #score .hbest{margin-top:2px;font:700 11px var(--mono);letter-spacing:2px;color:var(--g);opacity:.85}
 #score .hbest.new{color:var(--yel);text-shadow:0 0 10px rgba(255,216,74,.7);opacity:1}
 #combo{margin-top:8px;display:flex;align-items:baseline;gap:8px;opacity:0;transform:translateX(-6px);transition:opacity .25s,transform .25s}
@@ -194,7 +194,7 @@ body.retro-css #retroCss{display:block}
 .madeby{display:none;margin-top:18px;font-size:15px;letter-spacing:6px;text-transform:uppercase;color:var(--w);text-shadow:0 0 16px rgba(255,63,180,.75),0 0 4px rgba(63,240,255,.4)}
 .madeby.on{display:block}
 
-/* ---------- v15 main menu ---------- */
+/* ---------- main menu ---------- */
 #title{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:0 7vw;background:linear-gradient(90deg,rgba(8,2,20,.9) 0%,rgba(8,2,20,.62) 46%,rgba(8,2,20,.28) 100%);-webkit-backdrop-filter:blur(2.5px) brightness(.62) saturate(1.1);backdrop-filter:blur(2.5px) brightness(.62) saturate(1.1);overflow:hidden}
 #title .mgrid{position:absolute;left:-30%;right:-30%;bottom:-8%;height:40%;pointer-events:none;opacity:.55;transform:perspective(380px) rotateX(62deg);transform-origin:50% 100%;background:linear-gradient(transparent 0,rgba(255,63,180,.7) 2px,transparent 2px) 0 0/100% 44px,linear-gradient(90deg,transparent 0,rgba(63,240,255,.55) 2px,transparent 2px) 0 0/64px 100%;-webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);animation:gridmove 1.6s linear infinite}
 #title .mscan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px);mix-blend-mode:multiply;opacity:.55}
@@ -243,7 +243,7 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
 .tog button.on{background:var(--cyan);color:#0b0618;box-shadow:0 0 16px rgba(63,240,255,.5)}
 @media (max-width:760px){#title{align-items:center;text-align:center;padding:0 5vw}.mitems{align-items:center}.mlogo{text-align:center}h1.neon span{margin:0 auto}.gate{font-size:12px;letter-spacing:.3em}}
 @media (max-height:520px){.mitems{margin-top:14px}.mi{padding:4px 18px 4px 30px}.meyebrow{margin-bottom:6px}.tube{margin-top:8px}}
-/* ---------- v15 intro cinematic ---------- */
+/* ---------- intro cinematic ---------- */
 #intro{position:fixed;inset:0;z-index:40;pointer-events:none;visibility:hidden}
 #intro.on{visibility:visible;pointer-events:auto}
 #intro .bar{position:absolute;left:0;right:0;height:12.5vh;background:#000;transition:transform 1.1s cubic-bezier(.3,.7,.2,1)}
@@ -263,7 +263,7 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
 #iSkip.show{opacity:.85}
 #iSkip kbd{margin:0 6px}
 
-/* v15 cinematic extras: rack-focus overlay, title slam, letterbox retract */
+/* cinematic extras: rack-focus overlay, title slam, letterbox retract */
 #iDof{position:absolute;inset:0;pointer-events:none;opacity:0;-webkit-backdrop-filter:blur(var(--db,0px));backdrop-filter:blur(var(--db,0px));-webkit-mask-image:radial-gradient(ellipse var(--fr,40%) calc(var(--fr,40%) * .72) at var(--fx,50%) var(--fy,50%),transparent 55%,#000 100%);mask-image:radial-gradient(ellipse var(--fr,40%) calc(var(--fr,40%) * .72) at var(--fx,50%) var(--fy,50%),transparent 55%,#000 100%)}
 #iDof.on{opacity:1}
 #intro.out .bar.bt{transform:translateY(-100%)}#intro.out .bar.bb{transform:translateY(100%)}

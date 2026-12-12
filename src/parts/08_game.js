@@ -419,7 +419,7 @@ function updatePlayer(dt) {
     player.vel.y = 6.2;
     player.onGround = false;
   }
-  player.vel.y -= 18 * dt;
+  player.vel.y -= GRAVITY * dt;
   {
     const sp = Math.hypot(player.vel.x, player.vel.z) * dt,
       n = Math.max(1, Math.min(8, Math.ceil(sp / 0.2))); // sub-step so a fast player/large dt can't tunnel through a mannequin
@@ -1821,7 +1821,7 @@ function step(dt, noRender) {
     drawMinimap();
     updateLights(dt, G.time, player.pos);
   } else if (state === 'title') {
-    // v15 menu backdrop: a slow aerial drift over the food-court atrium at night (carousel, three balcony rings, a few mannequins)
+    // menu backdrop: a slow aerial drift over the food-court atrium at night (carousel, three balcony rings, a few mannequins)
     const t = G.time;
     camera.position.set(
       103 + Math.sin(t * 0.043) * 5,
@@ -1847,8 +1847,6 @@ function step(dt, noRender) {
     updateBooms(dt);
   }
   if (state === 'paused' || state === 'over') drawWeapon = false;
-  else if (state === 'playing') {
-  }
   polishStep(dt);
   if (noRender) return;
   doRender();
@@ -1882,8 +1880,10 @@ camera.lookAt(89, 3.3, -1.5);
 camera.fov = 58;
 camera.updateProjectionMatrix();
 frame();
-// test / debug hooks
-window.__game = {
+// Debug / test hooks. They are published on window.__game only when the page is opened with ?debug (see 09_ui.js),
+// so the live game does not expose its internals.
+const DEBUG_MODE = new URLSearchParams(location.search).has('debug');
+const debugApi = {
   VOL,
   BOSS_DEF: BOSS,
   skipEnding,

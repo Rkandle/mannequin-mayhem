@@ -1,0 +1,150 @@
+// Verifies that the debug hooks are gated behind ?debug:
+//   - without ?debug the live game runs normally but window.__game is undefined
+//   - with ?debug the hooks are exposed
+const { chromium } = require('playwright-core');
+const path = require('path');
+const ROOT = path.resolve(__dirname, '..');
+const FILE = 'file://' + path.join(ROOT, process.argv[2] || 'index.html');
+let pass = 0,
+  fail = 0;
+const ok = (c, m) => {
+  console.log((c ? 'PASS ' : 'FAIL ') + m);
+  c ? pass++ : fail++;
+};
+(async () => {
+  const b = await chromium.launch({
+    executablePath: '/usr/bin/google-chrome',
+    args: [
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--ignore-gpu-blocklist',
+      '--autoplay-policy=no-user-gesture-required',
+    ],
+  });
+  const open = async (query) => {
+    const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+    const errs = [];
+    p.on('console', (m) => {
+      if (m.type() === 'error') errs.push(m.text());
+    });
+    p.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
+    await p.goto(FILE + query, { timeout: 120000 });
+    await p.waitForFunction(
+      () => document.getElementById('loading').classList.contains('done'),
+      null,
+      {
+        timeout: 120000,
+      },
+    );
+    return { p, errs };
+  };
+
+  // ---- 1. no query string: the game runs, the internals are not exposed ----
+  for (const query of ['', '?nodebug', '?debugger=1']) {
+    const { p, errs } = await open(query);
+    const hidden = await p.evaluate(() => ({
+      game: typeof window.__game,
+      inWindow: '__game' in window,
+    }));
+    ok(
+      hidden.game === 'undefined' && !hidden.inWindow,
+      'index.html' + query + ': window.__game is undefined (' + hidden.game + ')',
+    );
+    if (query === '') {
+      const items = await p.evaluate(() =>
+        [...document.querySelectorAll('#mItems .mi')].map((e) => e.textContent.trim()),
+      );
+      ok(
+        items.join('|') === 'Start Game|Controls|Settings',
+        'main menu renders: ' + items.join(' / '),
+      );
+      await p.keyboard.press('Enter');
+      await p.waitForFunction(
+        () => document.getElementById('title').classList.contains('ready'),
+        null,
+        {
+          timeout: 10000,
+        },
+      );
+      ok(true, 'menu unlocks on a key press');
+      await p.click('#ctrlBtn');
+      await p.waitForFunction(
+        () => document.getElementById('controls').classList.contains('show'),
+        null,
+        {
+          timeout: 10000,
+        },
+      );
+      ok(true, 'Controls screen opens');
+      await p.keyboard.press('Escape');
+      await p.waitForFunction(
+        () => document.getElementById('title').classList.contains('show'),
+        null,
+        {
+          timeout: 10000,
+        },
+      );
+      await p.waitForTimeout(400);
+      await p.click('#playBtn');
+      let started = true;
+      try {
+        await p.waitForFunction(
+          () => document.getElementById('intro').classList.contains('on'),
+          null,
+          {
+            timeout: 15000,
+          },
+        );
+      } catch (e) {
+        started = false;
+      }
+      ok(started, 'Start Game launches the intro cinematic without window.__game');
+      await p.waitForTimeout(1500);
+      const frames = await p.evaluate(
+        () =>
+          new Promise((res) => {
+            let n = 0;
+            const t0 = performance.now();
+            const tick = () => {
+              n++;
+              performance.now() - t0 < 1000 ? requestAnimationFrame(tick) : res(n);
+            };
+            requestAnimationFrame(tick);
+          }),
+      );
+      ok(frames >= 2, 'the render loop keeps running (' + frames + ' frames in 1 s)');
+    }
+    ok(
+      errs.length === 0,
+      'index.html' + query + ': no console errors ' + JSON.stringify(errs.slice(0, 3)),
+    );
+    await p.close();
+  }
+
+  // ---- 2. ?debug: the hooks are exposed ----
+  for (const query of ['?debug', '?foo=1&debug']) {
+    const { p, errs } = await open(query);
+    await p.waitForFunction(() => window.__game && window.__game.ready, null, { timeout: 120000 });
+    const dbg = await p.evaluate(() => ({
+      game: typeof window.__game,
+      step: typeof window.__game.step,
+      state: window.__game.state,
+    }));
+    ok(
+      dbg.game === 'object' && dbg.step === 'function',
+      'index.html' + query + ': window.__game is exposed (state ' + dbg.state + ')',
+    );
+    ok(
+      errs.length === 0,
+      'index.html' + query + ': no console errors ' + JSON.stringify(errs.slice(0, 3)),
+    );
+    await p.close();
+  }
+
+  console.log('RESULT ' + pass + ' passed, ' + fail + ' failed');
+  await b.close();
+  process.exit(fail ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

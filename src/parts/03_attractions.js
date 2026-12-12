@@ -1,4 +1,4 @@
-// ================= v17j: CAROUSEL + FOUNTAIN DETAIL =================
+// ================= CAROUSEL + FOUNTAIN DETAIL =================
 // Carousel: neon-lit scalloped canopy edge with chasing bulbs, rounding board panels, mirrored centre column, finial,
 // instanced detailed horses (2 paint schemes x 4) on twisted brass poles that bob as the carousel turns.
 // Fountain: neon rings on the outer basin rim, the basin foot and the upper bowl rim, underwater accent lights, tile trim.

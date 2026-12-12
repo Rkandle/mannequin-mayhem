@@ -23,7 +23,7 @@ const ok = (c, m) => {
     if (m.type() === 'error') errs.push(m.text());
   });
   p.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
-  await p.goto('file://' + path.join(ROOT, 'index.html'), { timeout: 120000 });
+  await p.goto('file://' + path.join(ROOT, 'index.html') + '?debug', { timeout: 120000 });
   await p.waitForFunction(() => window.__game && __game.ready, null, { timeout: 120000 });
   const T = await p.evaluate(() => {
     const t = ($) => document.getElementById($).textContent;
@@ -1209,7 +1209,7 @@ const ok = (c, m) => {
       window.__frozen = 1000;
       performance.now = () => (window.__frozen != null ? window.__frozen : rn());
     }, BOT_SEEDS[0]);
-    await pf.goto('file://' + path.join(ROOT, 'index.html'), { timeout: 120000 });
+    await pf.goto('file://' + path.join(ROOT, 'index.html') + '?debug', { timeout: 120000 });
     await pf.waitForFunction(() => window.__game && __game.ready, null, { timeout: 120000 });
     await pf.evaluate(() => {
       window.__frozen = null;

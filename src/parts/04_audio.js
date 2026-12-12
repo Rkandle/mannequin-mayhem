@@ -163,7 +163,7 @@ function noise(t, dur, peak, ftype, f0, f1, dest, q, shaper) {
   s.start(t, Math.random() * 0.9);
   s.stop(t + dur + 0.05);
 }
-// ---------- NEON EDITION v9 weapon voices: "boom, not pew". No pitch-falling laser chirps at all.
+// ---------- NEON EDITION weapon voices: "boom, not pew". No pitch-falling laser chirps at all.
 // Every report is an explosion / cannon shot built so it still reads on a PHONE speaker (which drops everything below ~200 Hz):
 //   1) crack: 1-4 ms hard-clipped broadband burst
 //   2) boom body: oscillator dropping ~300 -> ~80 Hz, wavefolded + saturated so its harmonics fill 200-1500 Hz
@@ -924,7 +924,7 @@ const TRACKS = [
     boss: true,
     startBar: 6,
   },
-  // v15 main-menu music: slow, warm darksynth (Bb minor, 98 BPM, bell lead over a straight bass). Index 7, never used by a level.
+  // main-menu music: slow, warm darksynth (Bb minor, 98 BPM, bell lead over a straight bass). Index 7, never used by a level.
   {
     name: 'Neon Arcade Lobby',
     bpm: 98,

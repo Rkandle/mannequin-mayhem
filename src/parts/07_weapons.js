@@ -502,7 +502,7 @@ const meshAt = (g, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
   g.add(m);
   return m;
 };
-// v17l: sculpted smooth leather glove. Palm + cuff + sleeve are ONE continuous lofted surface; fingers/thumb are tapered tubes with hemispherical tips;
+// Sculpted smooth leather glove. Palm + cuff + sleeve are ONE continuous lofted surface; fingers/thumb are tapered tubes with hemispherical tips;
 // all vertices are shared/welded with smooth normals (flatShading off); procedural leather grain / bump / roughness / stitch maps.
 const GLOVES = [],
   GL_TAU = Math.PI * 2;
@@ -1087,7 +1087,7 @@ function leftHand(g, x, y, z, ry = 0, C = { yb: 0.027, hw: 0.03 }) {
       Zr,
     );
   }
-  // v17m: support thumb. Base (thenar) is rooted inside the left edge of the palm, then the thumb runs forward (-z) along the upper-left contour of the fore-end,
+  // Support thumb. Base (thenar) is rooted inside the left edge of the palm, then the thumb runs forward (-z) along the upper-left contour of the fore-end,
   // hugging it and curving slightly inward toward the top near the tip. Shorter and thicker than a finger.
   const rT = 0.0152,
     rt = hw + rT * 0.86,

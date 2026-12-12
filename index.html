@@ -32,7 +32,7 @@ button{font-family:inherit}
 .screen.show .in{transform:none;opacity:1}
 .screen.show .in.d2{transition-delay:.08s}
 .screen.center{align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(26,10,52,.72),rgba(8,3,18,.94));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px 0;box-sizing:border-box}
-/* v17o: safe centring - auto margins centre the panel when it fits and collapse to 0 when it does not, so the top (heading) and bottom (Back) are always reachable by scrolling */
+/* safe centring - auto margins centre the panel when it fits and collapse to 0 when it does not, so the top (heading) and bottom (Back) are always reachable by scrolling */
 .screen.center>.panelc{margin:auto;flex:none}
 #title{align-items:center;justify-content:space-between;gap:4vw;padding:0 6vw;background:linear-gradient(90deg,rgba(11,4,26,.94) 0%,rgba(11,4,26,.74) 40%,rgba(11,4,26,.2) 100%)}
 .tcol{max-width:620px;flex:0 1 auto;min-width:0}
@@ -165,7 +165,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 #bossCard .nm{display:inline-block;padding:0 .14em;margin-top:6px;font:900 italic clamp(48px,7vw,104px)/1 var(--disp);letter-spacing:6px;background:linear-gradient(180deg,#fff 0%,#ffd6f0 40%,#ff4fb8 66%,#8a35ff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(255,63,180,.75)) drop-shadow(0 3px 0 rgba(20,0,40,.9))}
 #bossCard .st{margin-top:8px;font:700 12px var(--f);letter-spacing:6px;text-transform:uppercase;color:var(--g)}
 #hud.cine>*:not(#bossCard):not(#bossHud):not(#banner):not(#results){opacity:0!important}
-/* ---------- v17: combo / best / results / gamepad focus / retro fallback ---------- */
+/* ---------- combo / best / results / gamepad focus / retro fallback ---------- */
 #score .hbest{margin-top:2px;font:700 11px var(--mono);letter-spacing:2px;color:var(--g);opacity:.85}
 #score .hbest.new{color:var(--yel);text-shadow:0 0 10px rgba(255,216,74,.7);opacity:1}
 #combo{margin-top:8px;display:flex;align-items:baseline;gap:8px;opacity:0;transform:translateX(-6px);transition:opacity .25s,transform .25s}
@@ -194,7 +194,7 @@ body.retro-css #retroCss{display:block}
 .madeby{display:none;margin-top:18px;font-size:15px;letter-spacing:6px;text-transform:uppercase;color:var(--w);text-shadow:0 0 16px rgba(255,63,180,.75),0 0 4px rgba(63,240,255,.4)}
 .madeby.on{display:block}
 
-/* ---------- v15 main menu ---------- */
+/* ---------- main menu ---------- */
 #title{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:0 7vw;background:linear-gradient(90deg,rgba(8,2,20,.9) 0%,rgba(8,2,20,.62) 46%,rgba(8,2,20,.28) 100%);-webkit-backdrop-filter:blur(2.5px) brightness(.62) saturate(1.1);backdrop-filter:blur(2.5px) brightness(.62) saturate(1.1);overflow:hidden}
 #title .mgrid{position:absolute;left:-30%;right:-30%;bottom:-8%;height:40%;pointer-events:none;opacity:.55;transform:perspective(380px) rotateX(62deg);transform-origin:50% 100%;background:linear-gradient(transparent 0,rgba(255,63,180,.7) 2px,transparent 2px) 0 0/100% 44px,linear-gradient(90deg,transparent 0,rgba(63,240,255,.55) 2px,transparent 2px) 0 0/64px 100%;-webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%);animation:gridmove 1.6s linear infinite}
 #title .mscan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px);mix-blend-mode:multiply;opacity:.55}
@@ -243,7 +243,7 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
 .tog button.on{background:var(--cyan);color:#0b0618;box-shadow:0 0 16px rgba(63,240,255,.5)}
 @media (max-width:760px){#title{align-items:center;text-align:center;padding:0 5vw}.mitems{align-items:center}.mlogo{text-align:center}h1.neon span{margin:0 auto}.gate{font-size:12px;letter-spacing:.3em}}
 @media (max-height:520px){.mitems{margin-top:14px}.mi{padding:4px 18px 4px 30px}.meyebrow{margin-bottom:6px}.tube{margin-top:8px}}
-/* ---------- v15 intro cinematic ---------- */
+/* ---------- intro cinematic ---------- */
 #intro{position:fixed;inset:0;z-index:40;pointer-events:none;visibility:hidden}
 #intro.on{visibility:visible;pointer-events:auto}
 #intro .bar{position:absolute;left:0;right:0;height:12.5vh;background:#000;transition:transform 1.1s cubic-bezier(.3,.7,.2,1)}
@@ -263,7 +263,7 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
 #iSkip.show{opacity:.85}
 #iSkip kbd{margin:0 6px}
 
-/* v15 cinematic extras: rack-focus overlay, title slam, letterbox retract */
+/* cinematic extras: rack-focus overlay, title slam, letterbox retract */
 #iDof{position:absolute;inset:0;pointer-events:none;opacity:0;-webkit-backdrop-filter:blur(var(--db,0px));backdrop-filter:blur(var(--db,0px));-webkit-mask-image:radial-gradient(ellipse var(--fr,40%) calc(var(--fr,40%) * .72) at var(--fx,50%) var(--fy,50%),transparent 55%,#000 100%);mask-image:radial-gradient(ellipse var(--fr,40%) calc(var(--fr,40%) * .72) at var(--fx,50%) var(--fy,50%),transparent 55%,#000 100%)}
 #iDof.on{opacity:1}
 #intro.out .bar.bt{transform:translateY(-100%)}#intro.out .bar.bb{transform:translateY(100%)}
@@ -408,7 +408,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const lerp = (a, b, t) => a + (b - a) * t;
 const $ = (id) => document.getElementById(id);
-// v17n: degenerate triangles left some merged weapon / glove vertices with zero-length normals. three's lit shaders do
+// World gravity in m/s^2: pulls the player, the mannequins and anything else that falls.
+const GRAVITY = 18;
+// Degenerate triangles left some merged weapon / glove vertices with zero-length normals. three's lit shaders do
 // normalize(vNormal), which is NaN for a zero vector on Metal / ANGLE GPUs (SwiftShader quietly returns 0). Repair any zero or
 // non-finite normal with an outward fallback so no lit mesh can feed NaN into the HDR target.
 function fixNormals(geo) {
@@ -542,7 +544,7 @@ wScene.add(wFlash);
 const POST = { ok: false, on: false, bloom: true, quality: 0 };
 let rtScene, rtB1, rtB2, quadScene, quad, quadCam, matBright, matBlur, matFinal;
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
-// v17n: every post pass sanitises its inputs (NaN / Inf / negative -> 0, HDR capped below the half-float max of 65504) so a single
+// Every post pass sanitises its inputs (NaN / Inf / negative -> 0, HDR capped below the half-float max of 65504) so a single
 // bad pixel can never be smeared by the bloom blur into pixelated black blocks on Metal / ANGLE / Firefox / Safari GPUs.
 const GLSL_SAN =
   'vec3 san(vec3 c){ float s=c.r+c.g+c.b; if(!(s>=0.0) || !(s<1.5e5) || !(c.r>=0.0) || !(c.g>=0.0) || !(c.b>=0.0)) return vec3(0.); return min(c,vec3(6e4)); }';
@@ -560,7 +562,7 @@ vec3 aces(vec3 c){ const mat3 I=mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,
  const mat3 O=mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602));
  c*=1./0.6; c=I*c; c=RRT(c); c=O*c; return clamp(c,0.,1.); }
 void main(){
- vec2 uv=vUv; vec2 cc=uv-.5; uv=.5+cc*(1.+uRetro*.07*dot(cc,cc));   // v17 retro: slight CRT barrel
+ vec2 uv=vUv; vec2 cc=uv-.5; uv=.5+cc*(1.+uRetro*.07*dot(cc,cc));   // retro filter: slight CRT barrel
  vec2 d=uv-.5; float r2=dot(d,d); vec2 off=d*r2*uCA;
  float jit=uRetro*(hash(vec2(floor(uv.y*180.),floor(uTime*24.)))-.5)*.0016; vec2 bl=vec2(uRetro*.0028+jit,0.);   // VHS chroma bleed + line jitter
  vec3 c=san(vec3(texture2D(tScene,uv+off+bl).r,texture2D(tScene,uv+vec2(jit,0.)).g,texture2D(tScene,uv-off-bl).b));
@@ -1501,7 +1503,7 @@ function menuTex(kind, title) {
   return T(c, true, false);
 }
 
-// ================= v17j: CAROUSEL + FOUNTAIN DETAIL =================
+// ================= CAROUSEL + FOUNTAIN DETAIL =================
 // Carousel: neon-lit scalloped canopy edge with chasing bulbs, rounding board panels, mirrored centre column, finial,
 // instanced detailed horses (2 paint schemes x 4) on twisted brass poles that bob as the carousel turns.
 // Fountain: neon rings on the outer basin rim, the basin foot and the upper bowl rim, underwater accent lights, tile trim.
@@ -1995,7 +1997,7 @@ function updateFountainNeon(time) {
   F.mats[1].color.copy(F.base[1]).multiplyScalar((1.9 - s) * pw);
 }
 
-// ================= v17j: MALL ENDS =================
+// ================= MALL ENDS =================
 // West end (opposite the food court): STARLIGHT CINEMA 8 on level 3 over two anchor department stores (levels 1-2).
 // East end (food court end): an anchor department store on every level. Each is a real walk-in room built
 // behind the end-wall line (x < WX0 / x > WX1), so every walkway in front stays exactly as it was.
@@ -3489,7 +3491,7 @@ function endTheater(room, inst, P) {
     eDeco(0.4, 0.3, 0.45, M.dark, px, cy + 0.15, 0.6);
   }
   planeAt(10, 1.56, C.menu, xo(7.97), y0 + 3.1, 0, ryM, 0, false);
-  // v17o: all eight auditorium doors in one row on the back wall, numbered 1..8 from the far RIGHT (-z, facing into the theater from the mall) to the far LEFT (+z)
+  // All eight auditorium doors in one row on the back wall, numbered 1..8 from the far RIGHT (-z, facing into the theater from the mall) to the far LEFT (+z)
   [-19.5, -15.5, -11.5, -7.5, 7.5, 11.5, 15.5, 19.5].forEach((z, i) => {
     const n = i + 1;
     planeAt(2.4, 2.6, C.door, xo(7.97), y0 + 1.3, z, ryM, 0, false);
@@ -3507,7 +3509,7 @@ function endTheater(room, inst, P) {
 const mn3 = Math.min,
   mx3 = Math.max;
 
-// ---------- v17o: wing anchor department stores (BELMONT & CO. north, GRAND MERCANTILE south): per-level high sign + lit glass display windows ----------
+// ---------- wing anchor department stores (BELMONT & CO. north, GRAND MERCANTILE south): per-level high sign + lit glass display windows ----------
 const WING_INST = { fig: [[], [], [], []], stack: [] }; // merged into the end-room instanced decor by endsBuild
 const WING_SUBS = [
   'FASHIONS \u00b7 BEAUTY \u00b7 GIFTS',
@@ -3818,7 +3820,7 @@ const M = {
     return std({ map: t, roughness: 0.45 });
   })(),
 };
-// ================= NEON MALL v10: THREE STORIES =================
+// ================= NEON MALL: THREE STORIES =================
 // Footprint 264 x 60 m per floor (old mall: 192 x 40 ground + two 8 m balcony strips). Floors at y = 0 / 5.6 / 11.2, roof at 16.8.
 // Floors 1 and 2 are galleries (a ring of 8 m strips + the two end slabs + bridges) around one huge open void, so the whole
 // ground floor (galleria, fountain, food court) is visible from every balcony. Floors are joined by two escalator banks
@@ -3900,7 +3902,7 @@ const SPAWNS = [],
 const ARCADES = [],
   HUMS = [],
   SHAFTS = [],
-  LIVED = { arc: null, glow: null, pools: null, fglow: null, jets: null, t: 0 }; // v17 lived-in mall
+  LIVED = { arc: null, glow: null, pools: null, fglow: null, jets: null, t: 0 }; // lived-in mall effects
 const BRIDGES = {
   1: [
     [-80, -74],
@@ -4440,7 +4442,7 @@ function anchorTex() {
     g.fillRect(i * 175, 0, 6, 512);
   }
   for (const fyy of [20, 190, 360]) {
-    /* v17o: the baked dark side windows are gone - real lit glass display windows (03_ends.js: wingAnchorFronts) stand there now */ g.fillStyle =
+    /* the baked dark side windows are gone - real lit glass display windows (03_ends.js: wingAnchorFronts) stand there now */ g.fillStyle =
       '#101214';
     g.fillRect(380, fyy + 10, 264, 140);
     g.fillStyle = 'rgba(80,100,110,.35)';
@@ -4513,7 +4515,7 @@ function buildWing(W, ci0) {
   // anchor department store facade (three stories) at the far end
   planeAt(2 * WHW, CEIL, anchorTex(), c, CEIL / 2, Z(WZ1 - 0.3), s > 0 ? Math.PI : 0, 0, true);
   {
-    wingAnchorFronts(W); // v17o: a store-name sign + two lit mannequin windows flanking the closed doors, on every level
+    wingAnchorFronts(W); // a store-name sign + two lit mannequin windows flanking the closed doors, on every level
     const ws = signBox(12, 1.6, 0.2, signMat(W.name, s > 0 ? 0 : 4, 'on'));
     ws.rotation.y = s > 0 ? 0 : Math.PI;
     ws.position.set(c, 15.2, Z(WZ + 0.3));
@@ -4764,7 +4766,7 @@ function buildLevel() {
           );
     }
   }
-  // v17j: the two end walls are now the storefronts of the end rooms (03_ends.js: endsBuild)
+  // the two end walls are now the storefronts of the end rooms (03_ends.js: endsBuild)
   // ---- ceilings / skylights ----
   for (const y of [F1 - SLAB, F2 - SLAB, CEIL]) {
     ceilRect(WX0, WX1, VZ, WZ, y);
@@ -4802,8 +4804,8 @@ function buildLevel() {
         shop(name, t, idx, x, fy, fh, s);
       }
   for (const W of WINGS) ci = buildWing(W, ci);
-  // v17j: the old west-wall anchor facade canvas (removed when the end rooms replaced it) drew stain(30) + noiseFill(1024x512) here.
-  // Draw it again off-screen (plus its sign texture) so later Math.random draws (rubble, paper, food-court tables/chairs, ...) stay close to the v17i stream.
+  // The old west-wall anchor facade canvas (removed when the end rooms replaced it) drew stain(30) + noiseFill(1024x512) here.
+  // Draw it again off-screen (plus its sign texture) so later Math.random draws (rubble, paper, food-court tables/chairs, ...) stay close to the sequence the level layout was tuned against.
   // (Within ~40 draws: the moved stalls / end rooms change a few later draws, so the food-court seating is a similar but not identical random layout.)
   {
     const [c, g] = mkc(1024, 512);
@@ -4811,7 +4813,6 @@ function buildLevel() {
     noiseFill(g, 1024, 512, 18);
     signMat('ASHFORD & KNOX', 5, 'on'); /* its unlit face drew stain(10) + noiseFill(512x96) */
   }
-  // v17p: the random red EXIT signs over storefronts were removed
   // ---- fountain (still running) ----
   {
     const fx = FOUNT_X;
@@ -4845,7 +4846,7 @@ function buildLevel() {
     addMesh(bowl);
     fountainNeon(
       fx,
-    ); /* v17j: neon rim/foot/bowl rings, underwater lights, tile trim - visuals only, collider unchanged */
+    ); /* neon rim/foot/bowl rings, underwater lights, tile trim - visuals only, collider unchanged */
   }
   // ---- planters, benches, covers: ground ----
   for (const [px, pz] of [
@@ -4870,7 +4871,7 @@ function buildLevel() {
       pz,
       0,
       px === -76 && pz === 0 ? 4 : 0,
-    ); /* v17p: the ground palm at (-76, 0) stands under the level-2 west cross-bridge: 4 trunk segments keep its crown >= 1 m under the bridge underside */
+    ); /* the ground palm at (-76, 0) stands under the level-2 west cross-bridge: 4 trunk segments keep its crown >= 1 m under the bridge underside */
   for (const [bx, bz, br] of [
     [-30, 6.2, 0],
     [-30, -6.2, 0],
@@ -5004,7 +5005,7 @@ function buildLevel() {
     scene.add(ip);
   }
   foodCourt();
-  endsBuild(); // v17j: cinema + anchor department stores at both ends, wing-end storefronts
+  endsBuild(); // cinema + anchor department stores at both ends, wing-end storefronts
   buildRailMeshes();
   finalizeKioskMaps(); // per-kiosk map faces (needs slabs, connectors, shops and the food court to exist)
   // photo booths: busy open spots - ground spine east concourse (-16, 0), level 2 north balcony (55, 26), level 3 south balcony (-88, -26). Front faces +z / -z / +z.
@@ -5093,7 +5094,7 @@ function palmPlanter(x, z, y = 0, forceSeg = 0) {
   const soil = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.05, 2.7), M.soil);
   soil.position.set(x, y + 0.9, z);
   scene.add(soil);
-  // v17o: palms standing on an upper floor are shortened (4 / 5 trunk segments instead of 7) so the highest frond stays >= 1 m under the slab / roof above
+  // palms standing on an upper floor are shortened (4 / 5 trunk segments instead of 7) so the highest frond stays >= 1 m under the slab / roof above
   const nSeg = forceSeg || (y < 1 ? 7 : y < 8 ? 4 : 5),
     topH = y < 1 && !forceSeg ? TREE_H : 0.9 + nSeg * 0.58 + 0.8;
   addSolid(x - TREE_R, x + TREE_R, y + 0.9, y + topH, z - TREE_R, z + TREE_R);
@@ -5140,7 +5141,7 @@ function palmPlanter(x, z, y = 0, forceSeg = 0) {
     for (let i = scene.children.length - 8; i < scene.children.length; i++)
       top.expandByObject(scene.children[i]);
     TREE_TOPS.push([x, z, y, top.max.y, top.min.x, top.max.x, top.min.z, top.max.z]);
-  } // v17o: world-space frond extents for the overhead-clearance audit
+  } // world-space frond extents for the overhead-clearance audit
 }
 function bench(x, z, y = 0, ry = 0) {
   const gr = new THREE.Group();
@@ -5398,7 +5399,7 @@ function kioskDirectory() {
       y += 14;
     }
   });
-  // v17j: anchors + cinema band (both mall ends, every level, and the two wing anchors)
+  // anchors + cinema band (both mall ends, every level, and the two wing anchors)
   g.save();
   g.shadowColor = CYAN;
   g.shadowBlur = 14;
@@ -6041,7 +6042,7 @@ function foodCourt() {
     ['S', 140],
   ].forEach(([wall, p], i) =>
     defs.push({ n: KD[6 + i][0], k: KD[6 + i][1], wall, p }),
-  ); /* v17j: east wall is the anchor store now; two stalls moved to the blank 131-152 m runs */
+  ); /* east wall is the anchor store now; two stalls moved to the blank 131-152 m runs */
   defs.forEach((d, i) => {
     const g = new THREE.Group();
     const rotY = d.wall === 'N' ? Math.PI : d.wall === 'S' ? 0 : -Math.PI / 2;
@@ -6303,7 +6304,7 @@ function foodCourt() {
   );
   rim.position.y = 4.65;
   carousel.add(rim);
-  carouselDetail(carousel); // v17j (03_attractions.js): neon canopy edge + chasing bulbs, rounding boards, centre column, finial, instanced detailed horses on twisted brass poles
+  carouselDetail(carousel); // see 03_attractions.js: neon canopy edge + chasing bulbs, rounding boards, centre column, finial, instanced detailed horses on twisted brass poles
   boxAt(7.4, 0.5, 2.6, M.conc, CAR_X, 0, 0, true, false, false);
   boxAt(2.6, 0.5, 7.4, M.conc, CAR_X, 0, 0, true, false, false);
   const cs = signMat('STARLIGHT CAROUSEL', 0, 'on');
@@ -6337,7 +6338,7 @@ function foodCourt() {
       scene.add(b);
       tagSign(b, 'FOOD COURT hanging', 'sign');
     }
-  } // v17j: hangs over the food-court atrium (the east wall is the anchor store now)
+  } // hangs over the food-court atrium (the east wall is the anchor store now)
 }
 // ---------- lights: fixtures + dynamic nearest-light pool ----------
 function addFix(x, y, z, floor, state) {
@@ -6751,7 +6752,7 @@ function buildAtmosphere() {
       for (let z = sk.z0 + sk.sz / 2; z < sk.z1; z += sk.sz) {
         if (Math.random() > 0.55 || n > 26) continue;
         n++;
-        /* v17k: more skylight shafts (same RNG draws) */ const w = sk.sx * 0.8,
+        /* more skylight shafts (same RNG draws) */ const w = sk.sx * 0.8,
           d = sk.sz * 0.8;
         for (const along of [0, 1]) {
           const geo = new THREE.BufferGeometry();
@@ -7053,7 +7054,7 @@ function mergeStatic() {
     if (shootSet.has(list[0])) levelMeshes.push(mm);
     for (const m of list) {
       for (const ch of m.children.slice()) scene.attach(ch);
-      /* v17j: keep un-merged children (sign faces on signBox) - they used to vanish with their merged parent */ if (
+      /* keep un-merged children (sign faces on signBox) - they used to vanish with their merged parent */ if (
         m.parent
       )
         m.parent.remove(m);
@@ -7154,7 +7155,7 @@ function auditSigns() {
   };
 }
 
-// ================= v17: a more lived-in mall (glossy floors, light pools, arcade glow, fountain jets, buzzing signs) =================
+// ================= a more lived-in mall (glossy floors, light pools, arcade glow, fountain jets, buzzing signs) =================
 // Everything here is decorative: nothing is added to levelMeshes (shots) or solids (movement / nav), and no Math.random() is used,
 // so the layout, collisions and routing are exactly as before. Instanced where it repeats (~6 extra draw calls in total).
 function glowTex(kind) {
@@ -8420,7 +8421,7 @@ const PHOTO_BOOTH_SPOTS = [
 buildLevel();
 finishLevel();
 
-// ================= v17k: VOLUMETRIC LIGHTING =================
+// ================= VOLUMETRIC LIGHTING =================
 // Extra atmosphere on top of the skylight shafts: soft overhead haze, downward light cones from the lit ceiling fluorescents
 // (warm white) and from neon balcony tubes / shop signs (their own neon colour), plus drifting dust in the beams.
 // All additive, depth-write off, no real lights added, deterministic (no Math.random) so the level RNG stream is unchanged.
@@ -8461,7 +8462,7 @@ function buildVolumetrics() {
   const coneTex = volConeTex();
   // view-dependent beam shader: bright where you look through the middle of the cone, fading to nothing at its silhouette,
   // towards the floor, far away (fog-like) and when the camera is right inside it (so it never becomes a solid wall of colour).
-  // v17n: NaN-safe. With 4x MSAA, real GPUs evaluate varyings at sample points that can lie just OUTSIDE the triangle, so vUv.y
+  // NaN-safe. With 4x MSAA, real GPUs evaluate varyings at sample points that can lie just OUTSIDE the triangle, so vUv.y
   // was extrapolated slightly below 0 along each cone's bottom rim and pow(negative, 1.6) = NaN on Metal/ANGLE. Additive blending
   // wrote that NaN into the HDR target and the quarter-res bloom blur smeared it into big pixelated black blocks/rings.
   // Now: every pow() base is clamped to >= 1e-4, every normalize() is length-guarded and the output is clamped finite.
@@ -8765,7 +8766,7 @@ function noise(t, dur, peak, ftype, f0, f1, dest, q, shaper) {
   s.start(t, Math.random() * 0.9);
   s.stop(t + dur + 0.05);
 }
-// ---------- NEON EDITION v9 weapon voices: "boom, not pew". No pitch-falling laser chirps at all.
+// ---------- NEON EDITION weapon voices: "boom, not pew". No pitch-falling laser chirps at all.
 // Every report is an explosion / cannon shot built so it still reads on a PHONE speaker (which drops everything below ~200 Hz):
 //   1) crack: 1-4 ms hard-clipped broadband burst
 //   2) boom body: oscillator dropping ~300 -> ~80 Hz, wavefolded + saturated so its harmonics fill 200-1500 Hz
@@ -9526,7 +9527,7 @@ const TRACKS = [
     boss: true,
     startBar: 6,
   },
-  // v15 main-menu music: slow, warm darksynth (Bb minor, 98 BPM, bell lead over a straight bass). Index 7, never used by a level.
+  // main-menu music: slow, warm darksynth (Bb minor, 98 BPM, bell lead over a straight bass). Index 7, never used by a level.
   {
     name: 'Neon Arcade Lobby',
     bpm: 98,
@@ -10352,90 +10353,162 @@ function navNearest(lv, ix, iz) {
       }
   return null;
 }
-const _g = new Float32Array(NNX * NNZ),
-  _from = new Int32Array(NNX * NNZ),
-  _mark = new Int32Array(NNX * NNZ);
-let _stamp = 0;
+// ---- grid A* shared by the mannequin navigator (navPath) and the boss navigator (bossNavPath) ----
+// A binary min-heap of (priority, cell) pairs packed into two parallel typed arrays, so queueing a node never allocates.
+class NavHeap {
+  constructor(capacity = 2048) {
+    this.prio = new Float64Array(capacity);
+    this.cell = new Int32Array(capacity);
+    this.size = 0;
+  }
+  clear() {
+    this.size = 0;
+  }
+  grow() {
+    const prio = new Float64Array(this.prio.length * 2),
+      cell = new Int32Array(this.cell.length * 2);
+    prio.set(this.prio);
+    cell.set(this.cell);
+    this.prio = prio;
+    this.cell = cell;
+  }
+  push(prio, cell) {
+    if (this.size === this.prio.length) this.grow();
+    let i = this.size++;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (this.prio[parent] <= prio) break;
+      this.prio[i] = this.prio[parent];
+      this.cell[i] = this.cell[parent];
+      i = parent;
+    }
+    this.prio[i] = prio;
+    this.cell[i] = cell;
+  }
+  // removes the lowest-priority entry and returns its cell
+  pop() {
+    const top = this.cell[0],
+      n = --this.size;
+    if (n > 0) {
+      const prio = this.prio[n],
+        cell = this.cell[n];
+      let i = 0;
+      for (;;) {
+        let m = i,
+          mp = prio;
+        const c1 = 2 * i + 1,
+          c2 = c1 + 1;
+        if (c1 < n && this.prio[c1] < mp) {
+          m = c1;
+          mp = this.prio[c1];
+        }
+        if (c2 < n && this.prio[c2] < mp) m = c2;
+        if (m === i) break;
+        this.prio[i] = this.prio[m];
+        this.cell[i] = this.cell[m];
+        i = m;
+      }
+      this.prio[i] = prio;
+      this.cell[i] = cell;
+    }
+    return top;
+  }
+}
+// Per-search working memory for one nav grid. 'mark' holds the stamp of the search that last touched a cell, so nothing needs clearing between searches.
+class NavScratch {
+  constructor() {
+    this.g = new Float32Array(NNX * NNZ); // cost so far
+    this.from = new Int32Array(NNX * NNZ); // previous cell on the best known route (-1 at the start)
+    this.mark = new Int32Array(NNX * NNZ);
+    this.stamp = 0;
+    this.heap = new NavHeap();
+  }
+}
+const NAV_SCRATCH = new NavScratch();
+const NAV_MAX_ITERS = 30000;
+const NAV_DIAGONAL_COST = 1.414;
+// 8-connected A* over the nav grid. Cells are indexed iz * NNX + ix.
+//   walkable(ix, iz)         -> may a body stand in this cell?
+//   edgeFree(cx, cz, dx, dz) -> may it step from cell (cx, cz) by (dx, dz)?
+// The search ends at cell 'goal' (-1 = never). The heuristic aims at cell (tx, tz). With 'trackClosest' it also remembers the visited cell
+// nearest (tx, tz). Returns { found, end }: 'end' is the goal when found, else that closest cell (or the start when not tracking).
+function gridAStar(S, start, goal, tx, tz, walkable, edgeFree, maxIters, trackClosest) {
+  const { g, from, mark, heap } = S,
+    stamp = ++S.stamp;
+  heap.clear();
+  heap.push(0, start);
+  g[start] = 0;
+  from[start] = -1;
+  mark[start] = stamp;
+  let found = false,
+    iters = 0,
+    end = start,
+    endDist = 1e9;
+  while (heap.size && iters++ < maxIters) {
+    const cur = heap.pop(),
+      cx = cur % NNX,
+      cz = (cur / NNX) | 0;
+    if (trackClosest) {
+      const d = (cx - tx) * (cx - tx) + (cz - tz) * (cz - tz);
+      if (d < endDist) {
+        endDist = d;
+        end = cur;
+      }
+    }
+    if (cur === goal) {
+      found = true;
+      end = cur;
+      break;
+    }
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dz) continue;
+        const nx = cx + dx,
+          nz = cz + dz;
+        if (!walkable(nx, nz) || !edgeFree(cx, cz, dx, dz)) continue;
+        if (dx && dz && (!walkable(cx + dx, cz) || !walkable(cx, cz + dz))) continue; // no cutting corners
+        const k = nz * NNX + nx,
+          ng = g[cur] + (dx && dz ? NAV_DIAGONAL_COST : 1);
+        if (mark[k] === stamp && g[k] <= ng) continue;
+        mark[k] = stamp;
+        g[k] = ng;
+        from[k] = cur;
+        const hx = Math.abs(nx - tx),
+          hz = Math.abs(nz - tz);
+        heap.push(ng + (hx + hz) + (NAV_DIAGONAL_COST - 2) * Math.min(hx, hz), k);
+      }
+  }
+  return { found, end };
+}
+// walks the 'from' links back from cell 'end' and returns the route as world-space nodes (y = floor height of level lv), start first
+function tracePath(S, lv, end) {
+  const out = [];
+  for (let k = end; k !== -1; k = S.from[k])
+    out.push(
+      new V3(NX0 + ((k % NNX) + 0.5) * NAVS, FLOORS[lv], NZ0 + (((k / NNX) | 0) + 0.5) * NAVS),
+    );
+  out.reverse();
+  return out;
+}
 function navPath(lv, ax, az, bx, bz) {
   let a = navCell(ax, az),
     b = navCell(bx, bz);
   a = navNearest(lv, a[0], a[1]);
   b = navNearest(lv, b[0], b[1]);
   if (!a || !b) return null;
-  const start = a[1] * NNX + a[0],
-    goal = b[1] * NNX + b[0];
-  _stamp++;
-  const heap = [[0, start]];
-  _g[start] = 0;
-  _from[start] = -1;
-  _mark[start] = _stamp;
-  const push = (n) => {
-    heap.push(n);
-    let i = heap.length - 1;
-    while (i > 0) {
-      const p = (i - 1) >> 1;
-      if (heap[p][0] <= heap[i][0]) break;
-      [heap[p], heap[i]] = [heap[i], heap[p]];
-      i = p;
-    }
-  };
-  const pop = () => {
-    const t = heap[0],
-      l = heap.pop();
-    if (heap.length) {
-      heap[0] = l;
-      let i = 0;
-      for (;;) {
-        let m = i;
-        const c1 = 2 * i + 1,
-          c2 = c1 + 1;
-        if (c1 < heap.length && heap[c1][0] < heap[m][0]) m = c1;
-        if (c2 < heap.length && heap[c2][0] < heap[m][0]) m = c2;
-        if (m === i) break;
-        [heap[m], heap[i]] = [heap[i], heap[m]];
-        i = m;
-      }
-    }
-    return t;
-  };
-  const gx = b[0],
-    gz = b[1];
-  let found = false,
-    iters = 0;
-  while (heap.length && iters++ < 30000) {
-    const [, cur] = pop();
-    if (cur === goal) {
-      found = true;
-      break;
-    }
-    const cx = cur % NNX,
-      cz = (cur / NNX) | 0;
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dz) continue;
-        const nx = cx + dx,
-          nz = cz + dz;
-        if (!navFree(lv, nx, nz) || !navEdge(lv, cx, cz, dx, dz)) continue;
-        if (dx && dz && (!navFree(lv, cx + dx, cz) || !navFree(lv, cx, cz + dz))) continue;
-        const k = nz * NNX + nx,
-          ng = _g[cur] + (dx && dz ? 1.414 : 1);
-        if (_mark[k] === _stamp && _g[k] <= ng) continue;
-        _mark[k] = _stamp;
-        _g[k] = ng;
-        _from[k] = cur;
-        const hx = Math.abs(nx - gx),
-          hz = Math.abs(nz - gz);
-        push([ng + (hx + hz) + (1.414 - 2) * Math.min(hx, hz), k]);
-      }
-  }
-  if (!found) return null;
-  const out = [];
-  for (let k = goal; k !== -1; k = _from[k])
-    out.push(
-      new V3(NX0 + ((k % NNX) + 0.5) * NAVS, FLOORS[lv], NZ0 + (((k / NNX) | 0) + 0.5) * NAVS),
+  const goal = b[1] * NNX + b[0],
+    res = gridAStar(
+      NAV_SCRATCH,
+      a[1] * NNX + a[0],
+      goal,
+      b[0],
+      b[1],
+      (ix, iz) => navFree(lv, ix, iz),
+      (cx, cz, dx, dz) => navEdge(lv, cx, cz, dx, dz),
+      NAV_MAX_ITERS,
+      false,
     );
-  out.reverse();
-  return out;
+  return res.found ? tracePath(NAV_SCRATCH, lv, goal) : null;
 }
 function lineFree(x0, z0, x1, z1, y, r) {
   const d = Math.hypot(x1 - x0, z1 - z0),
@@ -10446,13 +10519,32 @@ function lineFree(x0, z0, x1, z1, y, r) {
   }
   return true;
 }
+// Mannequin body and behaviour tuning (metres, seconds, m/s unless noted).
+const MANNEQUIN = {
+  RADIUS: 0.36, // collision cylinder radius at scale 1
+  HEIGHT: 1.85, // collision cylinder height at scale 1
+  BOSS_RADIUS: 0.3, // the Colossus is built slimmer than an ordinary mannequin
+  WAKE_TIME: 0.55, // seconds of 'waking' twitching before the hunt starts
+  IDLE_DAMP: 0.8, // per-frame horizontal velocity damping while frozen or waking
+  KNOCK_PUSH: 4, // horizontal shove from a knock-back
+  KNOCK_POP: 2.5, // upward hop from a knock-back
+  KNOCK_DAMP: 3, // horizontal velocity decay rate (1/s) while knocked back
+  KNOCK_RISE_AT: 0.55, // below this much knock time left the mannequin gets back up
+  KNOCK_TILT: 1.5, // how far (rad) it topples while knocked down
+  CHARGE_RANGE: 9, // closer than this (and roughly level) it sprints straight at the player
+  FAR_RANGE: 22, // farther than this it also runs, to catch up
+  STOP_RANGE: 0.95, // it stops walking when this close to the player
+  MELEE_RANGE: 1.4,
+  MELEE_COOLDOWN: 1.05,
+  MELEE_WINDUP: 0.35, // length of the swing animation
+};
 class Mannequin {
   constructor(x, y, z, o) {
     this.pos = new V3(x, y, z);
     this.vel = new V3();
     this.scale = o.scale;
-    this.r = 0.36 * o.scale;
-    this.h = 1.85 * o.scale;
+    this.r = MANNEQUIN.RADIUS * o.scale;
+    this.h = MANNEQUIN.HEIGHT * o.scale;
     this.onGround = true;
     this.hp = this.maxHp = o.hp;
     this.walk = o.walk;
@@ -10691,7 +10783,7 @@ class Mannequin {
   wake() {
     if (this.state !== 'frozen') return;
     this.state = 'waking';
-    this.wakeT = 0.55;
+    this.wakeT = MANNEQUIN.WAKE_TIME;
     SFX.creak(clamp(1 - this.pos.distanceTo(player.pos) / 30, 0, 1));
   }
   hit(dmg, head, dir, imp = 1) {
@@ -10710,9 +10802,9 @@ class Mannequin {
     this.knockT = t;
     this.knockMax = t;
     this.state = this.state === 'frozen' ? 'hunt' : this.state;
-    this.vel.x += dir.x * 4;
-    this.vel.z += dir.z * 4;
-    this.vel.y = 2.5;
+    this.vel.x += dir.x * MANNEQUIN.KNOCK_PUSH;
+    this.vel.z += dir.z * MANNEQUIN.KNOCK_PUSH;
+    this.vel.y = MANNEQUIN.KNOCK_POP;
     this.onGround = false;
     this.tiltDir = Math.random() < 0.5 ? -1 : 1;
   }
@@ -10863,44 +10955,60 @@ class Mannequin {
       dz = player.pos.z - this.pos.z,
       dist = Math.hypot(dx, dz),
       dy = player.pos.y - this.pos.y;
-    if (this.knockT > 0) {
-      this.knockT -= dt;
-      const up = this.knockT < 0.55,
-        target = up ? 0 : -1.5 * (this.tiltDir || 1);
-      this.tilt += (target - this.tilt) * Math.min(1, dt * (up ? 5 : 12));
-      this.vel.x *= Math.exp(-3 * dt);
-      this.vel.z *= Math.exp(-3 * dt);
-      this.vel.y -= 18 * dt;
-      moveEntity(this, dt);
-      this.sync();
-      if (this.knockT <= 0) this.tilt = 0;
-      return;
+    if (this.knockT > 0) this.updateKnockback(dt);
+    else if (this.state === 'frozen') this.updateFrozen(dt, dist, dy);
+    else if (this.state === 'waking') this.updateWaking(dt, dx, dz);
+    else this.updateHunt(dt, dx, dz, dist, dy);
+  }
+  // gravity plus collision-resolved movement
+  fallAndMove(dt) {
+    this.vel.y -= GRAVITY * dt;
+    moveEntity(this, dt);
+  }
+  // shared by the statue states (frozen / waking): bleed off sideways velocity, fall, move and refresh the mesh
+  standStill(dt) {
+    this.vel.x *= MANNEQUIN.IDLE_DAMP;
+    this.vel.z *= MANNEQUIN.IDLE_DAMP;
+    this.fallAndMove(dt);
+    this.sync();
+  }
+  updateKnockback(dt) {
+    this.knockT -= dt;
+    const up = this.knockT < MANNEQUIN.KNOCK_RISE_AT,
+      target = up ? 0 : -MANNEQUIN.KNOCK_TILT * (this.tiltDir || 1);
+    this.tilt += (target - this.tilt) * Math.min(1, dt * (up ? 5 : 12));
+    const damp = Math.exp(-MANNEQUIN.KNOCK_DAMP * dt);
+    this.vel.x *= damp;
+    this.vel.z *= damp;
+    this.fallAndMove(dt);
+    this.sync();
+    if (this.knockT <= 0) this.tilt = 0;
+  }
+  updateFrozen(dt, dist, dy) {
+    this.wakeTimer -= dt;
+    if (this.wakeTimer <= 0 || (dist < this.wakeDist && Math.abs(dy) < 3)) this.wake();
+    this.standStill(dt);
+  }
+  updateWaking(dt, dx, dz) {
+    this.wakeT -= dt;
+    this.facing = turnTo(this.facing, Math.atan2(dx, dz), dt * 7);
+    if (Math.random() < 0.3) {
+      this.P.head.rotation.z = rand(-0.5, 0.5);
+      this.P.torso.rotation.y = rand(-0.3, 0.3);
     }
-    if (this.state === 'frozen') {
-      this.wakeTimer -= dt;
-      if (this.wakeTimer <= 0 || (dist < this.wakeDist && Math.abs(dy) < 3)) this.wake();
-      this.vel.x *= 0.8;
-      this.vel.z *= 0.8;
-      this.vel.y -= 18 * dt;
-      moveEntity(this, dt);
-      this.sync();
-      return;
+    if (this.wakeT <= 0) this.state = 'hunt';
+    this.standStill(dt);
+  }
+  // hit the player when close enough and the swing is off cooldown
+  tryMelee(dx, dz, dist, dy) {
+    if (dist < MANNEQUIN.MELEE_RANGE && Math.abs(dy) < 1.3 && this.attackCd <= 0) {
+      this.attackCd = MANNEQUIN.MELEE_COOLDOWN;
+      this.attackT = MANNEQUIN.MELEE_WINDUP;
+      damagePlayer(this.dmg, dx / (dist || 1), dz / (dist || 1));
+      SFX.swing(1);
     }
-    if (this.state === 'waking') {
-      this.wakeT -= dt;
-      this.facing = turnTo(this.facing, Math.atan2(dx, dz), dt * 7);
-      if (Math.random() < 0.3) {
-        this.P.head.rotation.z = rand(-0.5, 0.5);
-        this.P.torso.rotation.y = rand(-0.3, 0.3);
-      }
-      if (this.wakeT <= 0) this.state = 'hunt';
-      this.vel.x *= 0.8;
-      this.vel.z *= 0.8;
-      this.vel.y -= 18 * dt;
-      moveEntity(this, dt);
-      this.sync();
-      return;
-    }
+  }
+  updateHunt(dt, dx, dz, dist, dy) {
     const tgt0 = this.pathTarget(),
       tgt = this.navGoal(tgt0, dt);
     let tx = tgt.x - this.pos.x,
@@ -10925,19 +11033,18 @@ class Mannequin {
     tz /= tl;
     const [sx, sz] = this.steer(tx, tz);
     const same = Math.abs(dy) < 2.2;
-    const charging = same && dist < 9 && Math.abs(dy) < 2.5;
-    const far = !charging && dist > 22,
+    const charging = same && dist < MANNEQUIN.CHARGE_RANGE && Math.abs(dy) < 2.5;
+    const far = !charging && dist > MANNEQUIN.FAR_RANGE,
       lurch = charging || far ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(this.phase * Math.PI));
     let spd =
       (charging ? this.run : far ? this.run * 0.95 : this.walk) *
       lurch *
       (this.attackT > 0 ? 0.3 : 1);
-    if (dist < 0.95 && Math.abs(dy) < 1.3) spd = 0;
+    if (dist < MANNEQUIN.STOP_RANGE && Math.abs(dy) < 1.3) spd = 0;
     const k = 1 - Math.exp(-7 * dt);
     this.vel.x += (sx * spd - this.vel.x) * k;
     this.vel.z += (sz * spd - this.vel.z) * k;
-    this.vel.y -= 18 * dt;
-    moveEntity(this, dt);
+    this.fallAndMove(dt);
     this.facing = turnTo(
       this.facing,
       charging && dist < 3 ? Math.atan2(dx, dz) : Math.atan2(sx, sz),
@@ -10952,12 +11059,7 @@ class Mannequin {
       this.lastPos.copy(this.pos);
       this.stuckT = 0;
     }
-    if (dist < 1.4 && Math.abs(dy) < 1.3 && this.attackCd <= 0) {
-      this.attackCd = 1.05;
-      this.attackT = 0.35;
-      damagePlayer(this.dmg, dx / (dist || 1), dz / (dist || 1));
-      SFX.swing(1);
-    }
+    this.tryMelee(dx, dz, dist, dy);
     const hs = Math.hypot(this.vel.x, this.vel.z);
     this.phase += dt * (0.6 + hs * 0.9);
     if (Math.floor(this.phase) !== this.lastStep) {
@@ -10985,7 +11087,7 @@ class Mannequin {
     P.head.rotation.z = this.headTilt;
     if (this.attackT > 0) {
       this.attackT -= dt;
-      const s = 1 - this.attackT / 0.35;
+      const s = 1 - this.attackT / MANNEQUIN.MELEE_WINDUP;
       P.rSh.rotation.x = -2.7 + s * 2.4;
       P.lSh.rotation.x = -1.5;
       P.rEl.rotation.x = -0.3;
@@ -11007,7 +11109,7 @@ class Mannequin {
     }
   }
 }
-// ---- GB-2: solid mannequins. Each live mannequin is a vertical cylinder (radius e.r, feet pos.y .. pos.y+h). ----
+// ---- Solid mannequins. Each live mannequin is a vertical cylinder (radius e.r, feet pos.y .. pos.y+h). ----
 // The player is pushed out along the contact normal (position correction) and the velocity component INTO the mannequin is removed,
 // so the remaining tangential velocity slides around it. Dead/shattered mannequins are removed from `enemies`, so they stop blocking.
 const MQ_SKIN = 0.004; // tiny extra gap so we end the frame just outside contact (no re-penetration jitter)
@@ -11166,7 +11268,7 @@ const BOSS = {
   Z: 0,
   S: 2.6,
   HP: 4875,
-  /* v17k: was 6500, cut 25% */ NAME: 'THE COLOSSUS',
+  /* tuned down 25% from the original 6500 */ NAME: 'THE COLOSSUS',
   SUB: 'FLAGSHIP DISPLAY MODEL  ·  FOOD COURT ATRIUM',
   CINE: 7.2,
 };
@@ -11238,8 +11340,8 @@ function bossWarn(t) {
 // Height is 1.85 * S = 4.81 m, radius 0.3 * S = 0.78 m: the largest uniform scale that walks under F1 slabs (5.1 m) and the visible bridge fascia (4.85 m)
 // plus the F1→F2 escalator undersides (4.9 m). That opens the whole ground floor (wings, spine, court, under-bridge corridors). Overpasses stay off the graph;
 // the player and ordinary mannequins keep using NAVC / navPath unchanged. Upper floors: bossFitsLevel is ground-only (see comment on the helper).
-const BOSS_R = 0.3 * BOSS.S,
-  BOSS_H = 1.85 * BOSS.S,
+const BOSS_R = MANNEQUIN.BOSS_RADIUS * BOSS.S,
+  BOSS_H = MANNEQUIN.HEIGHT * BOSS.S,
   BOSS_NAV_R = BOSS_R + 0.35,
   BOSS_STEP = 0.85; // it steps over anything lower than 0.85 m (tables, chairs, benches); everything taller blocks it
 const BOSS_WALK = 3.3,
@@ -11273,11 +11375,9 @@ function bossBlockedAt(x, z, r) {
 const BN = {
   c: [0, 1, 2].map(() => new Uint8Array(NNX * NNZ)),
   e: [0, 1, 2].map(() => new Int8Array(NNX * NNZ * 8)),
-  g: new Float32Array(NNX * NNZ),
-  from: new Int32Array(NNX * NNZ),
-  mark: new Int32Array(NNX * NNZ),
-  stamp: 0,
 };
+const BOSS_NAV_SCRATCH = new NavScratch();
+const BOSS_NAV_MAX_ITERS = 9000;
 function bossNavFree(lv, ix, iz) {
   if (!bossFitsLevel(lv) || ix < 0 || iz < 0 || ix >= NNX || iz >= NNZ) return false;
   const k = iz * NNX + ix,
@@ -11344,84 +11444,19 @@ function bossNavPath(lv, ax, az, bx, bz) {
     gz0 = clamp(B[1], 0, NNZ - 1),
     gnear = bossNearest(lv, gx0, gz0, 3),
     goal = gnear ? gnear[1] * NNX + gnear[0] : -1;
-  const start = a[1] * NNX + a[0];
-  BN.stamp++;
-  const heap = [[0, start]];
-  BN.g[start] = 0;
-  BN.from[start] = -1;
-  BN.mark[start] = BN.stamp;
-  let found = false,
-    iters = 0,
-    bestK = start,
-    bestH = 1e9;
-  const push = (n) => {
-    heap.push(n);
-    let i = heap.length - 1;
-    while (i > 0) {
-      const p = (i - 1) >> 1;
-      if (heap[p][0] <= heap[i][0]) break;
-      [heap[p], heap[i]] = [heap[i], heap[p]];
-      i = p;
-    }
-  };
-  const pop = () => {
-    const t = heap[0],
-      l = heap.pop();
-    if (heap.length) {
-      heap[0] = l;
-      let i = 0;
-      for (;;) {
-        let m = i;
-        const c1 = 2 * i + 1,
-          c2 = c1 + 1;
-        if (c1 < heap.length && heap[c1][0] < heap[m][0]) m = c1;
-        if (c2 < heap.length && heap[c2][0] < heap[m][0]) m = c2;
-        if (m === i) break;
-        [heap[m], heap[i]] = [heap[i], heap[m]];
-        i = m;
-      }
-    }
-    return t;
-  };
-  while (heap.length && iters++ < 9000) {
-    const [, cur] = pop();
-    const cx = cur % NNX,
-      cz = (cur / NNX) | 0;
-    const hh = (cx - gx0) * (cx - gx0) + (cz - gz0) * (cz - gz0);
-    if (hh < bestH) {
-      bestH = hh;
-      bestK = cur;
-    }
-    if (cur === goal) {
-      found = true;
-      bestK = cur;
-      break;
-    }
-    for (let dz = -1; dz <= 1; dz++)
-      for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dz) continue;
-        const nx = cx + dx,
-          nz = cz + dz;
-        if (!bossNavFree(lv, nx, nz) || !bossNavEdge(lv, cx, cz, dx, dz)) continue;
-        if (dx && dz && (!bossNavFree(lv, cx + dx, cz) || !bossNavFree(lv, cx, cz + dz))) continue;
-        const k = nz * NNX + nx,
-          ng = BN.g[cur] + (dx && dz ? 1.414 : 1);
-        if (BN.mark[k] === BN.stamp && BN.g[k] <= ng) continue;
-        BN.mark[k] = BN.stamp;
-        BN.g[k] = ng;
-        BN.from[k] = cur;
-        const hx = Math.abs(nx - gx0),
-          hz = Math.abs(nz - gz0);
-        push([ng + (hx + hz) + (1.414 - 2) * Math.min(hx, hz), k]);
-      }
-  }
-  const out = [];
-  for (let k = bestK; k !== -1; k = BN.from[k])
-    out.push(
-      new V3(NX0 + ((k % NNX) + 0.5) * NAVS, FLOORS[lv], NZ0 + (((k / NNX) | 0) + 0.5) * NAVS),
-    );
-  out.reverse();
-  out.reached = found;
+  const res = gridAStar(
+    BOSS_NAV_SCRATCH,
+    a[1] * NNX + a[0],
+    goal,
+    gx0,
+    gz0,
+    (ix, iz) => bossNavFree(lv, ix, iz),
+    (cx, cz, dx, dz) => bossNavEdge(lv, cx, cz, dx, dz),
+    BOSS_NAV_MAX_ITERS,
+    true,
+  );
+  const out = tracePath(BOSS_NAV_SCRATCH, lv, res.end);
+  out.reached = res.found;
   return out;
 }
 function bossLineFree(x0, z0, x1, z1, r) {
@@ -11447,8 +11482,8 @@ class Boss extends Mannequin {
       facing: -Math.PI / 2,
     });
     this.boss = true;
-    this.r = 0.3 * BOSS.S;
-    this.h = 1.85 * BOSS.S;
+    this.r = MANNEQUIN.BOSS_RADIUS * BOSS.S;
+    this.h = MANNEQUIN.HEIGHT * BOSS.S;
     this.state = 'intro';
     this.ph = 1;
     this.act = null;
@@ -12057,8 +12092,8 @@ class Boss extends Mannequin {
     if (this.state === 'march') {
       if (this.scale !== BOSS_TRAILER_S) {
         this.scale = BOSS_TRAILER_S;
-        this.r = 0.3 * BOSS_TRAILER_S;
-        this.h = 1.85 * BOSS_TRAILER_S;
+        this.r = MANNEQUIN.BOSS_RADIUS * BOSS_TRAILER_S;
+        this.h = MANNEQUIN.HEIGHT * BOSS_TRAILER_S;
       }
       unstickBoss(this);
     } else if (this.state === 'fight') this.nudgeOut(dt);
@@ -12692,7 +12727,7 @@ function updateBossFight(dt) {
     if (h) h.classList.remove('show');
   }
 }
-// v17k: ending cinematic. Starts the moment the Colossus is beaten: the camera frames it as it cracks apart (dying, 2.4 s),
+// Ending cinematic. Starts the moment the Colossus is beaten: the camera frames it as it cracks apart (dying, 2.4 s),
 // it shatters into neon shards (no gore), two more shard bursts ring out, then the victory banners. Skippable like the intro.
 function bossEnding(dt) {
   const E = G.ending;
@@ -13384,7 +13419,7 @@ const meshAt = (g, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
   g.add(m);
   return m;
 };
-// v17l: sculpted smooth leather glove. Palm + cuff + sleeve are ONE continuous lofted surface; fingers/thumb are tapered tubes with hemispherical tips;
+// Sculpted smooth leather glove. Palm + cuff + sleeve are ONE continuous lofted surface; fingers/thumb are tapered tubes with hemispherical tips;
 // all vertices are shared/welded with smooth normals (flatShading off); procedural leather grain / bump / roughness / stitch maps.
 const GLOVES = [],
   GL_TAU = Math.PI * 2;
@@ -13969,7 +14004,7 @@ function leftHand(g, x, y, z, ry = 0, C = { yb: 0.027, hw: 0.03 }) {
       Zr,
     );
   }
-  // v17m: support thumb. Base (thenar) is rooted inside the left edge of the palm, then the thumb runs forward (-z) along the upper-left contour of the fore-end,
+  // Support thumb. Base (thenar) is rooted inside the left edge of the palm, then the thumb runs forward (-z) along the upper-left contour of the fore-end,
   // hugging it and curving slightly inward toward the top near the tip. Shorter and thicker than a finger.
   const rT = 0.0152,
     rt = hw + rT * 0.86,
@@ -16686,7 +16721,7 @@ function updatePlayer(dt) {
     player.vel.y = 6.2;
     player.onGround = false;
   }
-  player.vel.y -= 18 * dt;
+  player.vel.y -= GRAVITY * dt;
   {
     const sp = Math.hypot(player.vel.x, player.vel.z) * dt,
       n = Math.max(1, Math.min(8, Math.ceil(sp / 0.2))); // sub-step so a fast player/large dt can't tunnel through a mannequin
@@ -18088,7 +18123,7 @@ function step(dt, noRender) {
     drawMinimap();
     updateLights(dt, G.time, player.pos);
   } else if (state === 'title') {
-    // v15 menu backdrop: a slow aerial drift over the food-court atrium at night (carousel, three balcony rings, a few mannequins)
+    // menu backdrop: a slow aerial drift over the food-court atrium at night (carousel, three balcony rings, a few mannequins)
     const t = G.time;
     camera.position.set(
       103 + Math.sin(t * 0.043) * 5,
@@ -18114,8 +18149,6 @@ function step(dt, noRender) {
     updateBooms(dt);
   }
   if (state === 'paused' || state === 'over') drawWeapon = false;
-  else if (state === 'playing') {
-  }
   polishStep(dt);
   if (noRender) return;
   doRender();
@@ -18149,8 +18182,10 @@ camera.lookAt(89, 3.3, -1.5);
 camera.fov = 58;
 camera.updateProjectionMatrix();
 frame();
-// test / debug hooks
-window.__game = {
+// Debug / test hooks. They are published on window.__game only when the page is opened with ?debug (see 09_ui.js),
+// so the live game does not expose its internals.
+const DEBUG_MODE = new URLSearchParams(location.search).has('debug');
+const debugApi = {
   VOL,
   BOSS_DEF: BOSS,
   skipEnding,
@@ -18335,7 +18370,7 @@ window.__game = {
   },
 };
 
-// ================= v15 INTRO CINEMATIC: rendered live in the engine (no video). ~46 s, skippable, letterboxed, film grain =================
+// ================= INTRO CINEMATIC: rendered live in the engine (no video). ~46 s, skippable, letterboxed, film grain =================
 // Shot list (all camera moves are code-driven, lights/signs/mannequins are the real game objects):
 //  S1  0.4- 8.2  closing time: low lateral dolly past the lit shop windows, focus pull, mall muzak
 //  S2  8.2-12.6  tilt up to the ceiling lights while the PA chime + announcement play (synthesised)           --match cut on the light panels-->
@@ -19690,9 +19725,9 @@ addEventListener('pointerdown', () => {
   if (state === 'intro') skipIntro();
 });
 
-// ================= v17 POLISH: lived-in mall visuals, optional retro filter, pause/score/combo, gamepad, results =================
-// Gameplay + intro music is the v16 Future Club score (04_audio.js). No reactive layers, no Dark Drive, no Music Style setting.
-// Ambience: noise-based fountain hiss and neon crackle removed so the soundscape matches v16; visual jets/signs/arcades stay.
+// ================= POLISH: lived-in mall visuals, optional retro filter, pause/score/combo, gamepad, results =================
+// Gameplay + intro music is the Future Club score (04_audio.js). No reactive layers, no Dark Drive, no Music Style setting.
+// Ambience: noise-based fountain hiss and neon crackle removed so the soundscape stays free of those layers; visual jets/signs/arcades stay.
 // ---------- score: combo multiplier + on-HUD best ----------
 const COMBO = { n: 0, t: 0, mult: 1, best: 0 },
   COMBO_WIN = 4;
@@ -20096,7 +20131,7 @@ function polishStep(dt) {
 }
 var POLISH_OK = true; // frame() first runs from 08_game before this module's consts exist
 
-// ================= v17 MALL PA ANNOUNCER (gameplay) =================
+// ================= MALL PA ANNOUNCER (gameplay) =================
 // The garbled ceiling-speaker "announcer" from the intro, now heard during play: a chime, then unintelligible formant-vowel speech with sibilant noise through a
 // band-limited PA bus (HP 420 / LP 3400), a short slap echo + reverb send, and a click-off. Each announcement is built from a seeded random script (syllables, pitch,
 // speaking rate, chime, voice colour) so no two sound alike. Routed through the SFX bus (so SFX volume and mute apply), ducks the music bus by ~3.5 dB while it plays
@@ -20646,7 +20681,7 @@ document.querySelectorAll('#tRetro button').forEach((b) =>
     SFX.ui();
   }),
 );
-// ---- v15 main menu: "press any key" gate, keyboard + mouse navigation, hover/select sounds ----
+// ---- main menu: "press any key" gate, keyboard + mouse navigation, hover/select sounds ----
 const MENU_TRACK = 7,
   mItems = [...document.querySelectorAll('#mItems .mi')];
 let menuReady = false,
@@ -20779,7 +20814,7 @@ addEventListener('keydown', (e) => {
 });
 // first interaction on the title screen starts the title track (browsers require a gesture before audio)
 applySettings(false);
-Object.assign(window.__game, {
+Object.assign(debugApi, {
   retroUniform: () => (matFinal ? matFinal.uniforms.uRetro.value : -1),
   COMBO,
   HS,
@@ -20817,16 +20852,17 @@ Object.assign(window.__game, {
   MENU_TRACK,
   LIGHTS,
 });
-Object.defineProperty(window.__game, 'menuReady', { get: () => menuReady });
-Object.defineProperty(window.__game, 'menuSel', { get: () => menuSel });
-Object.defineProperty(window.__game, 'menuBusy', { get: () => menuBusy });
-window.__game.normalFixes = fixSceneNormals(scene, wScene);
-window.__game.fixSceneNormals = () => fixSceneNormals(scene, wScene);
+Object.defineProperty(debugApi, 'menuReady', { get: () => menuReady });
+Object.defineProperty(debugApi, 'menuSel', { get: () => menuSel });
+Object.defineProperty(debugApi, 'menuBusy', { get: () => menuBusy });
+debugApi.normalFixes = fixSceneNormals(scene, wScene);
+debugApi.fixSceneNormals = () => fixSceneNormals(scene, wScene);
+if (DEBUG_MODE) window.__game = debugApi;
 $('loadMsg').textContent = 'Ready';
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {
     $('loading').classList.add('done');
-    window.__game.ready = true;
+    debugApi.ready = true;
   }),
 );
 
