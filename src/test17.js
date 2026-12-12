@@ -303,7 +303,8 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
     const g = __game;
     g.G.startDelay = 0.01;
   });
-  await p.waitForTimeout(500);
+  // wait until level 1 has actually started (snapshot taken); a fixed 500 ms wait can be less than one frame on slow software WebGL
+  await W(() => __game.G.level === 1 && !!__game.G.levelSnap);
   await p.evaluate(() => {
     const g = __game;
     g.G.score = 4321;
