@@ -6,6 +6,8 @@ A browser FPS set in a 1980s neon mall, where the display mannequins have powere
 
 [![Mannequin Mayhem: Neon Edition cover art](media/cover.jpg)](https://rkandle.github.io/mannequin-mayhem/)
 
+[![Gameplay: a mannequin shatters into neon shards in the 1980s neon mall](media/gameplay.gif)](https://rkandle.github.io/mannequin-mayhem/)
+
 ## Trailer
 
 [![Mannequin Mayhem: Neon Edition | Game Trailer](media/trailer-thumbnail.jpg)](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)
@@ -34,22 +36,34 @@ The development methodology encompasses:
 
 The project demonstrates how human creative direction, critical evaluation and structured problem-solving can be combined with generative AI to develop a functional software product.
 
+## Technical Highlights
+
+- **Multi-floor pathfinding:** One shared 8-connected A* serves every mannequin, running over lazily built, cached per-floor nav grids (2 m cells, one grid per floor). Its open set is a binary min-heap packed into two typed arrays (`NavHeap`), and per-search scratch buffers are reused rather than reallocated. A mannequin on a different floor than the player walks to the nearest escalator or staircase that leads toward them, rides it, and re-plans on arrival.
+- **Fully procedural assets:** Sound effects and the darksynth soundtrack are synthesized at runtime with the Web Audio API (oscillators, noise, filters, convolver reverb), and textures are drawn to canvas in code. The game loads no external image or audio files.
+- **Three-phase boss fight:** The Colossus is a 4.8 m, 4,875 HP boss driven by a data table that switches phase at 100%, 66% and 33% health.
+  - Each phase exposes different glowing weak points: knees, then shoulders and elbows, then head and chest core. Weak points take direct damage and crack and shatter into neon shards; the armoured body takes much less.
+  - Every attack is telegraphed with a wind-up pose, a floor warning and an on-screen call-out (1.2 to 1.75 s depending on phase and attack): ground-slam shockwaves you jump, thrown sweep blades, and mannequin summons in phases 2 and 3.
+  - Reinforcement waves of 2, 3 and 4 mannequins arrive at 75%, 50% and 25% health, with at most six minions alive and a slow trickle below 25%.
+- **Adaptive performance:** In Auto quality (the default), the game checks every 4 s and steps down one of four levels whenever its smoothed frame time is above 1/22 s (about 22 fps). It only ever steps down during a session. High renders at a pixel ratio capped at 1.5 with bloom and post-processing; Medium caps the pixel ratio at 1; Low turns bloom and post-processing off; Lowest also drops the pixel ratio to 0.8 and disables shadow maps. Settings also offer fixed High, Medium and Low.
+- **Fair aiming:** Every shot (and every Scatter Laser pellet) is a raycast against invisible, simplified hit volumes: a body box, a legs box and a head sphere per mannequin. These are larger than the visible mesh; the head sphere has a 0.25 m radius against a visible head of roughly 0.12 m. Spread is lowest when aimed and standing still, and widens with firing, movement and jumping. The Scatter Laser and Ion Sidearm lose damage with distance, to a floor of 15%.
+- **Tested:** 474 automated tests (223 in `test2`, 51 in `test15`, 185 in `test17`, 15 in `test_debug_gate`) run in headless Chrome through Node.js and Playwright. They cover, for example, mannequins routing between floors, walking every escalator and staircase, the boss's weak points and pathing, a scripted bot beating the Colossus without god mode, and `window.__game` staying hidden unless the page is opened with `?debug`. [![Tests](https://github.com/Rkandle/mannequin-mayhem/actions/workflows/test.yml/badge.svg)](https://github.com/Rkandle/mannequin-mayhem/actions)
+- **Code tour:**
+  - [`src/parts/06_enemies.js`](src/parts/06_enemies.js): mannequin rigs and hit volumes, the nav grids, `NavHeap` and the shared A*, and multi-floor routing and chase behaviour.
+  - [`src/parts/06b_boss.js`](src/parts/06b_boss.js): the Colossus, with its phase table, weak points, telegraphed attacks, reinforcement waves, body-sized nav grid and intro cinematic.
+  - [`src/parts/08_game.js`](src/parts/08_game.js): firing and spread, wave spawning, the main loop and the adaptive quality levels.
+
 ## Technical Architecture
 
 - **Frontend:** HTML5, CSS and JavaScript
 - **3D Rendering:** Three.js and WebGL
-- **Enemy Navigation:** A* pathfinding
-- **Audio:** Real-time procedural synthesis using the Web Audio API
-- **Visual Assets:** Procedurally generated textures
 - **Build System:** Python
-- **Automated Testing:** Node.js, Playwright and headless Chrome
 - **Deployment:** GitHub Pages and standalone HTML
 
 ## Testing and Validation
 
 The automated test suite covers gameplay mechanics, spatial navigation, collision detection, environmental consistency, level progression, boss behavior and runtime stability.
 
-**Validation Result: 339 automated tests passed in headless Chrome.**
+**Validation Result: 474 automated tests passed in headless Chrome.**
 
 ## Features
 
@@ -62,7 +76,7 @@ The automated test suite covers gameplay mechanics, spatial navigation, collisio
 - All textures generated in code
 - Ships as a single offline HTML file
 
-![The giant mannequin final boss](media/boss.jpg)
+![The Colossus, the giant mannequin final boss](media/boss.jpg)
 
 ## Controls
 
@@ -86,14 +100,14 @@ Weapons: 1 Photon Rifle, 2 Arc Cannon, 3 Scatter Laser, 4 Ion Sidearm, 5 Lancer 
 ```bash
 npm install
 python3 src/build.py    # rebuilds index.html from src/parts
-npm test                # needs Chrome or Chromium, or set CHROME_PATH
+npm test                # needs Google Chrome at /usr/bin/google-chrome
 ```
 
 Game source lives in `src/parts/`. The build script concatenates those parts, embeds [Three.js](https://threejs.org/) r160, and writes `index.html`.
 
 ## Credit
 
-Created by Robert Kandle with Grok Bot.
+Designed and directed by Robert Kandle. Built with Grok.
 
 ## License
 
