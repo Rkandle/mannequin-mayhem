@@ -7,12 +7,15 @@
   "license": "MIT",
   "scripts": {
     "build": "python3 src/build.py",
+    "format": "prettier --write \"src/parts/*.js\" \"src/test*.js\"",
+    "format:check": "prettier --check \"src/parts/*.js\" \"src/test*.js\"",
     "test": "node src/test2.js && node src/test15.js && node src/test17.js"
   },
   "dependencies": {
     "three": "^0.160.0"
   },
   "devDependencies": {
-    "playwright-core": "^1.65.2"
+    "playwright-core": "^1.65.2",
+    "prettier": "^3.10.2"
   }
 }
