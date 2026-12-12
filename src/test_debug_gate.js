@@ -21,8 +21,23 @@ const ok = (c, m) => {
       '--autoplay-policy=no-user-gesture-required',
     ],
   });
+  // waits for a page condition and records a FAIL (instead of aborting the suite) if it never holds
+  const waitFor = (p, fn, timeout = 10000) =>
+    p.waitForFunction(fn, null, { timeout }).then(
+      () => true,
+      () => false,
+    );
   const open = async (query) => {
     const p = await b.newPage({ viewport: { width: 960, height: 540 } });
+    // count the page's own requestAnimationFrame calls, so the render-loop check measures the game loop, not a test-side rAF
+    await p.addInitScript(() => {
+      const raf = window.requestAnimationFrame.bind(window);
+      window.__testRaf = 0;
+      window.requestAnimationFrame = (cb) => {
+        window.__testRaf++;
+        return raf(cb);
+      };
+    });
     const errs = [];
     p.on('console', (m) => {
       if (m.type() === 'error') errs.push(m.text());
@@ -59,60 +74,40 @@ const ok = (c, m) => {
         'main menu renders: ' + items.join(' / '),
       );
       await p.keyboard.press('Enter');
-      await p.waitForFunction(
-        () => document.getElementById('title').classList.contains('ready'),
-        null,
-        {
-          timeout: 10000,
-        },
+      ok(
+        await waitFor(p, () => document.getElementById('title').classList.contains('ready')),
+        'menu unlocks on a key press',
       );
-      ok(true, 'menu unlocks on a key press');
       await p.click('#ctrlBtn');
-      await p.waitForFunction(
-        () => document.getElementById('controls').classList.contains('show'),
-        null,
-        {
-          timeout: 10000,
-        },
+      ok(
+        await waitFor(p, () => document.getElementById('controls').classList.contains('show')),
+        'Controls screen opens',
       );
-      ok(true, 'Controls screen opens');
       await p.keyboard.press('Escape');
-      await p.waitForFunction(
-        () => document.getElementById('title').classList.contains('show'),
-        null,
-        {
-          timeout: 10000,
-        },
+      ok(
+        await waitFor(
+          p,
+          () =>
+            document.getElementById('title').classList.contains('show') &&
+            !document.getElementById('controls').classList.contains('show'),
+        ),
+        'Esc returns from Controls to the menu',
       );
       await p.waitForTimeout(400);
       await p.click('#playBtn');
-      let started = true;
-      try {
-        await p.waitForFunction(
-          () => document.getElementById('intro').classList.contains('on'),
-          null,
-          {
-            timeout: 15000,
-          },
-        );
-      } catch (e) {
-        started = false;
-      }
+      const started = await waitFor(
+        p,
+        () => document.getElementById('intro').classList.contains('on'),
+        15000,
+      );
       ok(started, 'Start Game launches the intro cinematic without window.__game');
       await p.waitForTimeout(1500);
-      const frames = await p.evaluate(
-        () =>
-          new Promise((res) => {
-            let n = 0;
-            const t0 = performance.now();
-            const tick = () => {
-              n++;
-              performance.now() - t0 < 1000 ? requestAnimationFrame(tick) : res(n);
-            };
-            requestAnimationFrame(tick);
-          }),
-      );
-      ok(frames >= 2, 'the render loop keeps running (' + frames + ' frames in 1 s)');
+      // the game's own loop must keep requesting frames (no test-side rAF is involved)
+      const r0 = await p.evaluate(() => window.__testRaf);
+      // 3 s window, >= 3 frames: tolerant of slow software-GL CI runners, but a stopped loop gives 0
+      await p.waitForTimeout(3000);
+      const frames = (await p.evaluate(() => window.__testRaf)) - r0;
+      ok(frames >= 3, 'the game render loop keeps running (' + frames + ' frames in 3 s)');
     }
     ok(
       errs.length === 0,

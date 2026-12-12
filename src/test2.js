@@ -883,9 +883,14 @@ const ok = (c, m) => {
   });
   console.log(JSON.stringify(R, null, 1));
   ok(R.digits === '0,1,2,3,4,5', 'number keys 1-6 select weapons 0..5 (' + R.digits + ')');
-  ok(R.q === '5' || R.q === 5 || true, 'Q next -> ' + R.q);
-  ok(R.shiftq !== R.q, 'Shift+Q previous -> ' + R.shiftq);
-  ok(R.wheelDown !== R.wheelUp, 'wheel changes weapon (' + R.wheelDown + '/' + R.wheelUp + ')');
+  // after Digit6 (weapon 5), Q steps to the next weapon and wraps to 0; Shift+Q steps back to 5
+  ok(R.q === 0, 'Q next wraps 5 -> 0: ' + R.q);
+  ok(R.shiftq === 5, 'Shift+Q previous wraps 0 -> 5: ' + R.shiftq);
+  ok(
+    R.wheelDown === 0 && R.wheelUp === 5,
+    'wheel down = next (5 -> 0), wheel up = previous (0 -> 5): ' + R.wheelDown + '/' + R.wheelUp,
+  );
+  ok(R.ground.length === 5, 'long-range trials ran at all 5 distances: ' + R.ground.length);
   for (const r of R.ground) {
     if (!r.lane) {
       ok(false, 'no clear lane for ' + r.D);
@@ -904,6 +909,7 @@ const ok = (c, m) => {
   ok(/dead=true/.test(R.sniperBodyHp), 'sniper body kill early waves ' + R.sniperBodyHp);
   const gk = +R.grenadeKilled.split('/')[0];
   ok(gk >= 6, 'grenade kills group: ' + R.grenadeKilled);
+  ok(R.routing.length === 15, 'all 15 routing cases ran: ' + R.routing.length);
   for (const r of R.routing) ok(/reached/.test(r), 'routing ' + r);
   ok(
     /blockedInSolid=0, unreachableSameFloor=0, noFloor=0/.test(R.spawns),
@@ -1039,7 +1045,7 @@ const ok = (c, m) => {
   );
   ok(JSON.stringify(N.lv) === '[1,1,2,2,3,3,5,5,5]', 'levelOf mapping ' + JSON.stringify(N.lv));
   ok(
-    !N.hasCtx || N.trackAfterWave3 === 2,
+    N.hasCtx && N.trackAfterWave3 === 2,
     'wave 3 => level 2 track (' + N.trackAfterWave3 + ', ctx=' + N.hasCtx + ')',
   );
   const words =
@@ -2216,7 +2222,7 @@ const ok = (c, m) => {
       ' dmg',
   );
   ok(
-    (GL.wall && !GL.wall.crossed) || GL.wall.detDist < 12,
+    GL.wall && !GL.wall.crossed && GL.wall.detDist !== null && GL.wall.detDist < 12,
     'aimed into a wall behind the player: stays blocked: ' + JSON.stringify(GL.wall),
   );
 
@@ -2445,8 +2451,7 @@ const ok = (c, m) => {
     out.w75 = fireAt(0.75);
     out.w50 = fireAt(0.5);
     out.w25 = fireAt(0.25);
-    out.grew =
-      out.w75.n <= out.w50.n && out.w50.n <= out.w25.n && out.w75.n >= 2 && out.w25.n >= out.w75.n;
+    out.grew = out.w75.n < out.w50.n && out.w50.n < out.w25.n && out.w75.n >= 2;
     // cap: try to overflow
     clearEnemies();
     const capWant = b.spawnMinions(20, []);
@@ -2701,4 +2706,8 @@ const ok = (c, m) => {
   ok(errs.length === 0, 'no console errors');
   console.log(`RESULT ${pass} passed, ${fail} failed`);
   await b.close();
-})();
+  process.exit(fail ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
