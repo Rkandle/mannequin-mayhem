@@ -106,8 +106,6 @@ This process demonstrates the importance of independently evaluating not only AI
 
 Weapons: 1 Photon Rifle, 2 Arc Cannon, 3 Scatter Laser, 4 Ion Sidearm, 5 Lancer Beam Rifle, 6 Plasma Mortar.
 
-**QuickDraw:** switching to the Ion Sidearm (<kbd>4</kbd>, <kbd>Q</kbd>, the mouse wheel or the gamepad bumpers) takes 0.18 s, twice as fast as the 0.36 s swap of every other weapon, so it works as a fast emergency draw. The shorter swap speeds up both the lowering and raising animation and the delay before you can fire.
-
 ## Build and test
 
 ```bash
