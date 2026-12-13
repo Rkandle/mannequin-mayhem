@@ -3253,6 +3253,7 @@ const WDEF = [
     short: 'ION',
     mode: 'SEMI',
     auto: false,
+    drawSpeed: 2, // QuickDraw: the whole swap-in (holster + draw) runs 2x as fast as other weapons (0.18 s vs 0.36 s)
     cd: 0.14,
     mag: 15,
     res0: 60,

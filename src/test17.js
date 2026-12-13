@@ -4221,6 +4221,181 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       ')',
   );
 
+  // ---- 10. Ion Sidearm QuickDraw: weapon 4 draws 2x as fast as every other weapon ----
+  await load();
+  const QD = await p.evaluate(() => {
+    const g = __game;
+    g.manual = true;
+    g.startGame(true);
+    g.G.startDelay = 1e9;
+    g.G.cine = null;
+    const DT = 1 / 240;
+    const key = (code, extra) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code, ...extra }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code, ...extra }));
+    };
+    const wheel = (dy) => window.dispatchEvent(new WheelEvent('wheel', { deltaY: dy }));
+    const pistolIdx = g.WDEF.findIndex((w) => w.id === 'pistol');
+    const semiOther = g.WDEF.findIndex((w) => w.id !== 'pistol' && !w.auto);
+    const settle = (idx) => {
+      g.gun.sw = null;
+      g.gun.idx = idx;
+      g.gun.swapK = 0;
+      g.gun.reloading = false;
+      g.gun.queued = false;
+      g.gun.fireCd = 0;
+      g.gun.ads = 0;
+      g.player.sprint = 0;
+      g.gun.sprint = 0;
+      g.gun.sinceShot = 9;
+      for (const w of g.WDEF) {
+        w.st.mag = w.mag;
+        w.st.res = w.resMax;
+      }
+    };
+    // time (s) from the switch request until the swap clears and until the first queued shot fires
+    const measure = (from, trigger, to) => {
+      settle(from);
+      trigger();
+      const out = {
+        swapStarted: !!g.gun.sw,
+        target: g.gun.sw && g.gun.sw.to,
+        shotDuring: false,
+        early: 0,
+      };
+      const w = g.WDEF[to];
+      const mag0 = w.st.mag;
+      let t = 0;
+      let clearT = null;
+      let fireT = null;
+      for (let i = 0; i < 400 && fireT === null; i++) {
+        if (!w.auto) g.gun.queued = true;
+        g.gun.queuedT = 1;
+        g.step(DT, true);
+        t += DT;
+        if (clearT === null && !g.gun.sw) clearT = t;
+        if (g.WDEF[to].st.mag < mag0 && fireT === null) fireT = t;
+        if (fireT !== null && clearT === null) out.shotDuring = true;
+      }
+      out.clearT = clearT;
+      out.fireT = fireT;
+      out.idxAfter = g.gun.idx;
+      return out;
+    };
+    const R = { pistolIdx, semiOther };
+    R.k4 = measure(0, () => key('Digit4'), pistolIdx);
+    R.kStd = measure(0, () => key('Digit' + (semiOther + 1)), semiOther);
+    R.q = measure(pistolIdx - 1, () => key('KeyQ'), pistolIdx);
+    R.qBack = measure(pistolIdx + 1, () => key('KeyQ', { shiftKey: true }), pistolIdx);
+    R.wheel = measure(pistolIdx - 1, () => wheel(100), pistolIdx);
+    R.wheelUp = measure(pistolIdx + 1, () => wheel(-100), pistolIdx);
+    // every non-pistol weapon takes the standard time to come up
+    R.std = g.WDEF.map((w, i) => i)
+      .filter((i) => i !== pistolIdx)
+      .map((i) => {
+        settle(pistolIdx);
+        g.selectWeapon(i);
+        let t = 0;
+        while (g.gun.sw && t < 2) {
+          g.step(DT, true);
+          t += DT;
+        }
+        return { i, t, ok: g.gun.idx === i };
+      });
+    R.speeds = g.WDEF.map((w) => w.drawSpeed || 1);
+    // the sidearm's own draw is not shortened by what it replaced, and the viewmodel raise is 2x as fast too
+    settle(0);
+    g.selectWeapon(pistolIdx);
+    const dip = [];
+    for (let i = 0; i < 60 && g.gun.sw; i++) {
+      g.step(DT, true);
+      dip.push(g.gun.swapK);
+    }
+    R.dipSteps = dip.length;
+    R.dipMax = Math.max(...dip);
+    settle(0);
+    g.selectWeapon(semiOther);
+    const dip2 = [];
+    for (let i = 0; i < 200 && g.gun.sw; i++) {
+      g.step(DT, true);
+      dip2.push(g.gun.swapK);
+    }
+    R.dipSteps2 = dip2.length;
+    R.dipMax2 = Math.max(...dip2);
+    // after the draw the pistol shoots normally (semi-auto, 0.14 s cooldown still applies)
+    settle(pistolIdx);
+    const m0 = g.WDEF[pistolIdx].st.mag;
+    g.fire();
+    R.firedAfter = g.WDEF[pistolIdx].st.mag === m0 - 1;
+    return R;
+  });
+  const near = (a, b, tol) => a !== null && Math.abs(a - b) <= tol;
+  ok(
+    QD.speeds[QD.pistolIdx] === 2 &&
+      QD.speeds.every((s, i) => i === QD.pistolIdx || s === 1) &&
+      QD.pistolIdx === 3,
+    'QuickDraw: only weapon 4 (Ion Sidearm) has drawSpeed 2; every other weapon is standard (' +
+      QD.speeds.join('/') +
+      ')',
+  );
+  ok(
+    QD.k4.swapStarted &&
+      QD.k4.idxAfter === 3 &&
+      near(QD.k4.clearT, 0.18, 0.02) &&
+      QD.kStd.swapStarted &&
+      near(QD.kStd.clearT, 0.36, 0.02),
+    'QuickDraw: draw window is 0.18 s for the Ion Sidearm vs 0.36 s for a standard weapon (' +
+      QD.k4.clearT +
+      ' / ' +
+      QD.kStd.clearT +
+      ')',
+  );
+  ok(
+    QD.kStd.clearT / QD.k4.clearT > 1.9 && QD.kStd.clearT / QD.k4.clearT < 2.1,
+    'QuickDraw: the Ion Sidearm is drawn exactly 2x as fast as a standard weapon (ratio ' +
+      (QD.kStd.clearT / QD.k4.clearT).toFixed(2) +
+      ')',
+  );
+  ok(
+    QD.k4.fireT !== null &&
+      QD.kStd.fireT !== null &&
+      !QD.k4.shotDuring &&
+      !QD.kStd.shotDuring &&
+      QD.k4.fireT >= QD.k4.clearT - 0.005 &&
+      QD.kStd.fireT >= QD.kStd.clearT - 0.005 &&
+      QD.kStd.fireT - QD.k4.fireT > 0.15,
+    'QuickDraw: firing is blocked during the draw and the sidearm is ready first (' +
+      QD.k4.fireT +
+      ' s vs ' +
+      QD.kStd.fireT +
+      ' s)',
+  );
+  ok(
+    QD.std.length === 5 && QD.std.every((s) => s.ok && near(s.t, 0.36, 0.02)),
+    'QuickDraw: switching from the sidearm to any other weapon keeps the standard 0.36 s draw (' +
+      QD.std.map((s) => s.t.toFixed(3)).join(' / ') +
+      ')',
+  );
+  ok(
+    [QD.q, QD.qBack, QD.wheel, QD.wheelUp].every(
+      (m) => m.swapStarted && m.target === 3 && m.idxAfter === 3 && near(m.clearT, 0.18, 0.02),
+    ),
+    'QuickDraw: Q, Shift+Q and the mouse wheel (both directions) also draw the sidearm in 0.18 s',
+  );
+  ok(
+    QD.dipSteps > 0 &&
+      QD.dipSteps2 > 0 &&
+      near(QD.dipSteps2 / QD.dipSteps, 2, 0.15) &&
+      QD.dipMax > 0.9 &&
+      QD.dipMax2 > 0.9,
+    'QuickDraw: the viewmodel lower/raise animation also runs 2x as fast (' +
+      QD.dipSteps +
+      ' vs ' +
+      QD.dipSteps2 +
+      ' steps)',
+  );
+  ok(QD.firedAfter, 'QuickDraw: the Ion Sidearm fires normally once drawn');
+
   console.log('console errors:', errs.length, errs.slice(0, 5));
   ok(errs.length === 0, 'no console errors (v17 suite)');
   console.log(`RESULT ${pass} passed, ${fail} failed`);

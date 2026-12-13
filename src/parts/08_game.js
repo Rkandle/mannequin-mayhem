@@ -57,7 +57,8 @@ function selectWeapon(i) {
   if (state !== 'playing') return;
   i = (i + WDEF.length) % WDEF.length;
   if (gun.sw ? gun.sw.to === i : i === gun.idx) return;
-  gun.sw = { t: 0, to: i, swapped: false };
+  // t runs in 'standard swap seconds': a weapon with drawSpeed 2 (Ion Sidearm QuickDraw) advances it twice as fast
+  gun.sw = { t: 0, to: i, swapped: false, spd: WDEF[i].drawSpeed || 1 };
   gun.reloading = false;
   gun.queued = false;
   SFX.switch();
@@ -474,7 +475,7 @@ function updateGun(dt) {
   if (gun.queuedT <= 0) gun.queued = false;
   gun.heat = Math.max(0, gun.heat - dt * 0.8);
   if (gun.sw) {
-    gun.sw.t += dt;
+    gun.sw.t += dt * (gun.sw.spd || 1);
     const t = gun.sw.t;
     if (t < 0.16) gun.swapK = t / 0.16;
     else {
@@ -482,7 +483,7 @@ function updateGun(dt) {
         gun.sw.swapped = true;
         gun.idx = gun.sw.to;
         showVM();
-        gun.fireCd = Math.max(gun.fireCd, 0.1);
+        gun.fireCd = Math.max(gun.fireCd, 0.1 / (gun.sw.spd || 1));
         updateWeaponList();
       }
       gun.swapK = Math.max(0, 1 - (t - 0.16) / 0.2);
