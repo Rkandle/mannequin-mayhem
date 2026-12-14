@@ -4154,7 +4154,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       skipped: !!g.G.endingSkipped,
       ending: !!g.G.ending,
     };
-    // skip right away (before the shatter) still ends cleanly
+    // a click right away (before the shatter) no longer skips the ending
     g.startGame(true);
     g.G.startDelay = 1e9;
     for (const e of g.enemies.slice()) g.scene.remove(e.root);
@@ -4168,7 +4168,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
     window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     g.step(1 / 60, true);
     await new Promise((z) => setTimeout(z, 300));
-    r.earlySkip = { state: g.state, won: g.G.won, dead: b2.dead };
+    r.earlySkip = { state: g.state, won: g.G.won, dead: b2.dead, ending: !!g.G.ending };
     r.bodyText = document.body.innerText.replace(
       (document.getElementById('bossHud') || {}).innerText || '',
       '',
@@ -4203,10 +4203,10 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       AD.afterSkip.state === 'over' &&
       AD.afterSkip.won &&
       AD.afterSkip.skipped &&
-      AD.earlySkip.state === 'over' &&
-      AD.earlySkip.won &&
-      AD.earlySkip.dead,
-    'C: ending is skippable (Enter / click) and lands on the victory screen',
+      AD.earlySkip.state === 'playing' &&
+      AD.earlySkip.ending &&
+      !AD.earlySkip.won,
+    'C: ending is skippable with Enter (after 2 s) and lands on the victory screen',
   );
   ok(
     AD.gl.length >= 2 &&
@@ -4395,6 +4395,237 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       ' steps)',
   );
   ok(QD.firedAfter, 'QuickDraw: the Ion Sidearm fires normally once drawn');
+
+  // ---- ending skip rules: no click skip, no Space skip, Enter/Esc/Start only after 2 s and only on a fresh press ----
+  {
+    const ES = await p.evaluate(async () => {
+      const g = __game;
+      const pad = (window.__pad = {
+        id: 'Mock Pad (STANDARD GAMEPAD)',
+        index: 0,
+        connected: true,
+        mapping: 'standard',
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+      });
+      Object.defineProperty(navigator, 'getGamepads', {
+        value: () => [pad, null, null, null],
+        configurable: true,
+      });
+      const btn = (i, v) => {
+        pad.buttons[i].pressed = !!v;
+        pad.buttons[i].value = v ? 1 : 0;
+      };
+      const key = (type, code, repeat = false) =>
+        window.dispatchEvent(
+          new KeyboardEvent(type, { code, key: code, repeat, bubbles: true, cancelable: true }),
+        );
+      const run = (n) => {
+        for (let i = 0; i < n; i++) g.step(1 / 60, true);
+      };
+      const hint = () => {
+        const el = document.getElementById('eSkip');
+        return el ? { op: +el.style.opacity, text: el.textContent } : null;
+      };
+      let waveCalls = 0;
+      const origWave = g.SFX.wave;
+      g.SFX.wave = function (...a) {
+        waveCalls++;
+        return origWave.apply(this, a);
+      };
+      const begin = () => {
+        g.startGame(true);
+        g.manual = true;
+        g.G.startDelay = 1e9;
+        for (const e of g.enemies.slice()) g.scene.remove(e.root);
+        g.enemies.length = 0;
+        g.startBoss();
+        const bb = g.boss;
+        let k = 0;
+        while ((g.G.cine || bb.state !== 'fight') && k++ < 2000) g.step(1 / 60, true);
+        bb.defeat();
+        waveCalls = 0;
+      };
+      const snap = () => ({
+        state: g.state,
+        ending: !!g.G.ending,
+        t: g.G.ending ? +g.G.ending.t.toFixed(2) : null,
+        won: !!g.G.won,
+        vy: +g.player.vel.y.toFixed(2),
+        grounded: !!g.player.grounded,
+        space: !!g.keys.Space,
+        waveCalls,
+        hint: hint(),
+      });
+      const out = {};
+      // 1. clicks and Space during the ending
+      begin();
+      run(30);
+      out.hintEarly = hint();
+      for (let i = 0; i < 5; i++) {
+        window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        window.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        window.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      }
+      run(2);
+      out.clickEarly = snap();
+      key('keydown', 'Space');
+      run(10);
+      key('keyup', 'Space');
+      out.spaceEarly = snap();
+      run(150); // ~3.2 s into the ending
+      out.hintLate = hint();
+      for (let i = 0; i < 5; i++)
+        window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      run(2);
+      out.clickLate = snap();
+      key('keydown', 'Space');
+      run(10);
+      key('keyup', 'Space');
+      out.spaceLate = snap();
+      // 2. Enter before 2 s does not skip; still held past 2 s does not skip; fresh Enter after 2 s skips once
+      begin();
+      run(30);
+      key('keydown', 'Enter');
+      run(2);
+      out.enterEarly = snap();
+      run(120); // past 2 s while Enter is still held
+      key('keydown', 'Enter', true);
+      run(5);
+      out.enterHeld = snap();
+      key('keyup', 'Enter');
+      key('keydown', 'Enter');
+      run(2);
+      key('keydown', 'Enter', true);
+      key('keydown', 'Enter', true);
+      run(2);
+      out.enterFresh = snap();
+      key('keydown', 'Enter', true);
+      key('keydown', 'Enter', true);
+      run(2);
+      out.enterFreshAfterRepeats = snap();
+      key('keyup', 'Enter');
+      // 3. Enter held from before the ending started does not skip once past 2 s; Escape fresh after 2 s skips
+      begin();
+      // restart the ending with Enter already held: hold Enter during the fight, then defeat
+      g.startGame(true);
+      g.manual = true;
+      g.G.startDelay = 1e9;
+      for (const e of g.enemies.slice()) g.scene.remove(e.root);
+      g.enemies.length = 0;
+      g.startBoss();
+      let bb = g.boss;
+      let k = 0;
+      while ((g.G.cine || bb.state !== 'fight') && k++ < 2000) g.step(1 / 60, true);
+      key('keydown', 'Enter');
+      bb.defeat();
+      waveCalls = 0;
+      run(180);
+      key('keydown', 'Enter', true);
+      run(5);
+      out.enterHeldFromBefore = snap();
+      key('keyup', 'Enter');
+      key('keydown', 'Escape');
+      run(2);
+      key('keyup', 'Escape');
+      out.escFresh = snap();
+      // 4. gamepad: A never skips, Start before 2 s does not, Start held does not, fresh Start after 2 s skips once
+      begin();
+      run(30);
+      btn(0, 1);
+      run(5);
+      btn(0, 0);
+      run(2);
+      out.padAEarly = snap();
+      btn(9, 1);
+      run(5);
+      out.padStartEarly = snap();
+      run(150);
+      out.padStartHeld = snap();
+      btn(9, 0);
+      run(2);
+      btn(0, 1);
+      run(5);
+      btn(0, 0);
+      run(2);
+      out.padALate = snap();
+      btn(9, 1);
+      run(3);
+      btn(9, 0);
+      run(2);
+      out.padStartFresh = snap();
+      g.SFX.wave = origWave;
+      return out;
+    });
+    console.log('ending skip rules', JSON.stringify(ES));
+    const still = (s) => s.state === 'playing' && s.ending && !s.won && s.waveCalls === 0;
+    const skipped = (s) => s.state === 'over' && s.won && !s.ending && s.waveCalls === 1;
+    ok(
+      still(ES.clickEarly) && still(ES.clickLate),
+      'ending: mouse clicks during the ending do not skip it (early ' +
+        JSON.stringify(ES.clickEarly.state + '/' + ES.clickEarly.ending) +
+        ', late ' +
+        JSON.stringify(ES.clickLate.state + '/' + ES.clickLate.ending) +
+        ')',
+    );
+    ok(
+      still(ES.spaceEarly) &&
+        still(ES.spaceLate) &&
+        !ES.spaceEarly.space &&
+        !ES.spaceLate.space &&
+        ES.spaceEarly.vy <= 0.01 &&
+        ES.spaceLate.vy <= 0.01,
+      'ending: Space does not skip the ending and is swallowed so it does not jump (vy ' +
+        ES.spaceEarly.vy +
+        ' / ' +
+        ES.spaceLate.vy +
+        ')',
+    );
+    ok(
+      ES.hintEarly && ES.hintEarly.op < 0.1 && ES.hintLate && ES.hintLate.op > 0.5,
+      'ending: the skip hint is hidden before 2 s and shown after (' +
+        JSON.stringify(ES.hintEarly) +
+        ' -> ' +
+        JSON.stringify(ES.hintLate) +
+        ')',
+    );
+    ok(
+      ES.hintLate && ES.hintLate.text === 'PRESS ENTER TO SKIP',
+      'ending: the skip hint reads PRESS ENTER TO SKIP (' +
+        JSON.stringify(ES.hintLate && ES.hintLate.text) +
+        ')',
+    );
+    ok(
+      still(ES.enterEarly) && still(ES.enterHeld) && still(ES.enterHeldFromBefore),
+      'ending: Enter before 2 s does not skip, and Enter held from before 2 s or from before the ending does not skip after 2 s (' +
+        [ES.enterEarly, ES.enterHeld, ES.enterHeldFromBefore]
+          .map((s) => s.state + '/' + s.ending)
+          .join(', ') +
+        ')',
+    );
+    ok(
+      skipped(ES.enterFresh) && skipped(ES.enterFreshAfterRepeats) && skipped(ES.escFresh),
+      'ending: a fresh Enter or Escape after 2 s skips, and victory happens exactly once (victory calls ' +
+        ES.enterFresh.waveCalls +
+        ' / ' +
+        ES.escFresh.waveCalls +
+        ')',
+    );
+    ok(
+      still(ES.padAEarly) && still(ES.padALate),
+      'ending: gamepad A does not skip the ending (' +
+        [ES.padAEarly, ES.padALate].map((s) => s.state + '/' + s.ending).join(', ') +
+        ')',
+    );
+    ok(
+      still(ES.padStartEarly) && still(ES.padStartHeld) && skipped(ES.padStartFresh),
+      'ending: gamepad Start before 2 s or held through 2 s does not skip, a fresh Start after 2 s skips, victory once (' +
+        [ES.padStartEarly, ES.padStartHeld, ES.padStartFresh]
+          .map((s) => s.state + '/' + s.ending + '/' + s.waveCalls)
+          .join(', ') +
+        ')',
+    );
+  }
 
   console.log('console errors:', errs.length, errs.slice(0, 5));
   ok(errs.length === 0, 'no console errors (v17 suite)');
