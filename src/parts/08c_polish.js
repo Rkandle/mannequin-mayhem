@@ -299,7 +299,10 @@ function padUpdate(dt) {
     if (edge(3) || edge(5)) selectWeapon((gun.sw ? gun.sw.to : gun.idx) + 1);
     if (edge(4)) selectWeapon((gun.sw ? gun.sw.to : gun.idx) - 1);
     if (RES.on && A_) continueResults();
-    if (START) {
+    if (START && G.ending) {
+      // during the ending cinematic Start skips (after 2 s) instead of pausing; A no longer skips
+      skipEnding();
+    } else if (START) {
       pauseGame();
       PAD.fi = 0;
     }
@@ -374,7 +377,6 @@ function padUpdate(dt) {
         if (A_ || START) menuAct(mItems[menuSel].dataset.act);
       }
     } else if (state === 'intro' && (A_ || START)) skipIntro();
-    else if (state === 'playing' && G.ending && (A_ || START)) skipEnding();
   }
   PAD.prev = gp.buttons.map((b, i) => B(i));
 }

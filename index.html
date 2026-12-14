@@ -12751,7 +12751,7 @@ function bossEnding(dt) {
   camera.lookAt(BOSS.X, Math.max(2, bh * 0.45 - t * 0.12), BOSS.Z);
   drawWeapon = false;
   $('hud').classList.add('cine');
-  endSkipShow(t > 0.6);
+  endSkipShow(t >= END_SKIP_AT);
   const c = new V3(BOSS.X, 0, BOSS.Z);
   for (const [k, at, y, n] of [
     ['s1', 2.9, 0.55, 26],
@@ -12777,12 +12777,53 @@ function bossEnding(dt) {
   }
   if (t > 10.5) endEnding();
 }
+const END_SKIP_AT = 2.0; // the ending can only be skipped after it has played for 2 s
+const END_SKIP_KEYS = ['Enter', 'NumpadEnter', 'Escape'];
+// Keys currently held down, tracked from every keydown/keyup so a key that was already held when the ending
+// started (or was pressed before the 2 s mark and is still held) never counts as a fresh press.
+const endKeyHeld = Object.create(null);
+const endSkipSwallow = Object.create(null);
+addEventListener(
+  'keydown',
+  (e) => {
+    const wasHeld = !!endKeyHeld[e.code] || e.repeat;
+    endKeyHeld[e.code] = true;
+    if (endSkipSwallow[e.code]) {
+      // the press that skipped the ending is still held: keep swallowing it (and its repeats) so it does not
+      // reach the victory screen, where Enter means "play again"
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (!G.ending || state !== 'playing') return;
+    if (e.code === 'Space') {
+      // swallowed so Space never jumps during the ending; it no longer skips
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+    if (END_SKIP_KEYS.includes(e.code)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!wasHeld && skipEnding()) endSkipSwallow[e.code] = true;
+    }
+  },
+  true,
+);
+addEventListener(
+  'keyup',
+  (e) => {
+    endKeyHeld[e.code] = false;
+    endSkipSwallow[e.code] = false;
+  },
+  true,
+);
 function endSkipEl() {
   let el = document.getElementById('eSkip');
   if (!el) {
     el = document.createElement('div');
     el.id = 'eSkip';
-    el.textContent = 'PRESS ENTER / CLICK TO SKIP';
+    el.textContent = 'PRESS ENTER TO SKIP';
     el.style.cssText =
       'position:fixed;right:28px;bottom:24px;z-index:60;font:600 13px/1 monospace;letter-spacing:3px;color:#bfefff;text-shadow:0 0 8px #3ff0ff;opacity:0;transition:opacity .4s;pointer-events:none';
     document.body.appendChild(el);
@@ -12800,30 +12841,12 @@ function endEnding() {
 }
 function skipEnding() {
   const E = G.ending;
-  if (!E || state !== 'playing' || E.t < 0.6 || E.skipped) return false;
+  if (!E || state !== 'playing' || E.t < END_SKIP_AT || E.skipped) return false;
   E.skipped = true;
   G.endingSkipped = true;
   endEnding();
   return true;
 }
-addEventListener(
-  'keydown',
-  (e) => {
-    if (
-      G.ending &&
-      state === 'playing' &&
-      ['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(e.code)
-    ) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      skipEnding();
-    }
-  },
-  true,
-);
-addEventListener('pointerdown', () => {
-  if (G.ending && state === 'playing') skipEnding();
-});
 Object.assign(SFX, {
   bossSlam(d = 20) {
     if (!A.ctx) return;
@@ -20028,7 +20051,10 @@ function padUpdate(dt) {
     if (edge(3) || edge(5)) selectWeapon((gun.sw ? gun.sw.to : gun.idx) + 1);
     if (edge(4)) selectWeapon((gun.sw ? gun.sw.to : gun.idx) - 1);
     if (RES.on && A_) continueResults();
-    if (START) {
+    if (START && G.ending) {
+      // during the ending cinematic Start skips (after 2 s) instead of pausing; A no longer skips
+      skipEnding();
+    } else if (START) {
       pauseGame();
       PAD.fi = 0;
     }
@@ -20103,7 +20129,6 @@ function padUpdate(dt) {
         if (A_ || START) menuAct(mItems[menuSel].dataset.act);
       }
     } else if (state === 'intro' && (A_ || START)) skipIntro();
-    else if (state === 'playing' && G.ending && (A_ || START)) skipEnding();
   }
   PAD.prev = gp.buttons.map((b, i) => B(i));
 }
