@@ -4,6 +4,8 @@ A browser FPS set in a 1980s neon mall, where the display mannequins have powere
 
 **[Play in your browser](https://rkandle.github.io/mannequin-mayhem/)** — one offline HTML file, no install.
 
+**[Play on itch.io](https://rkandle.itch.io/mannequin-mayhem-neon-edition)**
+
 [![Mannequin Mayhem: Neon Edition cover art](media/cover.jpg)](https://rkandle.github.io/mannequin-mayhem/)
 
 [![Gameplay: a mannequin shatters into neon shards in the 1980s neon mall](media/gameplay.gif)](https://rkandle.github.io/mannequin-mayhem/)
