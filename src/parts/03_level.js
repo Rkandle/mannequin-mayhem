@@ -2393,7 +2393,10 @@ function foodCourt() {
         'menu',
       );
     add(new THREE.BoxGeometry(W, 0.8, 2.0), M.dark, 0, 3.65, 1.0, true, true);
-    const sg = signMat(d.n, i + 1, i === 5 ? 'flicker' : i === 2 ? 'broken' : 'on');
+    // Burger Baron (i === 2) used the 'broken' mode, which painted black patches over its lettering; it is now fully lit like the other stalls.
+    const sg = signMat(d.n, i + 1, i === 5 ? 'flicker' : 'on');
+    if (i === 2)
+      for (let q = 0; q < 30; q++) Math.random(); /* the old broken paint drew 30 random values; keep the level RNG stream unchanged */
     tagSign(
       add(
         new THREE.BoxGeometry(10.4, 0.85, 0.18),
