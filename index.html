@@ -17197,15 +17197,26 @@ const zoneList = (lv) => {
     ZONES[lv] = LEVELS[lv] && LEVELS[lv].zone ? SPAWNS.filter(LEVELS[lv].zone) : null;
   return ZONES[lv];
 };
+// TEST BUILD (faster mannequins): pursuit is 35% faster on level 1 and the boost grows 3% per level after that.
+// The existing per-wave ramp still applies on top, so every level is faster than the one before.
+// Chase (run) speed is capped at 7.9 m/s, just under the player's 8.2 m/s sprint, so sprinting always escapes.
+const CHASE_BOOST_L1 = 1.35,
+  CHASE_BOOST_PER_LEVEL = 1.03,
+  CHASE_RUN_CAP = 7.9,
+  chaseBoost = (n) => CHASE_BOOST_L1 * Math.pow(CHASE_BOOST_PER_LEVEL, levelOf(n) - 1);
 function enemyStats(n, ft) {
   const big = ft ? ft === 'big' : n >= 4 && Math.random() < Math.min(0.08 + n * 0.01, 0.2),
     fast = ft ? ft === 'fast' : !big && n >= 2 && Math.random() < Math.min(0.06 * n, 0.35),
-    type = big ? 'big' : fast ? 'fast' : 'norm';
+    type = big ? 'big' : fast ? 'fast' : 'norm',
+    boost = chaseBoost(n);
   return {
     type,
     hp: (70 + n * 14) * (big ? 2.6 : fast ? 0.8 : 1),
-    walk: Math.min(1.25 + n * 0.12, 2.8) * (fast ? 1.4 : 1) * (big ? 0.8 : 1),
-    run: Math.min(3.3 + n * 0.25, 6.0) * (fast ? 1.25 : 1) * (big ? 0.75 : 1),
+    walk: Math.min(1.25 + n * 0.12, 2.8) * (fast ? 1.4 : 1) * (big ? 0.8 : 1) * boost,
+    run: Math.min(
+      Math.min(3.3 + n * 0.25, 6.0) * (fast ? 1.25 : 1) * (big ? 0.75 : 1) * boost,
+      CHASE_RUN_CAP,
+    ),
     dmg: (10 + n * 1.5) * (big ? 1.8 : 1),
     scale: big ? 1.3 : fast ? 0.93 : 1,
   };
