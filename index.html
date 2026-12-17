@@ -16705,9 +16705,13 @@ function updateNades(dt) {
     }
   }
 }
+// TEST BUILD (faster mannequins): the player can take 25% more damage before dying.
+// Every source of player damage (mannequin hits, boss attacks, own grenades) goes through damagePlayer,
+// so scaling it by 0.8 means 100 HP absorbs 125 damage. HP, the HUD bar and health pickups stay on the 0-100 scale.
+const PLAYER_DAMAGE_SCALE = 0.8;
 function damagePlayer(d, dx, dz) {
   if (state !== 'playing' || G.cine || G.ending) return;
-  player.health -= d;
+  player.health -= d * PLAYER_DAMAGE_SCALE;
   player.shake = Math.max(player.shake, 0.3);
   player.vel.x += dx * 5;
   player.vel.z += dz * 5;
