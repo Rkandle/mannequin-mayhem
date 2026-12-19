@@ -3365,13 +3365,16 @@ function addSidearmDotSights(slide) {
   // rear sight: two ears with a vertical U-notch between them
   const rz = 0.066;
   for (const sx of [-1, 1]) {
-    mk(sidearmBevelBox(0.0085, 0.02, 0.007, 0.0014), black, sx * 0.0078, top + 0.01, rz);
+    mk(sidearmBevelBox(0.0085, 0.026, 0.007, 0.0014), black, sx * 0.0078, top + 0.007, rz);
     mk(new THREE.SphereGeometry(0.0021, 24, 16), dotMat, sx * 0.0078, dotY, rz + 0.0036);
   }
-  mk(sidearmBevelBox(0.024, 0.006, 0.007, 0.0012), black, 0, top + 0.003, rz);
-  // front sight post
+  mk(sidearmBevelBox(0.024, 0.011, 0.007, 0.0012), black, 0, top + 0.0005, rz);
+  // front sight post: top stays put (dot height unchanged), bottom extended down to 0.039 so it seats
+  // solidly into the slide top (slide top is about 0.045 here) with no gap from any angle
   const fz = -0.14;
-  mk(sidearmBevelBox(0.0042, 0.02, 0.005, 0.001), black, 0, top + 0.01, fz);
+  mk(sidearmBevelBox(0.0042, 0.03, 0.005, 0.001), black, 0, 0.0535, fz);
+  // small machined base pad around the foot of the post, sunk into the slide top
+  mk(sidearmBevelBox(0.0084, 0.007, 0.009, 0.001), black, 0, 0.0432, fz);
   mk(new THREE.SphereGeometry(0.0021, 24, 16), dotMat, 0, dotY, fz + 0.0026);
 }
 // Arc Cannon (slot #2): classic open rifle iron sights, in neon. Low-profile machined rear leaf with a central open
@@ -3397,7 +3400,7 @@ function addArcNeonIronSights(g) {
   const sightY = 0.092; // shoulder top = front tip top = sight line
   // rear leaf near the back of the upper receiver
   const rz = 0.07;
-  mk(sidearmBevelBox(0.04, 0.006, 0.014, 0.0012), dark, 0, 0.0785, rz); // base plate on the top spine
+  mk(sidearmBevelBox(0.04, 0.012, 0.014, 0.0012), dark, 0, 0.0755, rz); // base plate sunk into the top spine (spine top about 0.073)
   for (const sx of [-1, 1]) {
     mk(sidearmBevelBox(0.0155, 0.016, 0.007, 0.0014), black, sx * 0.01125, 0.084, rz); // shoulders flanking the notch
     mk(sidearmBevelBox(0.006, 0.0022, 0.0016, 0.0005), neon, sx * 0.0085, sightY - 0.0026, rz + 0.0038); // neon shoulder bars
@@ -3431,7 +3434,7 @@ function addScatterNeonIronSights(g) {
   const sightY = 0.074;
   // rear leaf on the receiver, behind the chamber
   const rz = 0.085;
-  mk(sidearmBevelBox(0.038, 0.006, 0.014, 0.0012), dark, 0, 0.0565, rz);
+  mk(sidearmBevelBox(0.038, 0.0125, 0.014, 0.0012), dark, 0, 0.05325, rz); // sunk into the receiver top
   for (const sx of [-1, 1]) {
     mk(sidearmBevelBox(0.0145, 0.02, 0.007, 0.0014), black, sx * 0.01075, 0.064, rz);
     mk(sidearmBevelBox(0.0056, 0.0022, 0.0016, 0.0005), neon, sx * 0.008, sightY - 0.0026, rz + 0.0038);
