@@ -18485,11 +18485,7 @@ function addWeaponDetailV5(id, g, P) {
       pipeZ(mkEdge(VIOLET, 2.3, 'edgeB', sx * 1.2), sx, 0.0234, -0.034, -0.02, -0.45, 0.0009);
       vents(sx, 0.0236, 0.006, -0.06, 4, 0.022, 0.012, 0.002, 0.6);
       circuitPlate(mkCircuit(VIOLET, 1.4, 'edgeB', sx), sx, 0.0234, 0.006, 0.08, 0.12, 0.03);
-      // forward exposed barrel: glowing accelerator rings
-      for (let i = 0; i < 4; i++) {
-        const z = -0.55 - i * 0.075;
-        add(torusZ(0.0125, 0.0013, 32), mkCore(i % 2 ? CYAN : VIOLET, 2.6, i * 0.9), 0, 0.005, z);
-      }
+      // forward barrel glow now lives in recessed linear accelerator slits (addLancerV6)
     }
     // rear charge-level indicator bars on the receiver flank (left side, behind the bolt)
     for (const sx of [-1, 1]) chargeBar([CYAN, CYAN, VIOLET, VIOLET, VIOLET], sx, 0.0236, -0.012, 0.135, -0.012, 5);
@@ -18519,6 +18515,156 @@ function addWeaponDetailV5(id, g, P) {
     add(torusZ(0.0225, 0.0014), mkEdge(MAGENTA, 2.6, 'edgeA', 1.2), 0, -0.002, -0.44, B);
   }
 }
+// Lancer Beam Rifle v6: grounded tactical sci-fi top and barrel hardware matching the Photon Rifle / Arc Cannon family.
+function addLancerV6(g) {
+  const root = new THREE.Group();
+  root.name = 'lancerV6';
+  g.add(root);
+  const dark = getBlenderMat('dark_metal');
+  const gun = getBlenderMat('gunmetal');
+  const black = getBlenderMat('matte_black');
+  const steel = getBlenderMat('silver_metal');
+  const grey = getBlenderMat('sniper_grey');
+  const add = (geo, mat, x, y, z) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    root.add(m);
+    return m;
+  };
+  // chamfered prism running along Z (octagonal cross-section)
+  const octZ = (w, h, len, c, cx, cy, cz, mat = gun) => {
+    const hw = w / 2, hh = h / 2;
+    c = Math.min(c, hw * 0.9, hh * 0.9);
+    const sh = new THREE.Shape();
+    sh.moveTo(-hw + c, -hh);
+    sh.lineTo(hw - c, -hh);
+    sh.lineTo(hw, -hh + c);
+    sh.lineTo(hw, hh - c);
+    sh.lineTo(hw - c, hh);
+    sh.lineTo(-hw + c, hh);
+    sh.lineTo(-hw, hh - c);
+    sh.lineTo(-hw, -hh + c);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: len, bevelEnabled: false });
+    geo.translate(0, 0, -len / 2);
+    return add(geo, mat, cx, cy, cz);
+  };
+  // thin chamfered plate lying flat (facing up)
+  const plateXZ = (w, len, t, c, cx, cy, cz, mat = gun) => {
+    const hw = w / 2, hl = len / 2;
+    c = Math.min(c, hw * 0.9, hl * 0.9);
+    const sh = new THREE.Shape();
+    sh.moveTo(-hw + c, -hl);
+    sh.lineTo(hw - c, -hl);
+    sh.lineTo(hw, -hl + c);
+    sh.lineTo(hw, hl - c);
+    sh.lineTo(hw - c, hl);
+    sh.lineTo(-hw + c, hl);
+    sh.lineTo(-hw, hl - c);
+    sh.lineTo(-hw, -hl + c);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(0, -t / 2, 0);
+    return add(geo, mat, cx, cy, cz);
+  };
+  const VIOLET = 0x9a5cff, CYAN = 0x27e6ff;
+  const plasmaTex = wdTex('wdPlasma');
+  const slitMat = (col, k, phase) => wdRegister(wdGlowMat(col, { k, map: plasmaTex }), 'core', { phase });
+
+  // ================= 1. sculpted top: stepped Picatinny spine on the upper receiver =================
+  const railBase = (z0, z1, w) => {
+    const zc = (z0 + z1) / 2, len = Math.abs(z1 - z0);
+    plateXZ(w, len, 0.0035, 0.003, 0, 0.0432, zc, dark);
+    octZ(w - 0.003, 0.0062, len, 0.0018, 0, 0.0478, zc, gun);
+  };
+  const railSlots = (z0, z1, step) => {
+    for (let z = z0 + 0.006; z <= z1 - 0.005; z += step) {
+      // shallow dark cross-slot cut into the rail top (narrower than the rail so the rail sides stay continuous)
+      add(new THREE.BoxGeometry(0.0175, 0.0014, 0.0052), black, 0, 0.0504, z);
+    }
+  };
+  // (the stretch between the scope mounts is left as the plain receiver deck; a slotted rail there read as a floating ladder under the scope)
+  railBase(-0.488, -0.258, 0.022);
+  railSlots(-0.488, -0.258, 0.0175);
+  // chamfered upper receiver shoulder plates flanking the rail + stepped cooling-rib segments
+  for (const sx of [-1, 1]) {
+    const sh1 = add(new THREE.BoxGeometry(0.006, 0.009, 0.2), gun, sx * 0.0205, 0.0405, -0.16);
+    sh1.rotation.z = sx * 0.62;
+    add(new THREE.BoxGeometry(0.0035, 0.004, 0.19), dark, sx * 0.0228, 0.0355, -0.16);
+    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.0042, 0.0065, 0.009), dark, sx * 0.0232, 0.033, -0.34 + i * 0.03);
+  }
+
+  // ================= 2. scope: rail riser clamps and chamfered mounting rings =================
+  for (const zc of [-0.21, 0.12]) {
+    octZ(0.03, 0.03, 0.034, 0.004, 0, 0.056, zc, dark);
+    add(new THREE.BoxGeometry(0.034, 0.004, 0.038), gun, 0, 0.0435, zc);
+    for (const sx of [-1, 1]) {
+      add(new THREE.BoxGeometry(0.0055, 0.03, 0.024), gun, sx * 0.0245, 0.0915, zc);
+      const bolt = add(new THREE.CylinderGeometry(0.0028, 0.0028, 0.0035, 6), steel, sx * 0.0282, 0.083, zc);
+      bolt.rotation.z = Math.PI / 2;
+    }
+    octZ(0.04, 0.008, 0.024, 0.003, 0, 0.1165, zc, gun);
+    add(new THREE.BoxGeometry(0.006, 0.0022, 0.025), dark, 0, 0.1202, zc);
+  }
+  // stepped ribbed spine along the top of the scope tube between the rings
+  plateXZ(0.016, 0.29, 0.003, 0.002, 0, 0.1128, -0.045, dark);
+  for (let z = -0.175; z <= 0.088; z += 0.0165) {
+    if (z > -0.085 && z < -0.045) continue;
+    add(new THREE.BoxGeometry(0.019, 0.0034, 0.0072), gun, 0, 0.1158, z);
+  }
+  for (const sx of [-1, 1]) {
+    const st = add(new THREE.BoxGeometry(0.0032, 0.0075, 0.29), gun, sx * 0.0185, 0.1015, -0.045);
+    st.rotation.z = sx * 0.7;
+  }
+
+  // ================= 3. vented upper barrel shroud with recessed plasma channel =================
+  const BY = 0.004;
+  octZ(0.04, 0.038, 0.34, 0.007, 0, BY, -0.675, gun);
+  plateXZ(0.022, 0.33, 0.004, 0.002, 0, BY + 0.0205, -0.675, dark);
+  for (let i = 0; i < 9; i++) {
+    const z = -0.525 - i * 0.0365;
+    octZ(0.026, 0.006, 0.016, 0.0022, 0, BY + 0.0245, z, grey);
+  }
+  add(new THREE.BoxGeometry(0.0032, 0.0012, 0.31), slitMat(VIOLET, 2.2, 0.5), 0, BY + 0.0228, -0.675);
+  for (const sx of [-1, 1]) {
+    add(new THREE.BoxGeometry(0.0022, 0.017, 0.31), black, sx * 0.0202, BY, -0.672);
+    for (let i = 0; i < 6; i++) {
+      const z = -0.535 - i * 0.052;
+      add(new THREE.BoxGeometry(0.003, 0.02, 0.006), dark, sx * 0.0208, BY, z - 0.026);
+    }
+    for (let i = 0; i < 6; i++) {
+      const z = -0.535 - i * 0.052;
+      const col = i % 2 ? CYAN : VIOLET;
+      add(new THREE.BoxGeometry(0.0016, 0.0042, 0.034), slitMat(col, 2.6, i * 0.7 + (sx > 0 ? 0.3 : 0)), sx * 0.0212, BY, z);
+    }
+    const lt = add(new THREE.BoxGeometry(0.003, 0.006, 0.33), dark, sx * 0.0175, BY - 0.0185, -0.675);
+    lt.rotation.z = sx * 0.78;
+  }
+  octZ(0.046, 0.044, 0.018, 0.008, 0, BY, -0.5, dark);
+
+  // ================= 4. split parallel rail emitter muzzle (upper + lower magnetic rail prongs, open sides) =================
+  octZ(0.042, 0.04, 0.016, 0.008, 0, BY, -0.85, dark);
+  for (const sy of [-1, 1]) {
+    // angular rail prong with a bevelled, slightly narrower end cap
+    octZ(0.028, 0.0105, 0.086, 0.0032, 0, BY + sy * 0.0155, -0.897, gun);
+    octZ(0.023, 0.008, 0.01, 0.003, 0, BY + sy * 0.0155, -0.942, dark);
+    // recessed accelerator slit along the inner face of each prong
+    add(new THREE.BoxGeometry(0.016, 0.0012, 0.064), slitMat(sy > 0 ? CYAN : VIOLET, 2.8, sy), 0, BY + sy * 0.0098, -0.898);
+    // heat-sink ribs across the outer face of each prong
+    for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.02, 0.0018, 0.0045), dark, 0, BY + sy * 0.0212, -0.872 - i * 0.017);
+    // recessed linear neon slit on each flank of each prong
+    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.0012, 0.0026, 0.05), slitMat(sy > 0 ? CYAN : VIOLET, 2.4, sx + sy), sx * 0.0142, BY + sy * 0.0155, -0.9);
+  }
+  // short side posts at the root of the emitter only, so the channel between the prongs stays open to both sides
+  for (const sx of [-1, 1]) octZ(0.0045, 0.034, 0.014, 0.0018, sx * 0.0135, BY, -0.862, dark);
+  // faceted focusing aperture recessed at the back of the emitter channel
+  octZ(0.018, 0.018, 0.005, 0.005, 0, BY, -0.857, black);
+  const apt = new THREE.CylinderGeometry(0.004, 0.004, 0.003, 6);
+  apt.rotateX(Math.PI / 2);
+  apt.rotateZ(Math.PI / 6);
+  add(apt, slitMat(CYAN, 3.0, 0.2), 0, BY, -0.8605);
+}
 function buildBlenderWeapon(id, model = id) {
   const g = new THREE.Group();
   const P = {};
@@ -18547,6 +18693,17 @@ function buildBlenderWeapon(id, model = id) {
       if (o.isMesh) stripBlenderTris(o, inFront);
     });
     addDigitalReflexSight(g);
+  }
+  // Lancer v6: drop the cartoony helical neon coils wrapped around the exposed barrel and the glowing disc on the muzzle cap.
+  // They are replaced by the angular shroud, recessed accelerator slits and split rail emitter added in addLancerV6.
+  if (id === 'sniper') {
+    const isCoil = (q) => q[2] < -0.47 && q[2] > -0.885 && q[1] < 0.05;
+    const isTipDisc = (q) => q[2] < -0.905 && q[1] < 0.05;
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const mt = o.material;
+      if (mt === getBlenderMat('glow_cyan') || mt === getBlenderMat('glow_white')) stripBlenderTris(o, (q) => isCoil(q) || isTipDisc(q));
+    });
   }
   if (model === 'pistol' && P.slide) addSidearmDotSights(P.slide);
   if (id === 'ak') addArcNeonIronSights(g);
@@ -18586,11 +18743,7 @@ function buildBlenderWeapon(id, model = id) {
         }
       }
     } else if (id === 'sniper') {
-      // Fluted barrel cooling collars + side bipod lugs on Lancer Beam Rifle
-      for (const z of [-0.46, -0.58, -0.70]) {
-        const r = addD(new THREE.CylinderGeometry(0.017, 0.017, 0.014, 16), sm, 0, 0.005, z);
-        r.rotation.x = Math.PI / 2;
-      }
+      // Lancer barrel hardware is built in addLancerV6 (angular shroud + split rail emitter), no round collars.
     }
   }
   const cfg = {
@@ -18622,6 +18775,7 @@ function buildBlenderWeapon(id, model = id) {
     attachBlenderGlove(cfg.lh[6], 'left', cfg.lh[0], cfg.lh[1], cfg.lh[2], cfg.lh[3], cfg.lh[4], cfg.lh[5], 1.0);
   }
   addWeaponDetailV5(id, g, P);
+  if (id === 'sniper') addLancerV6(g);
   return { g, P, muzzle: mz, eject: ej, sightY: cfg.sightY, rearZ: cfg.rearZ, flash: cfg.flash, isBlender: true };
 }
 const VM_BUILD = {
@@ -18810,7 +18964,8 @@ WDEF.forEach((w, i) => {
   w.fm.color = new THREE.Color(PAL[w.id].glow).multiplyScalar(2.6);
   const b = VM_BUILD[w.id]();
   if (!b.isBlender) addNeon(w.id, b);
-  addEmitter(w.id, b);
+  // Lancer: no glowing sphere + torus at the muzzle tip; its faceted focusing aperture is part of addLancerV6.
+  if (w.id !== 'sniper') addEmitter(w.id, b);
   w.vm = b;
   b.g.visible = false;
   vm.add(b.g);
