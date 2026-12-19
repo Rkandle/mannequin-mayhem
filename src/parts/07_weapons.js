@@ -3444,6 +3444,425 @@ function addScatterNeonIronSights(g) {
   mk(sidearmBevelBox(0.0032, 0.014, 0.0036, 0.0008), black, 0, 0.0665, fz);
   mk(sidearmBevelBox(0.0026, 0.0055, 0.0014, 0.0004), neon, 0, sightY - 0.00275, fz + 0.0022);
 }
+// ================= v5 CYBERPUNK DETAILING PASS: layered panels, exposed pulsing plasma cores / coils,
+// neon edge piping, machined vents, micro status LEDs. Every piece is seated into the weapon surface. =================
+const WD_ANIM = { core: [], edgeA: [], edgeB: [], led: [], bar: [], sweepTex: [] };
+function wdTex(kind) {
+  const T = getBlenderTextures();
+  if (T[kind]) return T[kind];
+  const mk = (w, h, draw) => {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.anisotropy = 8;
+    return t;
+  };
+  // scrolling plasma: bright energy packets with a hot core, flowing along the tube (canvas x -> tube length)
+  T.wdPlasma = mk(512, 64, (ctx, w, h) => {
+    ctx.fillStyle = '#5a5a5a';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) {
+      const cx = (i + 0.5) * (w / 4);
+      for (const off of [-w, 0, w]) {
+        const g = ctx.createLinearGradient(cx + off - 70, 0, cx + off + 70, 0);
+        g.addColorStop(0, 'rgba(255,255,255,0)');
+        g.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+        g.addColorStop(0.78, 'rgba(255,255,255,1)');
+        g.addColorStop(0.86, 'rgba(255,255,255,0.35)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(cx + off - 70, 0, 140, h);
+      }
+    }
+    // fine plasma filaments
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 2;
+    for (const y of [18, 46]) {
+      ctx.beginPath();
+      for (let x = 0; x <= w; x += 8) ctx.lineTo(x, y + Math.sin(x * 0.09) * 4);
+      ctx.stroke();
+    }
+  });
+  // reload recharge sweep: a single bright band travelling along the tube
+  T.wdSweep = mk(256, 16, (ctx, w, h) => {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+    for (const off of [-w, 0, w]) {
+      const g = ctx.createLinearGradient(off, 0, off + 70, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.7, 'rgba(255,255,255,0.9)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(off, 0, 70, h);
+    }
+  });
+  // circuit-trace diagnostic panel: dark board with glowing traces, pads and tiny readout blocks
+  T.wdCircuit = mk(512, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, h);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    let s = 777;
+    const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let i = 0; i < 16; i++) {
+      const y0 = 10 + rnd() * (h - 20);
+      let x = rnd() * 60;
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.55 + rnd() * 0.45).toFixed(2) + ')';
+      ctx.lineWidth = 2 + rnd() * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, y0);
+      let y = y0;
+      while (x < w - 20) {
+        const nx = x + 20 + rnd() * 50;
+        ctx.lineTo(nx, y);
+        if (rnd() > 0.5) {
+          const ny = Math.max(8, Math.min(h - 8, y + (rnd() - 0.5) * 50));
+          ctx.lineTo(nx + Math.abs(ny - y), ny);
+          x = nx + Math.abs(ny - y);
+          y = ny;
+        } else x = nx;
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.beginPath();
+      ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 10; i++) {
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.4 + rnd() * 0.5).toFixed(2) + ')';
+      ctx.fillRect(rnd() * w, rnd() * h, 6 + rnd() * 14, 3 + rnd() * 5);
+    }
+  });
+  return T[kind];
+}
+function wdGlowMat(color, o = {}) {
+  const m = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color).multiplyScalar(0.45),
+    emissive: color,
+    emissiveIntensity: o.k == null ? 2.4 : o.k,
+    roughness: 0.25,
+    metalness: 0.05,
+    toneMapped: false,
+  });
+  if (o.map) m.emissiveMap = o.map;
+  m.userData.glow = true;
+  return m;
+}
+// sweep overlay material: additive, invisible until a reload sweep passes
+function wdSweepMat(color) {
+  const m = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(color).multiplyScalar(2.2),
+    map: wdTex('wdSweep'),
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  return m;
+}
+function wdRegister(m, list, extra) {
+  m.userData.wdBase = m.emissiveIntensity;
+  Object.assign(m.userData, extra || {});
+  WD_ANIM[list].push(m);
+  return m;
+}
+function addWeaponDetailV5(id, g, P) {
+  const root = new THREE.Group();
+  root.name = 'detailV5';
+  g.add(root);
+  const dark = getBlenderMat('dark_metal');
+  const gun = getBlenderMat('gunmetal');
+  const black = getBlenderMat('matte_black');
+  const steel = getBlenderMat('silver_metal');
+  const add = (geo, mat, x, y, z, par = root) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    par.add(m);
+    return m;
+  };
+  const zcyl = (r, len, seg = 20) => {
+    const c = new THREE.CylinderGeometry(r, r, len, seg);
+    c.rotateX(Math.PI / 2);
+    return c;
+  };
+  const xc = (geo) => {
+    geo.rotateZ(Math.PI / 2);
+    return geo;
+  };
+  // machined bevelled panel (rounded corners), thin along X when side=true
+  const panel = (w, h, d, r = 0.002) => {
+    const sh = new THREE.Shape();
+    const hw = w / 2, hh = h / 2;
+    r = Math.min(r, hw * 0.9, hh * 0.9);
+    sh.moveTo(-hw + r, -hh);
+    sh.lineTo(hw - r, -hh);
+    sh.quadraticCurveTo(hw, -hh, hw, -hh + r);
+    sh.lineTo(hw, hh - r);
+    sh.quadraticCurveTo(hw, hh, hw - r, hh);
+    sh.lineTo(-hw + r, hh);
+    sh.quadraticCurveTo(-hw, hh, -hw, hh - r);
+    sh.lineTo(-hw, -hh + r);
+    sh.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: Math.min(0.0008, d * 0.3), bevelSize: Math.min(0.0008, r * 0.5), bevelSegments: 2, curveSegments: 6 });
+    geo.translate(0, 0, -d / 2);
+    return geo;
+  };
+  const sidePanel = (len, h, thick, r) => {
+    const geo = panel(len, h, thick, r);
+    geo.rotateY(Math.PI / 2); // shape x -> z (length), extrude -> x (thickness)
+    return geo;
+  };
+  // smooth capsule lying along Z (for glowing tubes / plasma segments)
+  const capsuleZ = (r, len) => {
+    const c = new THREE.CapsuleGeometry(r, len, 4, 16);
+    c.rotateX(Math.PI / 2);
+    return c;
+  };
+  const torusZ = (R, tube, seg = 40) => new THREE.TorusGeometry(R, tube, 10, seg);
+
+  // ---------- neon material sets per weapon ----------
+  const plasmaTex = wdTex('wdPlasma');
+  const mkCore = (col, k, phase) => {
+    const m = wdGlowMat(col, { k, map: plasmaTex });
+    return wdRegister(m, 'core', { phase });
+  };
+  const mkEdge = (col, k, list, phase) => wdRegister(wdGlowMat(col, { k }), list, { phase });
+  const mkLed = (col, k, idx, mode) => wdRegister(wdGlowMat(col, { k }), 'led', { idx, mode });
+
+  // helper: a recessed glowing plasma channel on a flank: dark inset frame + segmented glowing core + cooling ribs
+  const plasmaChannel = (o) => {
+    const { sx, x, y, z0, z1, h = 0.012, core, rib = dark, n = 7, parent = root, frame = black, sweep } = o;
+    const len = Math.abs(z1 - z0), zc = (z0 + z1) / 2;
+    // dark recessed frame plate, seated into the flank
+    add(sidePanel(len + 0.012, h + 0.008, 0.0036, 0.003), frame, sx * (x - 0.0004), y, zc, parent);
+    // raised dark rim lips above and below the recess so the channel reads as machined into the flank
+    for (const sy of [-1, 1]) add(capsuleZ(0.0013, len + 0.012, 10), gun, sx * (x + 0.0012), y + sy * (h / 2 + 0.0042), zc, parent);
+    // glowing linear plasma tube running the length (scrolling energy)
+    const tube = add(capsuleZ(h * 0.3, len - 0.004), core.tube, sx * (x + 0.002), y, zc, parent);
+    // segmented core cells laid over the tube, each with its own phase-shifted pulse
+    const segLen = (len - 0.006) / n;
+    for (let i = 0; i < n; i++) {
+      const z = Math.max(z0, z1) - 0.003 - segLen * (i + 0.5);
+      const m = core.seg(i);
+      add(sidePanel(segLen * 0.66, h * 0.74, 0.0026, 0.0012), m, sx * (x + 0.0028), y, z, parent);
+      if (i < n - 1) {
+        // dark cooling rib between segments, seated across the channel
+        add(sidePanel(segLen * 0.24, h + 0.006, 0.0052, 0.0008), rib, sx * (x + 0.0016), y, z - segLen / 2, parent);
+      }
+    }
+    if (sweep) {
+      const sw = add(sidePanel(len - 0.002, h * 0.8, 0.0006, 0.001), sweep, sx * (x + 0.0036), y, zc, parent);
+      sw.renderOrder = 2;
+    }
+    return tube;
+  };
+  // helper: thin glowing edge pipe (rounded) along Z on a flank
+  const pipeZ = (mat, sx, x, y, z0, z1, r = 0.0011, parent = root) =>
+    add(capsuleZ(r, Math.abs(z1 - z0)), mat, sx * x, y, (z0 + z1) / 2, parent);
+  // helper: row of micro status LEDs
+  const ledRow = (cols, sx, x, y, z0, dz, n, mode = 'chase', r = 0.0016, parent = root) => {
+    for (let i = 0; i < n; i++) {
+      const m = mkLed(cols[i % cols.length], 2.6, i, mode);
+      const led = add(xc(new THREE.CylinderGeometry(r, r, 0.0016, 14)), m, sx * x, y, z0 + dz * i, parent);
+      // tiny dark bezel ring seating the LED
+      add(xc(new THREE.CylinderGeometry(r * 1.55, r * 1.7, 0.001, 14)), dark, sx * (x - 0.0005), y, z0 + dz * i, parent);
+      led.renderOrder = 1;
+    }
+  };
+  // helper: angled machined cooling vent slats
+  const vents = (sx, x, y, z0, n, dz, len = 0.012, h = 0.0022, tilt = 0.5, parent = root, mat = black) => {
+    for (let i = 0; i < n; i++) {
+      const v = add(sidePanel(len, h, 0.0018, 0.0006), mat, sx * x, y, z0 - dz * i, parent);
+      v.rotation.x = tilt;
+    }
+  };
+  // helper: segmented charge bar (rear receiver), fills with a travelling pulse
+  const chargeBar = (cols, sx, x, y, z0, dz, n, vertical = false, parent = root) => {
+    add(sidePanel(Math.abs(dz) * n + 0.005, vertical ? 0.004 : 0.006, 0.002, 0.001), black, sx * (x - 0.0004), y, z0 + (dz * (n - 1)) / 2, parent);
+    for (let i = 0; i < n; i++) {
+      const m = wdRegister(wdGlowMat(cols[i % cols.length], { k: 2.2 }), 'bar', { idx: i, n });
+      add(sidePanel(Math.abs(dz) * 0.62, vertical ? 0.0024 : 0.0036, 0.0016, 0.0006), m, sx * (x + 0.0008), y, z0 + dz * i, parent);
+    }
+  };
+  // helper: glowing circuit-trace decal plate on a flank
+  const circuitPlate = (mat, sx, x, y, zc, len, h, parent = root) => {
+    const geo = new THREE.PlaneGeometry(len, h);
+    geo.rotateY((sx * -Math.PI) / 2);
+    const m = add(geo, mat, sx * x, y, zc, parent);
+    return m;
+  };
+  const mkCircuit = (col, k, list, phase) => {
+    const m = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(col).multiplyScalar(k),
+      map: wdTex('wdCircuit'),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    m.userData.wdBase = k;
+    m.userData.phase = phase;
+    m.userData.isBasic = true;
+    WD_ANIM[list].push(m);
+    return m;
+  };
+
+  const CYAN = 0x27e6ff, BLUE = 0x3f6bff, VIOLET = 0x9a5cff, MAGENTA = 0xff3fd0, EMERALD = 0x3dff8a,
+    AMBER = 0xffa02a, ORANGE = 0xff7a1f;
+
+  if (id === 'rifle') {
+    // Photon Rifle: electric cyan + violet-blue
+    const flank = 0.0242;
+    for (const sx of [-1, 1]) {
+      const tubeMat = mkCore(BLUE, 2.2, sx);
+      const core = { tube: tubeMat, seg: (i) => mkCore(i % 3 === 2 ? VIOLET : 0x5a8cff, 2.6, i * 0.7 + (sx > 0 ? 0.3 : 0)) };
+      const sweep = wdSweepMat(CYAN);
+      WD_ANIM.sweepTex.push(sweep);
+      plasmaChannel({ sx, x: flank, y: 0.02, z0: -0.2, z1: -0.585, h: 0.015, n: 8, core, sweep });
+      // crisp cyan edge piping along the upper receiver / handguard bevel and a lower violet seam
+      pipeZ(mkEdge(CYAN, 2.8, 'edgeA', sx), sx, 0.0222, 0.0405, -0.15, -0.6, 0.0013);
+      // layered bevelled armour plate along the lower handguard flank with a violet neon seam
+      add(sidePanel(0.34, 0.014, 0.003, 0.003), gun, sx * (flank + 0.0006), -0.014, -0.39);
+      pipeZ(mkEdge(VIOLET, 2.4, 'edgeB', sx * 1.3), sx, flank + 0.0022, -0.014, -0.24, -0.54, 0.001);
+            // machined cooling vents above the plasma channel near the front
+      vents(sx, flank + 0.0006, 0.0355, -0.47, 4, 0.026, 0.014, 0.0022, 0.55);
+      // circuit-trace diagnostic graphic on the receiver flank
+      circuitPlate(mkCircuit(CYAN, 1.5, 'edgeA', sx * 0.7), sx, flank + 0.0004, 0.012, -0.0, 0.2, 0.026);
+      // micro status LEDs on the receiver side
+      ledRow([CYAN, VIOLET, CYAN, 0xff4fd8], sx, flank + 0.0008, 0.033, 0.105, -0.018, 4, 'chase', 0.0015);
+      // rear charge bar on the receiver flank
+      chargeBar([CYAN, CYAN, VIOLET, VIOLET, 0xff4fd8], sx, flank + 0.0006, -0.012, 0.11, -0.011, 5);
+    }
+    // glowing concentric muzzle emitter rings
+    const mz1 = add(torusZ(0.0145, 0.0016), mkEdge(CYAN, 2.8, 'edgeA', 0.4), 0, 0.004, -0.676);
+    const mz2 = add(torusZ(0.0115, 0.0012), mkEdge(VIOLET, 2.6, 'edgeB', 1.1), 0, 0.004, -0.69);
+  } else if (id === 'ak') {
+    // Arc Cannon: electric cyan + emerald / magenta high voltage
+    for (const sx of [-1, 1]) {
+      const tubeMat = mkCore(EMERALD, 2.0, sx * 0.5);
+      const core = { tube: tubeMat, seg: (i) => mkCore(i % 2 ? EMERALD : 0x7dffb0, 2.7, i * 0.75) };
+      const sweep = wdSweepMat(CYAN);
+      WD_ANIM.sweepTex.push(sweep);
+      plasmaChannel({ sx, x: 0.0212, y: 0.006, z0: -0.25, z1: -0.72, h: 0.014, n: 9, core, sweep, rib: gun });
+      // twin side rail piping: cyan above, magenta below
+      pipeZ(mkEdge(CYAN, 2.6, 'edgeA', sx), sx, 0.0205, 0.03, -0.23, -0.74, 0.0011);
+      pipeZ(mkEdge(MAGENTA, 2.4, 'edgeB', sx * 1.4), sx, 0.0265, -0.017, -0.25, -0.7, 0.0009);
+      // recessed heat-sink fins on the receiver flank
+      for (let i = 0; i < 5; i++) add(sidePanel(0.003, 0.02, 0.0026, 0.0006), steel, sx * 0.0286, 0.012, -0.0 - i * 0.012);
+      circuitPlate(mkCircuit(EMERALD, 1.4, 'edgeB', sx), sx, 0.0284, 0.0, -0.06, 0.1, 0.03);
+      ledRow([CYAN, EMERALD, MAGENTA, CYAN, EMERALD], sx, 0.0286, 0.036, 0.1, -0.02, 5, 'level');
+    }
+  } else if (id === 'shotgun') {
+    // Scattergun: hot magenta + cool cyan
+    for (const sx of [-1, 1]) {
+      const tubeMat = mkCore(MAGENTA, 2.6, sx);
+      const core = { tube: tubeMat, seg: (i) => mkCore(i % 3 === 0 ? 0xff7ae0 : MAGENTA, 2.8, i * 0.8) };
+      const sweep = wdSweepMat(0xff9ae8);
+      WD_ANIM.sweepTex.push(sweep);
+      plasmaChannel({ sx, x: 0.0212, y: 0.0215, z0: -0.18, z1: -0.69, h: 0.012, n: 10, core, sweep });
+      pipeZ(mkEdge(CYAN, 2.5, 'edgeA', sx), sx, 0.0214, 0.0345, -0.18, -0.7, 0.0009);
+      // receiver diagnostic LED pips + circuit graphic
+      ledRow([MAGENTA, CYAN, MAGENTA, CYAN], sx, 0.0224, 0.033, 0.06, -0.017, 4, 'chase', 0.0015);
+      circuitPlate(mkCircuit(MAGENTA, 1.3, 'edgeB', sx * 1.2), sx, 0.0224, 0.0, -0.03, 0.17, 0.028);
+      // cyan edge piping along the receiver lower seam
+      pipeZ(mkEdge(CYAN, 2.2, 'edgeA', sx * 0.6), sx, 0.0224, -0.02, 0.1, -0.15, 0.0009);
+    }
+    // pump-grip ribbing with cyan edge piping (moves with the pump)
+    if (P.pump) {
+      for (const sx of [-1, 1]) {
+        for (let i = 0; i < 7; i++) {
+          const z = -0.355 - i * 0.024;
+          add(sidePanel(0.006, 0.03, 0.003, 0.0012), gun, sx * 0.0292, -0.02, z, P.pump);
+        }
+        pipeZ(mkEdge(CYAN, 2.4, 'edgeA', sx), sx, 0.0302, -0.036, -0.35, -0.52, 0.0009, P.pump);
+      }
+    }
+    // glowing muzzle shroud trim
+    add(torusZ(0.0175, 0.0015), mkEdge(MAGENTA, 2.8, 'edgeB', 0.2), 0, 0.016, -0.742);
+    add(torusZ(0.014, 0.0011), mkEdge(CYAN, 2.6, 'edgeA', 1.4), 0, 0.016, -0.752);
+  } else if (id === 'pistol') {
+    // Ion Sidearm: hot orange/amber + electric cyan. Slide details ride with the slide.
+    const S = P.slide || g;
+    for (const sx of [-1, 1]) {
+      // dual-tone panel-line circuit trim along the slide flank
+      pipeZ(mkEdge(ORANGE, 2.6, 'edgeB', sx), sx, 0.0154, 0.0415, 0.05, -0.125, 0.0008, S);
+      pipeZ(mkEdge(CYAN, 2.6, 'edgeA', sx * 1.1), sx, 0.0156, 0.0215, 0.05, -0.13, 0.0008, S);
+      // machined slide serrations at the rear of the slide
+      for (let i = 0; i < 6; i++) {
+        const v = add(sidePanel(0.0022, 0.017, 0.0012, 0.0005), black, sx * 0.0156, 0.032, 0.044 - i * 0.0062, S);
+        v.rotation.x = -0.25;
+      }
+      // recessed micro status LEDs on the rear slide shoulder
+      ledRow([ORANGE, CYAN, ORANGE], sx, 0.0158, 0.0365, 0.0, -0.012, 3, 'blink', 0.0012, S);
+      // circuit-trace etching on the forward slide flank
+      circuitPlate(mkCircuit(CYAN, 1.2, 'edgeA', sx), sx, 0.0158, 0.032, -0.085, 0.07, 0.014, S);
+      // frame: cyan lower trim and amber accent pips
+      pipeZ(mkEdge(CYAN, 2.2, 'edgeA', sx * 0.4), sx, 0.0144, 0.004, 0.02, -0.12, 0.0007);
+    }
+    // recharge sweep over the side plasma bar (frame flank)
+    for (const sx of [-1, 1]) {
+      const sweep = wdSweepMat(0xffd9a0);
+      WD_ANIM.sweepTex.push(sweep);
+      const sw = add(sidePanel(0.07, 0.006, 0.0006, 0.001), sweep, sx * 0.0186, 0.004, -0.05);
+      sw.renderOrder = 2;
+    }
+  } else if (id === 'sniper') {
+    // Lancer Beam Rifle: deep violet + electric cyan railgun
+    for (const sx of [-1, 1]) {
+      const tubeMat = mkCore(VIOLET, 2.2, sx);
+      const core = { tube: tubeMat, seg: (i) => mkCore(i % 2 ? 0xb58cff : VIOLET, 2.7, i * 0.65) };
+      const sweep = wdSweepMat(0xc8b0ff);
+      WD_ANIM.sweepTex.push(sweep);
+      // twin accelerator coil rows: upper and lower
+      plasmaChannel({ sx, x: 0.0232, y: 0.025, z0: -0.25, z1: -0.47, h: 0.0105, n: 6, core, sweep });
+      const core2 = { tube: mkCore(0x6f7dff, 2.2, sx + 1), seg: (i) => mkCore(i % 2 ? CYAN : 0x6f7dff, 2.6, i * 0.65 + 0.4) };
+      plasmaChannel({ sx, x: 0.0232, y: -0.014, z0: -0.25, z1: -0.47, h: 0.0105, n: 6, core: core2 });
+      // cyan / violet edge piping along receiver chamfers
+      pipeZ(mkEdge(CYAN, 2.6, 'edgeA', sx), sx, 0.0234, 0.0395, 0.14, -0.47, 0.001);
+      pipeZ(mkEdge(VIOLET, 2.3, 'edgeB', sx * 1.2), sx, 0.0234, -0.034, -0.02, -0.45, 0.0009);
+      vents(sx, 0.0236, 0.006, -0.06, 4, 0.022, 0.012, 0.002, 0.6);
+      circuitPlate(mkCircuit(VIOLET, 1.4, 'edgeB', sx), sx, 0.0234, 0.006, 0.08, 0.12, 0.03);
+      // forward exposed barrel: glowing accelerator rings
+      for (let i = 0; i < 4; i++) {
+        const z = -0.55 - i * 0.075;
+        add(torusZ(0.0125, 0.0013, 32), mkCore(i % 2 ? CYAN : VIOLET, 2.6, i * 0.9), 0, 0.005, z);
+      }
+    }
+    // rear charge-level indicator bars on the receiver flank (left side, behind the bolt)
+    for (const sx of [-1, 1]) chargeBar([CYAN, CYAN, VIOLET, VIOLET, VIOLET], sx, 0.0236, -0.012, 0.135, -0.012, 5);
+  } else if (id === 'gl') {
+    // Plasma Mortar: solar amber/orange + hot magenta/cyan, barrel details ride with the barrel
+    const B = P.barrel || g;
+    for (const sx of [-1, 1]) {
+      const tubeMat = mkCore(AMBER, 2.4, sx);
+      const core = { tube: tubeMat, seg: (i) => mkCore(i % 2 ? ORANGE : 0xffc25a, 2.8, i * 0.8) };
+      const sweep = wdSweepMat(0xffe0a0);
+      WD_ANIM.sweepTex.push(sweep);
+      plasmaChannel({ sx, x: 0.0345, y: -0.002, z0: -0.05, z1: -0.4, h: 0.016, n: 8, core, sweep, parent: B, rib: gun });
+      // heavy industrial rail trim
+      pipeZ(mkEdge(MAGENTA, 2.4, 'edgeB', sx), sx, 0.0245, 0.04, -0.04, -0.41, 0.0012, B);
+      pipeZ(mkEdge(CYAN, 2.4, 'edgeA', sx * 1.3), sx, 0.03, -0.024, -0.05, -0.4, 0.001, B);
+      ledRow([AMBER, MAGENTA, CYAN, AMBER], sx, 0.0276, 0.036, 0.13, -0.02, 4, 'level', 0.0017);
+      circuitPlate(mkCircuit(AMBER, 1.3, 'edgeB', sx), sx, 0.0276, 0.0, 0.07, 0.14, 0.03);
+    }
+    // dark armoured cage ribs arching over the barrel top
+    for (let i = 0; i < 6; i++) {
+      const z = -0.07 - i * 0.058;
+      const rib = add(new THREE.TorusGeometry(0.0365, 0.0026, 8, 28, Math.PI), gun, 0, -0.002, z, B);
+      rib.rotation.z = 0; // upper half arch
+    }
+    // glowing concentric muzzle rings
+    add(torusZ(0.0275, 0.0018), mkEdge(AMBER, 2.8, 'edgeB', 0.3), 0, -0.002, -0.432, B);
+    add(torusZ(0.0225, 0.0014), mkEdge(MAGENTA, 2.6, 'edgeA', 1.2), 0, -0.002, -0.44, B);
+  }
+}
 function buildBlenderWeapon(id, model = id) {
   const g = new THREE.Group();
   const P = {};
@@ -3546,6 +3965,7 @@ function buildBlenderWeapon(id, model = id) {
   if (cfg.lh) {
     attachBlenderGlove(cfg.lh[6], 'left', cfg.lh[0], cfg.lh[1], cfg.lh[2], cfg.lh[3], cfg.lh[4], cfg.lh[5], 1.0);
   }
+  addWeaponDetailV5(id, g, P);
   return { g, P, muzzle: mz, eject: ej, sightY: cfg.sightY, rearZ: cfg.rearZ, flash: cfg.flash, isBlender: true };
 }
 const VM_BUILD = {
@@ -3782,4 +4202,70 @@ function updateCasings(dt) {
     c.m.rotation.z += 9 * dt;
     if (c.life <= 0) c.m.visible = false;
   }
+}
+// v5 detail animation: scrolling plasma waves, per-segment travelling pulses, dual-phase edge breathing,
+// twinkling diagnostic LEDs, filling charge bars, firing surges and reload recharge sweeps.
+function updateWeaponDetailV5(dt, time, surge, speed, reloading) {
+  const A = WD_ANIM;
+  const tex = BLENDER_TEX;
+  if (tex && tex.wdPlasma) {
+    tex.wdPlasma.offset.x = (tex.wdPlasma.offset.x + dt * speed * 0.55) % 1;
+  }
+  // reload progress -> recharge sweep position along the tubes
+  let rp = -1;
+  if (reloading && typeof gun !== 'undefined' && gun.reloadDur > 0) rp = Math.max(0, Math.min(1, gun.reloadT / gun.reloadDur));
+  for (const m of A.sweepTex) {
+    if (rp < 0) {
+      m.opacity += (0 - m.opacity) * Math.min(1, dt * 8);
+    } else {
+      m.opacity = 0.85;
+      m.map.offset.x = 1 - rp * 1.2;
+    }
+  }
+  for (const m of A.core) {
+    const ph = m.userData.phase || 0;
+    // travelling energy pulse running forward along the segments
+    const travel = 0.5 + 0.5 * Math.sin(time * (5.0 + surge * 6) - ph * 1.4);
+    const fine = 0.5 + 0.5 * Math.sin(time * 11 - ph * 2.2);
+    m.emissiveIntensity = m.userData.wdBase * (0.7 + 0.45 * travel + 0.12 * fine) + surge * 1.1 + (rp >= 0 ? 0.5 * Math.max(0, Math.sin(rp * Math.PI)) : 0);
+  }
+  for (const m of A.edgeA) {
+    const ph = m.userData.phase || 0;
+    const w = 0.86 + 0.2 * Math.sin(time * 2.6 + ph) + 0.06 * Math.sin(time * 7.3 + ph * 2);
+    setWd(m, m.userData.wdBase * w + surge * 0.7);
+  }
+  for (const m of A.edgeB) {
+    const ph = m.userData.phase || 0;
+    // secondary accent breathes in counterpoint to the cyan primary
+    const w = 0.84 + 0.24 * Math.sin(time * 2.6 + Math.PI + ph) + 0.07 * Math.sin(time * 5.1 - ph);
+    setWd(m, m.userData.wdBase * w + surge * 0.6);
+  }
+  for (const m of A.led) {
+    const i = m.userData.idx || 0;
+    const mode = m.userData.mode;
+    let v;
+    if (mode === 'blink') {
+      const step = Math.floor(time * 3.0 + i * 0.5) % 4;
+      v = step === 0 ? 1.5 : 0.55 + 0.1 * Math.sin(time * 9 + i);
+    } else if (mode === 'level') {
+      const lvl = (time * (1.2 + surge * 2)) % 6;
+      v = i < lvl ? 1.35 : 0.35;
+    } else {
+      const pos = (time * (2.4 + surge * 4)) % 5;
+      const d = Math.abs(pos - i);
+      v = 0.45 + 1.2 * Math.max(0, 1 - d);
+    }
+    m.emissiveIntensity = m.userData.wdBase * v + surge * 0.5;
+  }
+  for (const m of A.bar) {
+    const i = m.userData.idx || 0,
+      n = m.userData.n || 5;
+    const fill = rp >= 0 ? rp * (n + 1) : ((time * (1.0 + surge * 1.5)) % (n + 1.5));
+    const v = i + 0.5 < fill ? 1.4 : 0.3;
+    m.emissiveIntensity += (m.userData.wdBase * v + surge * 0.4 - m.emissiveIntensity) * Math.min(1, dt * 14);
+  }
+}
+function setWd(m, v) {
+  if (m.userData.isBasic) m.color.copy(m.userData.wdCol || (m.userData.wdCol = m.color.clone())).multiplyScalar(v / m.userData.wdBase);
+  else m.emissiveIntensity = v;
 }

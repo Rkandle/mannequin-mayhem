@@ -251,4 +251,5 @@ function updateWeaponNeon(dt, time, heat, kick, reloading) {
     const wave = 0.88 + 0.22 * Math.sin(time * 4.2 + m.userData.phase) + 0.08 * Math.sin(time * 9.5 + m.userData.phase * 1.7);
     m.emissiveIntensity = base * wave + surge * 0.85;
   }
+  if (typeof updateWeaponDetailV5 === 'function') updateWeaponDetailV5(dt, time, surge, speed, reloading);
 }
