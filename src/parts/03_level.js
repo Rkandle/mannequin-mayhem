@@ -484,6 +484,13 @@ function flight(kind, xa, xb, fa, fb, zc, D, label, axis) {
       lo: new V3(-zc, ylo, xa - dir * 1.8),
       hi: new V3(-zc, yhi, xb + dir * 1.8),
       zone: [-(z0 + D) - 0.4, -z0 + 0.4, x0 - 0.3, x1 + 0.3],
+      inner: [-(z0 + D) + 0.05, -z0 - 0.05, x0 - 0.25, x1 + 0.25],
+      axis: 'z',
+      center: -zc,
+      halfW: D / 2,
+      xa,
+      xb,
+      dir,
       kind,
     });
   else
@@ -494,6 +501,13 @@ function flight(kind, xa, xb, fa, fb, zc, D, label, axis) {
       lo: new V3(xa - dir * 1.8, ylo, zc),
       hi: new V3(xb + dir * 1.8, yhi, zc),
       zone: [x0 - 0.3, x1 + 0.3, z0 - 0.4, z0 + D + 0.4],
+      inner: [x0 - 0.25, x1 + 0.25, z0 + 0.05, z0 + D - 0.05],
+      axis: 'x',
+      center: zc,
+      halfW: D / 2,
+      xa,
+      xb,
+      dir,
       kind,
     });
 }

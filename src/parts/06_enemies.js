@@ -98,8 +98,13 @@ const inB = (p, b) => p.x > b[0] && p.x < b[1] && p.z > b[2] && p.z < b[3];
 const inZ = (p, z) => p.x > z[0] && p.x < z[1] && p.z > z[2] && p.z < z[3];
 function connAt(p) {
   for (const c of CONNS)
-    if (inZ(p, c.zone) && p.y > FLOORS[c.fa] - 0.3 && p.y < FLOORS[c.fb] + 0.3) return c;
+    if (inZ(p, c.inner || c.zone) && p.y > FLOORS[c.fa] - 0.3 && p.y < FLOORS[c.fb] + 0.3) return c;
   return null;
+}
+function connAligned(p, c, r) {
+  if (!c || c.center == null || c.halfW == null) return true;
+  const lat = c.axis === 'z' ? p.x : p.z;
+  return Math.abs(lat - c.center) <= Math.max(0.25, c.halfW - r - 0.12);
 }
 const d2D = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const STEER = [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2.0, -2.0, 2.7, -2.7];
@@ -327,12 +332,15 @@ function navPath(lv, ax, az, bx, bz) {
     );
   return res.found ? tracePath(NAV_SCRATCH, lv, goal) : null;
 }
-function lineFree(x0, z0, x1, z1, y, r) {
+function lineFree(x0, z0, x1, z1, y, r, avoidRamps) {
   const d = Math.hypot(x1 - x0, z1 - z0),
-    n = Math.ceil(d / 0.7);
+    n = Math.ceil(d / 0.5);
   for (let i = 1; i < n; i++) {
-    const t = i / n;
-    if (blocked(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, y, y + 1.8, r)) return false;
+    const t = i / n,
+      sx = x0 + (x1 - x0) * t,
+      sz = z0 + (z1 - z0) * t;
+    if (avoidRamps && inRampZone(sx, sz)) return false;
+    if (blocked(sx, sz, y, y + 1.8, r)) return false;
   }
   return true;
 }
@@ -667,11 +675,11 @@ class Mannequin {
     const ef = floorIdx(this.pos.y),
       pf = nearFloor(player.pos.y),
       c0 = connAt(this.pos);
-    if (c0)
-      return pf >= c0.fb
-        ? c0.hi
-        : c0.lo; /* on or at either end of a flight: finish the ride, then re-plan */
-    if (ef < 0) return player.pos;
+    if (c0) return pf >= c0.fb ? c0.hi : c0.lo;
+    if (ef < 0) {
+      if (this.conn) return this.connUp ? this.conn.hi : this.conn.lo;
+      return player.pos;
+    }
     if (ef === pf) {
       this.conn = null;
       return player.pos;
@@ -684,7 +692,8 @@ class Mannequin {
         if (up ? c.fa !== ef : c.fb !== ef) continue;
         const en = up ? c.lo : c.hi,
           ex = up ? c.hi : c.lo,
-          d = d2D(this.pos, en) + 0.6 * d2D(ex, player.pos);
+          pen = c === this.avoidConn ? 25 : 0,
+          d = d2D(this.pos, en) + 0.6 * d2D(ex, player.pos) + pen;
         if (d < bd) {
           bd = d;
           best = c;
@@ -698,15 +707,21 @@ class Mannequin {
     if (!c) return player.pos;
     const en = up ? c.lo : c.hi,
       ex = up ? c.hi : c.lo;
-    if (d2D(this.pos, en) < 2.4 || inZ(this.pos, c.zone)) return ex;
+    // Commit to riding the flight only once inside the tread channel or aligned in front of its mouth
+    if (
+      inZ(this.pos, c.inner || c.zone) ||
+      (d2D(this.pos, en) < 1.35 && connAligned(this.pos, c, this.r))
+    )
+      return ex;
     return en;
   }
   navGoal(tgt, dt) {
     const lv = floorIdx(this.pos.y);
-    if (lv < 0 || Math.abs(tgt.y - FLOORS[lv]) > 1.5) {
+    if (lv < 0 || Math.abs(tgt.y - FLOORS[lv]) > 1.5 || connAt(this.pos)) {
       this.path = null;
       return tgt;
     }
+    const avoidRamps = !this.conn;
     this.navT -= dt;
     const moved = this.pathGoal
       ? Math.hypot(this.pathGoal.x - tgt.x, this.pathGoal.z - tgt.z)
@@ -716,7 +731,7 @@ class Mannequin {
       this.pathLv = lv;
       this.pathGoal = new V3(tgt.x, tgt.y, tgt.z);
       const dd = Math.hypot(tgt.x - this.pos.x, tgt.z - this.pos.z);
-      if (dd < 18 && lineFree(this.pos.x, this.pos.z, tgt.x, tgt.z, this.pos.y, this.r))
+      if (dd < 18 && lineFree(this.pos.x, this.pos.z, tgt.x, tgt.z, this.pos.y, this.r, avoidRamps))
         this.path = null;
       else {
         this.path = navPath(lv, this.pos.x, this.pos.z, tgt.x, tgt.z);
@@ -734,7 +749,7 @@ class Mannequin {
       const n = this.path[k];
       if (
         Math.hypot(n.x - this.pos.x, n.z - this.pos.z) < 9 &&
-        lineFree(this.pos.x, this.pos.z, n.x, n.z, this.pos.y, this.r + 0.1)
+        lineFree(this.pos.x, this.pos.z, n.x, n.z, this.pos.y, this.r + 0.1, avoidRamps)
       ) {
         this.pi = k;
         break;
@@ -742,17 +757,19 @@ class Mannequin {
     }
     return this.pi >= this.path.length - 1 ? tgt : this.path[this.pi];
   }
-  steer(tx, tz) {
-    const base = Math.atan2(tx, tz);
+  steer(tx, tz, onFlight) {
+    const base = Math.atan2(tx, tz),
+      probe = onFlight ? 0.42 : 0.9,
+      feetY = onFlight ? this.pos.y + 0.25 : this.pos.y;
     for (const a of STEER) {
       const ang = base + a * this.side,
         sx = Math.sin(ang),
         sz = Math.cos(ang);
       if (
         !blocked(
-          this.pos.x + sx * 0.9,
-          this.pos.z + sz * 0.9,
-          this.pos.y,
+          this.pos.x + sx * probe,
+          this.pos.z + sz * probe,
+          feetY,
           this.pos.y + this.h,
           this.r,
         )
@@ -827,12 +844,30 @@ class Mannequin {
   }
   updateHunt(dt, dx, dz, dist, dy) {
     const tgt0 = this.pathTarget(),
-      tgt = this.navGoal(tgt0, dt);
+      tgt = this.navGoal(tgt0, dt),
+      c0 = connAt(this.pos),
+      onFlight =
+        !!c0 ||
+        (!!this.conn &&
+          d2D(this.pos, this.connUp ? this.conn.lo : this.conn.hi) < 2.0 &&
+          connAligned(this.pos, this.conn, this.r));
+    this.onRamp = onFlight;
     let tx = tgt.x - this.pos.x,
       tz = tgt.z - this.pos.z,
       tl = Math.hypot(tx, tz) || 1;
     tx /= tl;
     tz /= tl;
+    // Keep mannequins centered inside stair/escalator channels so they never snag on balustrades
+    if (c0 && c0.center != null) {
+      const lat = c0.axis === 'z' ? this.pos.x : this.pos.z,
+        off = c0.center - lat;
+      if (Math.abs(off) > 0.2) {
+        const pull = clamp(off * 0.6, -0.7, 0.7);
+        if (c0.axis === 'z') tx += pull;
+        else tz += pull;
+      }
+    }
+    const sepScale = onFlight ? 0.35 : 1.5;
     for (const o of enemies) {
       if (o === this) continue;
       const ox = this.pos.x - o.pos.x,
@@ -841,18 +876,18 @@ class Mannequin {
         rr2 = (this.r + o.r) * 1.6;
       if (d2 < rr2 * rr2 && d2 > 1e-5 && Math.abs(this.pos.y - o.pos.y) < 1.5) {
         const d = Math.sqrt(d2);
-        tx += (ox / d) * (1 - d / rr2) * 1.5;
-        tz += (oz / d) * (1 - d / rr2) * 1.5;
+        tx += (ox / d) * (1 - d / rr2) * sepScale;
+        tz += (oz / d) * (1 - d / rr2) * sepScale;
       }
     }
     tl = Math.hypot(tx, tz) || 1;
     tx /= tl;
     tz /= tl;
-    const [sx, sz] = this.steer(tx, tz);
+    const [sx, sz] = this.steer(tx, tz, onFlight);
     const same = Math.abs(dy) < 2.2;
     const charging = same && dist < MANNEQUIN.CHARGE_RANGE && Math.abs(dy) < 2.5;
     const far = !charging && dist > MANNEQUIN.FAR_RANGE,
-      lurch = charging || far ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(this.phase * Math.PI));
+      lurch = charging || far || onFlight ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(this.phase * Math.PI));
     let spd =
       (charging ? this.run : far ? this.run * 0.95 : this.walk) *
       lurch *
@@ -868,10 +903,35 @@ class Mannequin {
       dt * (charging ? 9 : 5),
     );
     this.stuckT += dt;
-    if (this.stuckT > 1.0) {
+    if (this.stuckT > 0.85) {
       if (this.pos.distanceTo(this.lastPos) < 0.35 && spd > 0) {
+        this.stuckCount = (this.stuckCount || 0) + 1;
         this.side *= -1;
-        if (this.onGround) this.vel.y = 4.5;
+        this.navT = 0;
+        this.path = null;
+        if (c0 && c0.center != null) {
+          // Recenter on the stair/escalator tread if clipped on a lip or side
+          const lat = c0.axis === 'z' ? this.pos.x : this.pos.z,
+            stepLat = clamp(c0.center - lat, -0.45, 0.45);
+          if (c0.axis === 'z') {
+            if (!blocked(this.pos.x + stepLat, this.pos.z, this.pos.y, this.pos.y + this.h, this.r))
+              this.pos.x += stepLat;
+          } else {
+            if (!blocked(this.pos.x, this.pos.z + stepLat, this.pos.y, this.pos.y + this.h, this.r))
+              this.pos.z += stepLat;
+          }
+          if (this.onGround && this.stuckCount >= 2) this.vel.y = 4.2;
+        } else {
+          if (this.conn && this.stuckCount >= 3) {
+            this.avoidConn = this.conn;
+            this.conn = null;
+            this.stuckCount = 0;
+          } else if (this.onGround) {
+            this.vel.y = 4.5;
+          }
+        }
+      } else {
+        this.stuckCount = 0;
       }
       this.lastPos.copy(this.pos);
       this.stuckT = 0;

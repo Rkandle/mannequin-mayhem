@@ -1327,7 +1327,8 @@ function pauseGame() {
   for (const k in keys) keys[k] = false;
   SCOPE_EL.style.display = 'none';
   showScreen('pause');
-  if (A.music) {
+  if (typeof applyMusicGain === 'function') applyMusicGain(0.04);
+  else if (A.music) {
     A.music.gain.cancelScheduledValues(0);
     A.music.gain.value = musicLevel();
   }
@@ -1336,12 +1337,15 @@ function resumeGame(noLock) {
   if (state !== 'paused') return;
   state = 'playing';
   showScreen(null);
-  if (A.music) {
-    A.music.gain.cancelScheduledValues(0);
-    A.music.gain.value = musicLevel();
+  if (typeof ensureAudioRunning === 'function') ensureAudioRunning(true);
+  else {
+    if (A.music) {
+      A.music.gain.cancelScheduledValues(0);
+      A.music.gain.value = musicLevel();
+    }
+    if (A.ctx && A.ctx.state !== 'running') A.ctx.resume();
+    if (typeof musicTick === 'function') musicTick();
   }
-  if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume();
-  if (typeof musicTick === 'function') musicTick(); // top the schedule up right away so music is back the instant play resumes
   if (!noLock) lockPointer();
 }
 function setOverText(win) {
@@ -1412,7 +1416,17 @@ $('pRestartBtn').addEventListener('click', () => {
   if (state === 'paused') restartLevel();
 });
 renderer.domElement.addEventListener('click', () => {
+  if (typeof ensureAudioRunning === 'function') ensureAudioRunning(true);
   if (state === 'playing' && document.pointerLockElement !== renderer.domElement) lockPointer();
+});
+renderer.domElement.addEventListener('pointerdown', () => {
+  if (typeof ensureAudioRunning === 'function') ensureAudioRunning(true);
+});
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && typeof ensureAudioRunning === 'function') ensureAudioRunning(true);
+});
+addEventListener('focus', () => {
+  if (typeof ensureAudioRunning === 'function') ensureAudioRunning(true);
 });
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement !== renderer.domElement && state === 'playing') pauseGame();
@@ -1429,6 +1443,8 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (state === 'playing') {
+    if (typeof ensureAudioRunning === 'function' && A.ctx && A.ctx.state !== 'running')
+      ensureAudioRunning(true);
     if (e.code === 'KeyR') startReload();
     if (e.code === 'KeyQ') selectWeapon((gun.sw ? gun.sw.to : gun.idx) + (e.shiftKey ? -1 : 1));
     const m = /^Digit([1-9])$/.exec(e.code);
@@ -1474,6 +1490,8 @@ addEventListener('mousemove', (e) => {
   mouseDY += my;
 });
 addEventListener('mousedown', (e) => {
+  if (typeof ensureAudioRunning === 'function' && A.ctx && A.ctx.state !== 'running')
+    ensureAudioRunning(true);
   if (state !== 'playing') return;
   if (e.button === 0) {
     mouseDown = true;
