@@ -129,12 +129,23 @@ function updateReload(dt) {
   }
 }
 function muzzleWorld(out) {
-  if (gun.sprint > 0) gun.sprint = 0;
-  animateVM(0); // pose the viewmodel for this frame before reading the muzzle, so shots never start from a stale sprint pose
+  // Read-only: heat sparks and other effects also ask for the muzzle while running, so this must never change the sprint pose
+  // (zeroing gun.sprint here made the sprinting weapon snap up and drop back every time a spark spawned = visible twitch).
   vm.updateMatrixWorld(true);
   curW().vm.muzzle.getWorldPosition(out);
   camera.updateMatrixWorld();
   return camera.localToWorld(out);
+}
+// Scatter Laser pellet falloff: full damage out to 7 m, smooth (smoothstep) taper from 7 m to 28 m, then a 20% floor beyond 28 m.
+function shotgunFalloff(d) {
+  const near = 7,
+    far = 28,
+    floor = 0.2;
+  if (d <= near) return 1;
+  if (d >= far) return floor;
+  const t = (d - near) / (far - near),
+    s = t * t * (3 - 2 * t);
+  return 1 - (1 - floor) * s;
 }
 function fire(w, st) {
   const prev = gun.sinceShot;
@@ -147,6 +158,11 @@ function fire(w, st) {
   gun.heat = Math.min(gun.heat + 1, 6);
   if (w.launcher) SFX.thoomp();
   else SFX.shot(w.sound);
+  // Firing out of a sprint: level the muzzle before reading it, so the shot never leaves the lowered, tilted sprint pose
+  if (gun.sprint > 0) {
+    gun.sprint = 0;
+    animateVM(0);
+  }
   if (!w.launcher && w.id !== 'shotgun' && w.id !== 'sniper') ejectCasing(w);
   wFlash.color.setHex(PAL[w.id].glow);
   wFlash.intensity = 2.2 * w.vm.flash;
@@ -207,7 +223,8 @@ function fire(w, st) {
     if (e && !e.dead) {
       const head = h.object.userData.part === 'head';
       let dm = head ? w.hdmg : w.dmg;
-      if (w.range) dm *= clamp(1 - h.distance / w.range, 0.15, 1);
+      if (w.id === 'shotgun') dm *= shotgunFalloff(h.distance);
+      else if (w.range) dm *= clamp(1 - h.distance / w.range, 0.15, 1);
       e.hit(dm, head, dir, 1, h.object);
       impactFx(h.point, dir.clone().negate(), true, PAL[w.id].glow);
       hitAny = true;
@@ -568,7 +585,9 @@ function updateGun(dt) {
     SCOPE_EL.style.opacity = '0';
     SCOPE_EL.style.transform = '';
   }
-  drawWeapon = !(w2.scope && gun.ads > 0.88);
+  // Hide the 3D sniper the moment the #scope overlay starts fading in (ads > 0.55), and keep it hidden until the overlay
+  // is fully gone again, so the rifle never shows inside the viewfinder during scope-in or scope-out.
+  drawWeapon = !(w2.scope && state === 'playing' && gun.ads > 0.55);
   updateCasings(dt);
 }
 function rest(m) {
@@ -1321,6 +1340,8 @@ function resumeGame(noLock) {
     A.music.gain.cancelScheduledValues(0);
     A.music.gain.value = musicLevel();
   }
+  if (A.ctx && A.ctx.state === 'suspended') A.ctx.resume();
+  if (typeof musicTick === 'function') musicTick(); // top the schedule up right away so music is back the instant play resumes
   if (!noLock) lockPointer();
 }
 function setOverText(win) {

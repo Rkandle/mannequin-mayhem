@@ -3317,6 +3317,32 @@ function addDigitalReflexSight(g) {
   return sight;
 }
 // Clearly visible 3-dot iron sights for the Ion Sidearm: notched rear block with two cyan-blue dots, front post with one.
+// Smoothed: chamfered (bevelled) posts and high-segment round dots so nothing reads as blocky up close.
+function sidearmBevelBox(sx, sy, sz, bev) {
+  const b = Math.min(bev, sx * 0.3, sy * 0.3),
+    hw = sx / 2,
+    hh = sy / 2;
+  const sh = new THREE.Shape();
+  sh.moveTo(-hw + b, -hh);
+  sh.lineTo(hw - b, -hh);
+  sh.lineTo(hw, -hh + b);
+  sh.lineTo(hw, hh - b);
+  sh.lineTo(hw - b, hh);
+  sh.lineTo(-hw + b, hh);
+  sh.lineTo(-hw, hh - b);
+  sh.lineTo(-hw, -hh + b);
+  sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, {
+    depth: Math.max(0.0005, sz - 2 * b),
+    bevelEnabled: true,
+    bevelThickness: b,
+    bevelSize: b,
+    bevelSegments: 3,
+    curveSegments: 4,
+  });
+  geo.translate(0, 0, -(sz - 2 * b) / 2);
+  return geo;
+}
 function addSidearmDotSights(slide) {
   const black = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.6, metalness: 0.3 });
   const dotMat = new THREE.MeshStandardMaterial({
@@ -3336,17 +3362,84 @@ function addSidearmDotSights(slide) {
     slide.add(m);
     return m;
   };
-  // rear sight: two chunky ears with a vertical U-notch between them
+  // rear sight: two ears with a vertical U-notch between them
   const rz = 0.066;
   for (const sx of [-1, 1]) {
-    mk(new THREE.BoxGeometry(0.0085, 0.02, 0.007), black, sx * 0.0078, top + 0.01, rz);
-    mk(new THREE.SphereGeometry(0.0021, 12, 8), dotMat, sx * 0.0078, dotY, rz + 0.0036);
+    mk(sidearmBevelBox(0.0085, 0.02, 0.007, 0.0014), black, sx * 0.0078, top + 0.01, rz);
+    mk(new THREE.SphereGeometry(0.0021, 24, 16), dotMat, sx * 0.0078, dotY, rz + 0.0036);
   }
-  mk(new THREE.BoxGeometry(0.024, 0.006, 0.007), black, 0, top + 0.003, rz);
+  mk(sidearmBevelBox(0.024, 0.006, 0.007, 0.0012), black, 0, top + 0.003, rz);
   // front sight post
   const fz = -0.14;
-  mk(new THREE.BoxGeometry(0.0042, 0.02, 0.005), black, 0, top + 0.01, fz);
-  mk(new THREE.SphereGeometry(0.0021, 12, 8), dotMat, 0, dotY, fz + 0.0026);
+  mk(sidearmBevelBox(0.0042, 0.02, 0.005, 0.001), black, 0, top + 0.01, fz);
+  mk(new THREE.SphereGeometry(0.0021, 24, 16), dotMat, 0, dotY, fz + 0.0026);
+}
+// Arc Cannon (slot #2): classic open rifle iron sights, in neon. Low-profile machined rear leaf with a central open
+// U-notch and glowing neon bars on both shoulders; slim front post with a glowing neon tip. Open top, no hood or ring.
+function addArcNeonIronSights(g) {
+  const dark = getBlenderMat('dark_metal');
+  const black = getBlenderMat('matte_black');
+  const neon = new THREE.MeshStandardMaterial({
+    color: 0x22e8ff,
+    emissive: 0x3ff0ff,
+    emissiveIntensity: 2.6,
+    roughness: 0.25,
+    metalness: 0.1,
+    toneMapped: false,
+  });
+  neon.userData.glow = true;
+  const mk = (geo, mat, x, y, z) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  const sightY = 0.092; // shoulder top = front tip top = sight line
+  // rear leaf near the back of the upper receiver
+  const rz = 0.07;
+  mk(sidearmBevelBox(0.04, 0.006, 0.014, 0.0012), dark, 0, 0.0785, rz); // base plate on the top spine
+  for (const sx of [-1, 1]) {
+    mk(sidearmBevelBox(0.0155, 0.016, 0.007, 0.0014), black, sx * 0.01125, 0.084, rz); // shoulders flanking the notch
+    mk(sidearmBevelBox(0.006, 0.0022, 0.0016, 0.0005), neon, sx * 0.0085, sightY - 0.0026, rz + 0.0038); // neon shoulder bars
+  }
+  // slim front post near the front of the barrel
+  const fz = -0.62;
+  mk(sidearmBevelBox(0.012, 0.005, 0.012, 0.001), dark, 0, 0.0535, fz);
+  mk(sidearmBevelBox(0.0032, 0.036, 0.0036, 0.0008), black, 0, 0.0735, fz);
+  mk(sidearmBevelBox(0.0026, 0.006, 0.0014, 0.0004), neon, 0, sightY - 0.003, fz + 0.0022); // neon tip on the rear face
+}
+// Scattergun (slot #3): proper open-notch rear iron sight on the receiver, neon bars flanking the notch, paired with a
+// slim front post with a glowing neon tip at the barrel tip. Sight line height 0.074.
+function addScatterNeonIronSights(g) {
+  const dark = getBlenderMat('dark_metal');
+  const black = getBlenderMat('matte_black');
+  const neon = new THREE.MeshStandardMaterial({
+    color: 0x22e8ff,
+    emissive: 0x3ff0ff,
+    emissiveIntensity: 2.6,
+    roughness: 0.25,
+    metalness: 0.1,
+    toneMapped: false,
+  });
+  neon.userData.glow = true;
+  const mk = (geo, mat, x, y, z) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  const sightY = 0.074;
+  // rear leaf on the receiver, behind the chamber
+  const rz = 0.085;
+  mk(sidearmBevelBox(0.038, 0.006, 0.014, 0.0012), dark, 0, 0.0565, rz);
+  for (const sx of [-1, 1]) {
+    mk(sidearmBevelBox(0.0145, 0.02, 0.007, 0.0014), black, sx * 0.01075, 0.064, rz);
+    mk(sidearmBevelBox(0.0056, 0.0022, 0.0016, 0.0005), neon, sx * 0.008, sightY - 0.0026, rz + 0.0038);
+  }
+  // slim front post at the barrel tip, rising from the existing front sight base
+  const fz = -0.71;
+  mk(sidearmBevelBox(0.0032, 0.014, 0.0036, 0.0008), black, 0, 0.0665, fz);
+  mk(sidearmBevelBox(0.0026, 0.0055, 0.0014, 0.0004), neon, 0, sightY - 0.00275, fz + 0.0022);
 }
 function buildBlenderWeapon(id, model = id) {
   const g = new THREE.Group();
@@ -3378,6 +3471,8 @@ function buildBlenderWeapon(id, model = id) {
     addDigitalReflexSight(g);
   }
   if (model === 'pistol' && P.slide) addSidearmDotSights(P.slide);
+  if (id === 'ak') addArcNeonIronSights(g);
+  if (id === 'shotgun') addScatterNeonIronSights(g);
   // Extra machined mechanical detail accents (Picatinny rail lugs, cooling fins, emitter collars)
   {
     const dm = getBlenderMat('dark_metal');
@@ -3422,9 +3517,9 @@ function buildBlenderWeapon(id, model = id) {
   }
   const cfg = {
     rifle:   { mz: [0, 0.004, -0.72], ej: [0.028, 0.018, -0.02], sightY: 0.089, rearZ: -0.04, flash: 1.0,  rh: [0, -0.102, 0.118, -0.28], lh: [0, -0.058, -0.34, 0, 0, 0, g] },
-    ak:      { mz: [0, 0.014, -0.88], ej: [0.025, 0.03, -0.02], sightY: 0.074,  rearZ: 0.048, flash: 0.9,  rh: [0, -0.108, 0.108, -0.34], lh: [0, -0.056, -0.34, 0, 0, 0, g] },
-    shotgun: { mz: [0, 0.016, -0.79], ej: [0.025, 0.01, 0.0],   sightY: 0.062,  rearZ: -0.02, flash: 1.5,  rh: [0, -0.104, 0.115, -0.32], lh: [0, -0.044, -0.44, 0, 0, 0, P.pump] },
-    pistol:  { mz: [0, 0.028, -0.16], ej: [0.018, 0.035, -0.02], sightY: 0.0635, rearZ: 0.066, flash: 0.55, rh: [0, -0.056, 0.065, -0.22], lh: null },
+    ak:      { mz: [0, 0.014, -0.88], ej: [0.025, 0.03, -0.02], sightY: 0.092,  rearZ: 0.07, flash: 0.9,  rh: [0, -0.108, 0.108, -0.34], lh: [0, -0.056, -0.34, 0, 0, 0, g] },
+    shotgun: { mz: [0, 0.016, -0.79], ej: [0.025, 0.01, 0.0],   sightY: 0.074,  rearZ: 0.085, flash: 1.5,  rh: [0, -0.104, 0.115, -0.32], lh: [0, -0.044, -0.44, 0, 0, 0, P.pump] },
+    pistol:  { mz: [0, 0.028, -0.16], ej: [0.018, 0.035, -0.02], sightY: 0.0635, rearZ: 0.066, flash: 0.55, rh: [0, -0.07, 0.065, 0.3], lh: null },
     sniper:  { mz: [0, 0.004, -0.92], ej: [0.025, 0.02, -0.02], sightY: 0.092,  rearZ: 0.15,  flash: 1.3,  rh: [0, -0.108, 0.112, -0.34], lh: [0, -0.056, -0.30, 0, 0, 0, g] },
     gl:      { mz: [0, -0.002, -0.44], ej: [0, 0.03, 0.05],     sightY: 0.118,  rearZ: 0.032, flash: 1.0,  rh: [0, -0.108, 0.105, -0.30], lh: [0, -0.105, -0.34, 0, 0, 0, P.barrel], mzParent: P.barrel },
   }[id];
@@ -3534,8 +3629,8 @@ const WDEF = [
     reload: 0.5,
     shell: true,
     pellets: 9,
-    dmg: 17,
-    hdmg: 36,
+    dmg: 10, // 9 pellets x 10 = 90 at close range = 3x the Photon Rifle's 30
+    hdmg: 21, // same headshot ratio as before (about 2.1x body)
     spHip: 0.055,
     spAds: 0.04,
     bloomAdd: 0,

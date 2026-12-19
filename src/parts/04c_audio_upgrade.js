@@ -259,10 +259,11 @@ function noise(t, dur, peak, ftype, f0, f1, dest, q, shaper) {
 function initBlasters() {
   if (A.bBus) return;
   const ctx = A.ctx;
-  A.bShape = distCurve(2.4);
-  A.bShapeHot = distCurve(5.2);
-  A.bBoom = distCurve(1.65);
-  A.bClip = distCurve(14);
+  // Softer saturation curves: keep the punch and harmonics, drop the harsh hard-clip crunch
+  A.bShape = distCurve(1.8);
+  A.bShapeHot = distCurve(2.6);
+  A.bBoom = distCurve(1.3);
+  A.bClip = distCurve(4);
   {
     const n = 1025,
       f = new Float32Array(n),
@@ -278,16 +279,16 @@ function initBlasters() {
 
   // Glue bus: fast punch compressor locks crack + boom + blast + transient snap into one cohesive report
   const c = ctx.createDynamicsCompressor();
-  c.threshold.value = -17;
-  c.knee.value = 4;
-  c.ratio.value = 7.5;
+  c.threshold.value = -12;
+  c.knee.value = 8;
+  c.ratio.value = 4;
   c.attack.value = 0.0025;
   c.release.value = 0.085;
   const bPresence = ctx.createBiquadFilter();
   bPresence.type = 'peaking';
   bPresence.frequency.value = 2600;
   bPresence.Q.value = 1.0;
-  bPresence.gain.value = 2.4;
+  bPresence.gain.value = 1.2;
   A.bBus = ctx.createGain();
   A.bBus.connect(bPresence);
   bPresence.connect(c);
@@ -295,15 +296,15 @@ function initBlasters() {
 
   // Parallel NY-style crush bus for dense chest-punch right at impact
   const pc = ctx.createDynamicsCompressor();
-  pc.threshold.value = -33;
-  pc.knee.value = 0;
-  pc.ratio.value = 14;
+  pc.threshold.value = -26;
+  pc.knee.value = 6;
+  pc.ratio.value = 6;
   pc.attack.value = 0.001;
   pc.release.value = 0.11;
   const pcs = ctx.createWaveShaper();
-  pcs.curve = distCurve(2.7);
+  pcs.curve = distCurve(1.5);
   const pcg = ctx.createGain();
-  pcg.gain.value = 0.48;
+  pcg.gain.value = 0.26;
   A.bBus.connect(pc);
   pc.connect(pcs);
   pcs.connect(pcg);
@@ -342,9 +343,9 @@ function panTo(node, v, dest) {
 
 // 1) crack: hard-clipped broadband transient + crisp metallic snap
 function crack(dest, t, dur, g, lo) {
-  noise(t, dur, g, 'highpass', lo || 300, 0, dest, 0.5, 14);
-  noise(t, dur * 0.7, g * 0.82, 'lowpass', 2600, 0, dest, 0.5, 10);
-  noise(t, Math.min(0.008, dur * 1.6), g * 0.42, 'bandpass', 4200, 1800, dest, 1.4, 6);
+  noise(t, dur, g * 0.9, 'highpass', lo || 300, 0, dest, 0.5, 4);
+  noise(t, dur * 0.7, g * 0.74, 'lowpass', 2600, 0, dest, 0.5, 3);
+  noise(t, Math.min(0.008, dur * 1.6), g * 0.36, 'bandpass', 4200, 1800, dest, 1.4, 2.5);
 }
 
 // 2) boom body: stereo-detuned triangle+square dropping f0 -> f1 through wavefolder & saturation
@@ -370,7 +371,7 @@ function boom(dest, t, o, pv, pan) {
     jn.stop(t + o.d * 2 + 0.05);
     const drive = ctx.createGain();
     drive.gain.setValueAtTime(o.fold || 2.2, t);
-    drive.gain.exponentialRampToValueAtTime(0.6, t + o.d);
+    drive.gain.exponentialRampToValueAtTime(0.5, t + o.d);
     const wf = ctx.createWaveShaper();
     wf.curve = s ? A.bFold2 : A.bFold;
     const sat = ctx.createWaveShaper();
@@ -519,7 +520,7 @@ const __up_BW = {
     rev: 0.12,
     slap: 0.15,
     ck: [0.0022, 0.68, 520],
-    bm: { f0: 280, f1: 102, drop: 0.068, d: 0.135, g: 1.08, fold: 2.1, lp: 920 },
+    bm: { f0: 280, f1: 102, drop: 0.068, d: 0.135, g: 1.08, fold: 1.7, lp: 920 },
     bl: { fc: 310, d: 0.21, g: 1.2 },
     ps: [88, 54, 0.18, 1.0],
     sb: [88, 50, 0.16, 0.34],
@@ -532,7 +533,7 @@ const __up_BW = {
     rev: 0.14,
     slap: 0.14,
     ck: [0.003, 0.75, 360],
-    bm: { f0: 255, f1: 76, drop: 0.12, d: 0.21, g: 1.08, fold: 2.9, lp: 820 },
+    bm: { f0: 255, f1: 76, drop: 0.12, d: 0.21, g: 1.08, fold: 2.13, lp: 820 },
     bl: { fc: 255, d: 0.35, g: 1.28 },
     ps: [66, 38, 0.28, 0.98],
     sb: [64, 36, 0.32, 0.58],
@@ -545,7 +546,7 @@ const __up_BW = {
     rev: 0.16,
     slap: 0.16,
     ck: [0.0034, 0.9, 330],
-    bm: { f0: 270, f1: 70, drop: 0.11, d: 0.2, g: 1.22, fold: 2.9, lp: 980 },
+    bm: { f0: 270, f1: 70, drop: 0.11, d: 0.2, g: 1.22, fold: 2.13, lp: 980 },
     bl: { fc: 290, d: 0.32, g: 1.36 },
     ps: [62, 34, 0.3, 1.0],
     sb: [60, 32, 0.36, 0.78],
@@ -558,7 +559,7 @@ const __up_BW = {
     rev: 0.22,
     slap: 0.24,
     ck: [0.004, 0.62, 300],
-    bm: { f0: 275, f1: 82, drop: 0.11, d: 0.27, g: 1.08, fold: 2.7, lp: 880 },
+    bm: { f0: 275, f1: 82, drop: 0.11, d: 0.27, g: 1.08, fold: 2.03, lp: 880 },
     bl: { fc: 320, d: 0.48, g: 1.32 },
     ps: [58, 33, 0.44, 0.98],
     sb: [56, 32, 0.52, 0.44],
@@ -572,7 +573,7 @@ const __up_BW = {
     slap: 0.42,
     pre: 0.085,
     ck: [0.004, 0.95, 250],
-    bm: { f0: 245, f1: 60, drop: 0.21, d: 0.42, g: 1.12, fold: 3.1, lp: 920 },
+    bm: { f0: 245, f1: 60, drop: 0.21, d: 0.42, g: 1.12, fold: 2.25, lp: 920 },
     bl: { fc: 245, d: 0.62, g: 1.38 },
     ps: [50, 26, 0.72, 1.02],
     sb: [50, 26, 1.15, 0.6],
@@ -607,7 +608,7 @@ function blaster(id) {
     boom(
       bus,
       ts + 0.012,
-      { f0: 170, f1: 54, drop: 0.16, d: 0.23, g: 0.74, fold: 3.5, lp: 680 },
+      { f0: 170, f1: 54, drop: 0.16, d: 0.23, g: 0.74, fold: 2.46, lp: 680 },
       pv,
       0,
     );
@@ -616,7 +617,7 @@ function blaster(id) {
     boom(
       bus,
       ts + 0.022,
-      { f0: 210, f1: 65, drop: 0.14, d: 0.29, g: 0.92, fold: 3.1, lp: 800 },
+      { f0: 210, f1: 65, drop: 0.14, d: 0.29, g: 0.92, fold: 2.25, lp: 800 },
       pv,
       0,
     );
@@ -632,7 +633,7 @@ function blaster(id) {
     boom(
       bus,
       ts + 0.015,
-      { f0: 162, f1: 44, drop: 0.31, d: 0.52, g: 0.85, fold: 3.5, lp: 1050 },
+      { f0: 162, f1: 44, drop: 0.31, d: 0.52, g: 0.85, fold: 2.46, lp: 1050 },
       pv,
       0,
     );
@@ -644,7 +645,7 @@ function blaster(id) {
     boom(
       bus,
       ts + 0.01,
-      { f0: 150, f1: 46, drop: 0.18, d: 0.27, g: 0.95, fold: 3.4, lp: 640 },
+      { f0: 150, f1: 46, drop: 0.18, d: 0.27, g: 0.95, fold: 2.41, lp: 640 },
       pv,
       0,
     );
@@ -654,7 +655,7 @@ function blaster(id) {
     boom(
       bus,
       ts + 0.004,
-      { f0: 335, f1: 132, drop: 0.05, d: 0.09, g: 0.58, fold: 2.5, lp: 860 },
+      { f0: 335, f1: 132, drop: 0.05, d: 0.09, g: 0.58, fold: 1.92, lp: 860 },
       pv,
       0,
     );
@@ -758,7 +759,7 @@ const __up_SFX = {
       bus = shotBus({ rev: 0.62, slap: 0.4 }, 0.96);
     // Plasma Mortar launch: pressurized magnetic tube "THOOMP" + resonant barrel ring + seismic sub
     crack(bus, t, 0.004, 0.92, 240);
-    boom(bus, t, { f0: 235, f1: 58, drop: 0.23, d: 0.44, g: 1.12, fold: 2.9, lp: 780 }, pv, 0);
+    boom(bus, t, { f0: 235, f1: 58, drop: 0.23, d: 0.44, g: 1.12, fold: 2.13, lp: 780 }, pv, 0);
     blast(bus, t, { fc: 325, d: 0.56, g: 1.32 }, 0);
     psy(bus, t, 54, 30, 0.72, 1.02, pv);
     sub(t, 56, 28, 1.05, 0.46, pv);
@@ -776,8 +777,8 @@ const __up_SFX = {
     // Colossal plasma detonation: double shockwave, dual folded booms, wide stereo blast, neon-spark debris, seismic sub
     crack(bus, t, 0.004, 1.0, 200);
     crack(bus, t + 0.018, 0.003, 0.74, 300);
-    boom(bus, t, { f0: 225, f1: 48, drop: 0.36, d: 0.66, g: 1.18, fold: 3.3, lp: 780 }, 1, 0);
-    boom(bus, t + 0.02, { f0: 150, f1: 40, drop: 0.42, d: 0.78, g: 0.92, fold: 3.6, lp: 780 }, 1, 0);
+    boom(bus, t, { f0: 225, f1: 48, drop: 0.36, d: 0.66, g: 1.18, fold: 2.35, lp: 780 }, 1, 0);
+    boom(bus, t + 0.02, { f0: 150, f1: 40, drop: 0.42, d: 0.78, g: 0.92, fold: 2.52, lp: 780 }, 1, 0);
     blast(bus, t, { fc: 320, d: 0.88, g: 1.38 }, -0.45);
     blast(bus, t + 0.012, { fc: 240, d: 1.02, g: 1.28 }, 0.45);
     psy(bus, t, 46, 24, 1.12, 1.02, 1);
@@ -1174,7 +1175,9 @@ function musicTick() {
       st.next += st.s16;
       st.step++;
     }
-    while (st.next < now + 0.35) {
+    // Schedule well ahead (1.6 s) so a brief main-thread stall (pause menu, pointer-lock change, GC) cannot run the
+    // music dry; with only 0.35 s queued, a stall longer than that left silence until the scheduler caught up.
+    while (st.next < now + 1.6) {
       if (!A.muted && !(state === 'intro' && !INTRO.music) && !(st.endAt && st.next > st.endAt)) {
         try {
           schedule(st, st.step, st.next);
