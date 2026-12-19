@@ -3149,13 +3149,111 @@ function addEmitter(id, b) {
   );
   b.muzzle.add(rg);
 }
+function attachBlenderGlove(parent, side, x, y, z, rx = 0, ry = 0, rz = 0, sc = 1) {
+  const h = new THREE.Group();
+  h.position.set(x, y, z);
+  h.rotation.set(rx, ry, rz);
+  if (sc !== 1) h.scale.setScalar(sc);
+  h.userData.glove = true;
+  h.userData.side = side === 'right' ? 'R' : 'L';
+  GLOVES.push(h);
+  // Group the Blender glove pieces into anatomical parts: palm, sleeve, knuckle guard,
+  // velcro wrist strap, and one mesh per finger / thumb (finger body + leather tip + guard pad).
+  // Each finger keeps its own materials through geometry groups, so every detail stays visible.
+  const groups = new Map();
+  for (const part of BLENDER_DATA.hands[side]) {
+    const key = part.grp || part.m;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(part);
+  }
+  for (const parts of groups.values()) {
+    if (parts.length === 1) {
+      h.add(new THREE.Mesh(decodeBlenderGeo(parts[0]), getBlenderMat(parts[0].m)));
+      continue;
+    }
+    const geos = parts.map((part) => decodeBlenderGeo(part));
+    let nv = 0,
+      ni = 0;
+    for (const geo of geos) {
+      nv += geo.attributes.position.count;
+      ni += geo.index.count;
+    }
+    const pos = new Float32Array(nv * 3),
+      nrm = new Float32Array(nv * 3);
+    const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    const merged = new THREE.BufferGeometry();
+    const mats = [];
+    let vo = 0,
+      io = 0;
+    geos.forEach((geo, k) => {
+      pos.set(geo.attributes.position.array, vo * 3);
+      nrm.set(geo.attributes.normal.array, vo * 3);
+      const src = geo.index.array;
+      for (let i = 0; i < src.length; i++) idx[io + i] = src[i] + vo;
+      merged.addGroup(io, src.length, k);
+      mats.push(getBlenderMat(parts[k].m));
+      vo += geo.attributes.position.count;
+      io += src.length;
+    });
+    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+    merged.setIndex(new THREE.BufferAttribute(idx, 1));
+    merged.computeBoundingSphere();
+    h.add(new THREE.Mesh(merged, mats));
+  }
+  parent.add(h);
+  return h;
+}
+function buildBlenderWeapon(id) {
+  const g = new THREE.Group();
+  const P = {};
+  const wData = BLENDER_DATA.weapons[id];
+  for (const grpName in wData) {
+    const target = grpName === 'body' ? g : (P[grpName] = new THREE.Group());
+    if (grpName !== 'body') g.add(target);
+    for (const part of wData[grpName]) {
+      const m = new THREE.Mesh(decodeBlenderGeo(part), getBlenderMat(part.m));
+      target.add(m);
+    }
+  }
+  if (P.shell) P.shell.visible = false;
+  const cfg = {
+    rifle:   { mz: [0, 0.014, -0.88], ej: [0.025, 0.03, -0.02], sightY: 0.074,  rearZ: 0.048, flash: 0.9,  rh: [0, -0.108, 0.108, -0.34], lh: [0, -0.056, -0.34, 0, 0, 0, g] },
+    ak:      { mz: [0, 0.004, -0.72], ej: [0.028, 0.018, -0.02], sightY: 0.088, rearZ: -0.04, flash: 1.0,  rh: [0, -0.102, 0.118, -0.28], lh: [0, -0.058, -0.34, 0, 0, 0, g] },
+    shotgun: { mz: [0, 0.016, -0.79], ej: [0.025, 0.01, 0.0],   sightY: 0.062,  rearZ: -0.02, flash: 1.5,  rh: [0, -0.104, 0.115, -0.32], lh: [0, -0.044, -0.44, 0, 0, 0, P.pump] },
+    pistol:  { mz: [0, 0.028, -0.16], ej: [0.018, 0.035, -0.02], sightY: 0.0545, rearZ: 0.052, flash: 0.55, rh: [0, -0.056, 0.065, -0.22], lh: null },
+    sniper:  { mz: [0, 0.004, -0.92], ej: [0.025, 0.02, -0.02], sightY: 0.092,  rearZ: 0.15,  flash: 1.3,  rh: [0, -0.108, 0.112, -0.34], lh: [0, -0.056, -0.30, 0, 0, 0, g] },
+    gl:      { mz: [0, -0.002, -0.44], ej: [0, 0.03, 0.05],     sightY: 0.118,  rearZ: 0.032, flash: 1.0,  rh: [0, -0.108, 0.105, -0.30], lh: [0, -0.105, -0.34, 0, 0, 0, P.barrel], mzParent: P.barrel },
+  }[id];
+  if (id === 'pistol') P.mag = null;
+  if (id === 'rifle' || id === 'ak') {
+    P.chandle = new THREE.Group();
+    g.add(P.chandle);
+  }
+  if (id === 'sniper') {
+    P.handle = new THREE.Group();
+    if (P.bolt) P.bolt.add(P.handle);
+    else g.add(P.handle);
+  }
+  const mz = new THREE.Object3D();
+  mz.position.set(...cfg.mz);
+  (cfg.mzParent || g).add(mz);
+  const ej = new THREE.Object3D();
+  ej.position.set(...cfg.ej);
+  g.add(ej);
+  attachBlenderGlove(g, 'right', cfg.rh[0], cfg.rh[1], cfg.rh[2], cfg.rh[3], 0, 0, 1.0);
+  if (cfg.lh) {
+    attachBlenderGlove(cfg.lh[6], 'left', cfg.lh[0], cfg.lh[1], cfg.lh[2], cfg.lh[3], cfg.lh[4], cfg.lh[5], 1.0);
+  }
+  return { g, P, muzzle: mz, eject: ej, sightY: cfg.sightY, rearZ: cfg.rearZ, flash: cfg.flash, isBlender: true };
+}
 const VM_BUILD = {
-  rifle: buildRifle,
-  ak: buildAK,
-  shotgun: buildShotgun,
-  pistol: buildPistol,
-  sniper: buildSniper,
-  gl: buildGL,
+  rifle: () => buildBlenderWeapon('rifle'),
+  ak: () => buildBlenderWeapon('ak'),
+  shotgun: () => buildBlenderWeapon('shotgun'),
+  pistol: () => buildBlenderWeapon('pistol'),
+  sniper: () => buildBlenderWeapon('sniper'),
+  gl: () => buildBlenderWeapon('gl'),
 };
 const vm = new THREE.Group();
 wScene.add(vm);
@@ -3333,7 +3431,7 @@ WDEF.forEach((w, i) => {
   w.fm = flashMat.clone();
   w.fm.color = new THREE.Color(PAL[w.id].glow).multiplyScalar(2.6);
   const b = VM_BUILD[w.id]();
-  addNeon(w.id, b);
+  if (!b.isBlender) addNeon(w.id, b);
   addEmitter(w.id, b);
   w.vm = b;
   b.g.visible = false;

@@ -401,12 +401,25 @@ class Mannequin {
   build() {
     const big = this.type === 'big',
       fast = this.type === 'fast';
+    const OUTFITS_80S = [
+      // 0: Teal/cobalt + purple + forest-green color-block cardigan, turquoise pleated trousers, blonde 80s pixie
+      { top: 0x1475a8, pants: 0x1898c8, shoe: 0x1a1c26, hair: 'hair_pixie', hairCol: 0xd8b468, sleeves: true, hasPants: true, acc: [['acc_card_purple', 0x8c52a8, 'torso'], ['acc_card_green', 0x2c6a3e, 'torso']] },
+      // 1: Bubblegum/salmon pink V-neck sweater, blue neck scarf, sky-blue pleated trousers, feathered auburn waves
+      { top: 0xe86f8c, pants: 0x7ab2d8, shoe: 0x1c1d28, hair: 'hair_auburn', hairCol: 0xb8542a, sleeves: true, hasPants: true, acc: [['acc_scarf', 0x3872b8, 'torso']] },
+      // 2: Bright cyan crewneck with bold yellow diagonal zigzag, pastel lavender pleated trousers, dark swept hair
+      { top: 0x0ca0c8, pants: 0xa984c4, shoe: 0x181922, hair: 'hair_dark', hairCol: 0x26201e, sleeves: true, hasPants: true, acc: [['acc_zigzag', 0xf5d428, 'torso']] },
+      // 3: Pink blouse under mauve/purple vest, dark skirt, bare mannequin legs, red pumps, long golden-blonde hair
+      { top: 0xe86fa0, pants: 0x242432, shoe: 0xcc2634, hair: 'hair_long', hairCol: 0xd4a652, sleeves: false, hasPants: false, acc: [['acc_vest', 0x8e5c9c, 'torso'], ['acc_skirt', 0x242432, 'hips']] },
+    ];
+    Mannequin._oIdx = ((Mannequin._oIdx || 0) + 1) % OUTFITS_80S.length;
+    const outfit = OUTFITS_80S[Mannequin._oIdx];
+    const skinCol = big ? 0x2a2830 : fast ? 0xf0cfb8 : pick([0xe8c5a8, 0xe2baa0, 0xebc9ae]);
     const skin = new THREE.MeshStandardMaterial({
-      color: big ? 0x2a2830 : fast ? pick(FAST_SKINS) : pick(SKINS),
-      roughness: big ? 0.1 : 0.15,
+      color: skinCol,
+      roughness: big ? 0.12 : fast ? 0.16 : 0.18,
       metalness: 0.0,
       envMap: MANNE_ENV,
-      envMapIntensity: big ? 1.6 : 1.1,
+      envMapIntensity: big ? 1.5 : 0.9,
     });
     const chrome = new THREE.MeshStandardMaterial({
       color: big ? 0xffd27a : 0xe6eaf2,
@@ -421,18 +434,36 @@ class Mannequin {
       envMap: MANNE_ENV,
       envMapIntensity: 0.4,
     });
+    const shirt = new THREE.MeshStandardMaterial({
+      color: outfit.top,
+      roughness: 0.68,
+      envMap: MANNE_ENV,
+      envMapIntensity: 0.25,
+    });
+    const pants = outfit.hasPants
+      ? new THREE.MeshStandardMaterial({
+          color: outfit.pants,
+          roughness: 0.72,
+          envMap: MANNE_ENV,
+          envMapIntensity: 0.22,
+        })
+      : skin;
+    const shoeMat = new THREE.MeshStandardMaterial({
+      color: outfit.shoe,
+      roughness: 0.28,
+      metalness: 0.08,
+      envMap: MANNE_ENV,
+      envMapIntensity: 0.75,
+    });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: outfit.hairCol,
+      roughness: 0.50,
+      metalness: 0.04,
+      envMap: MANNE_ENV,
+      envMapIntensity: 0.35,
+    });
     this.skinHex = skin.color.getHex();
-    const r0 = Math.random(),
-      dressed = big || (fast ? r0 < 0.6 : r0 < 0.55),
-      pantsOn = dressed && (big || Math.random() < 0.6);
-    const shirt = dressed
-      ? new THREE.MeshStandardMaterial({ color: pick(CLOTH), roughness: 0.7 })
-      : skin;
-    const pants = pantsOn
-      ? new THREE.MeshStandardMaterial({ color: pick(PANTS), roughness: 0.75 })
-      : skin;
-    this.mats = [skin, chrome, seam];
-    if (shirt !== skin) this.mats.push(shirt);
+    this.mats = [skin, chrome, seam, shirt, shoeMat, hairMat];
     if (pants !== skin) this.mats.push(pants);
     const parts = (this.parts = []);
     const P = (this.P = {});
@@ -460,46 +491,64 @@ class Mannequin {
     const hips = (P.hips = new THREE.Group());
     hips.position.y = 0.98;
     root.add(hips);
-    add(hips, MG.pelvis, pants, 0, 0, 0, 'body', 0.95, 1, 0.8, false).rotation.z = Math.PI / 2;
+    add(hips, BLENDER_MQ.pelvis, pants, 0, 0, 0, 'body', 1, 1, 1, false);
     const torso = (P.torso = new THREE.Group());
     torso.position.y = 0.06;
     hips.add(torso);
-    add(torso, MG.chest, shirt, 0, 0.28, 0, 'body', 1.25, 1, 0.75, true);
-    ring(torso, 0, 0.02, 0, 0.13);
-    add(torso, MG.neck, skin, 0, 0.58, 0);
+    add(torso, BLENDER_MQ.torso, shirt, 0, 0.28, 0, 'body', 1, 1, 1, true);
+    ring(torso, 0, 0.02, 0, 0.125);
+    add(torso, BLENDER_MQ.neck, skin, 0, 0.58, 0, 'body', 1, 1, 1, false);
     ring(torso, 0, 0.53, 0, 0.052);
+    // 1980s color-block clothing overlays (cardigan panels, scarf, diagonal zigzag, vest, skirt)
+    for (const [accName, accCol, where] of outfit.acc) {
+      const am = new THREE.MeshStandardMaterial({
+        color: accCol,
+        roughness: 0.68,
+        envMap: MANNE_ENV,
+        envMapIntensity: 0.25,
+      });
+      this.mats.push(am);
+      if (where === 'hips') {
+        add(hips, BLENDER_MQ[accName], am, 0, 0, 0, 'body', 1, 1, 1, true);
+      } else {
+        add(torso, BLENDER_MQ[accName], am, 0, 0.28, 0, 'body', 1, 1, 1, true);
+      }
+    }
     const head = (P.head = new THREE.Group());
     head.position.y = 0.63;
     torso.add(head);
-    add(head, MG.head, skin, 0, 0.13, 0, 'head', 0.82, 1.16, 0.92, true);
-    J(head, 0, -0.01, 0, 0.75); // smooth faceless egg head on a ball neck joint
+    add(head, BLENDER_MQ.head, skin, 0, 0.115, 0, 'head', 1, 1, 1, true);
+    add(head, BLENDER_MQ[outfit.hair], hairMat, 0, 0.115, 0, 'head', 1, 1, 1, true, 'hair');
+    J(head, 0, -0.01, 0, 0.62);
+    const thighGeo = outfit.hasPants ? BLENDER_MQ.pants_thigh : BLENDER_MQ.thigh;
+    const shinGeo = outfit.hasPants ? BLENDER_MQ.pants_shin : BLENDER_MQ.shin;
     for (const sd of [-1, 1]) {
       const sh = new THREE.Group();
-      sh.position.set(sd * 0.25, 0.46, 0);
+      sh.position.set(sd * 0.22, 0.46, 0);
       torso.add(sh);
-      J(sh, 0, 0, 0, 1.05);
-      add(sh, MG.upper, shirt, 0, -0.16, 0);
-      ring(sh, 0, -0.07, 0, 0.05);
+      J(sh, 0, 0, 0, 0.72);
+      add(sh, BLENDER_MQ.upper, shirt, 0, -0.16, 0, 'body', 1, 1, 1, true);
+      ring(sh, 0, -0.07, 0, 0.048);
       const el = new THREE.Group();
       el.position.y = -0.32;
       sh.add(el);
-      J(el, 0, 0, 0, 0.8);
-      add(el, MG.fore, skin, 0, -0.14, 0);
-      J(el, 0, -0.28, 0, 0.55);
-      add(el, MG.hand, skin, 0, -0.36, 0.005, 'body', 1, 1, 0.55);
+      J(el, 0, 0, 0, 0.58);
+      add(el, BLENDER_MQ.fore, outfit.sleeves ? shirt : skin, 0, -0.14, 0, 'body', 1, 1, 1, false);
+      J(el, 0, -0.28, 0, 0.42);
+      add(el, BLENDER_MQ.hand, skin, 0, -0.34, 0.005, 'body', sd, 1, 1, false);
       const hp = new THREE.Group();
       hp.position.set(sd * 0.1, -0.06, 0);
       hips.add(hp);
-      J(hp, 0, -0.03, 0, 1.25);
-      add(hp, MG.thigh, pants, 0, -0.23, 0, 'body', 0, 0, 0, true);
+      J(hp, 0, -0.03, 0, 0.82);
+      add(hp, thighGeo, pants, 0, -0.23, 0, 'body', 1, 1, 1, true);
       ring(hp, 0, -0.1, 0, 0.072);
       const kn = new THREE.Group();
       kn.position.y = -0.45;
       hp.add(kn);
-      J(kn, 0, 0, 0, 1.0);
-      add(kn, MG.shin, pants, 0, -0.22, 0, 'body', 0, 0, 0, true);
-      J(kn, 0, -0.42, 0, 0.62);
-      add(kn, MG.foot, skin, 0, -0.47, 0.05).rotation.x = Math.PI / 2;
+      J(kn, 0, 0, 0, 0.72);
+      add(kn, shinGeo, pants, 0, -0.22, 0, 'body', 1, 1, 1, true);
+      J(kn, 0, -0.42, 0, 0.48);
+      add(kn, BLENDER_MQ.shoe, shoeMat, 0, -0.455, 0.02, 'body', 1, 1, 1, false);
       const k = sd < 0 ? 'l' : 'r';
       P[k + 'Sh'] = sh;
       P[k + 'El'] = el;
