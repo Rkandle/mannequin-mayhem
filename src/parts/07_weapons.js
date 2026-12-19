@@ -3204,10 +3204,178 @@ function attachBlenderGlove(parent, side, x, y, z, rx = 0, ry = 0, rz = 0, sc = 
   parent.add(h);
   return h;
 }
-function buildBlenderWeapon(id) {
+// Remove triangles whose three vertices all satisfy pred (used to take the old opaque box optic off the charcoal circuit rifle).
+function stripBlenderTris(mesh, pred) {
+  const geo = mesh.geometry,
+    pos = geo.attributes.position,
+    idx = geo.index.array,
+    keep = [];
+  const v = (i) => [pos.getX(i), pos.getY(i), pos.getZ(i)];
+  for (let t = 0; t < idx.length; t += 3) {
+    if (pred(v(idx[t])) && pred(v(idx[t + 1])) && pred(v(idx[t + 2]))) continue;
+    keep.push(idx[t], idx[t + 1], idx[t + 2]);
+  }
+  geo.setIndex(keep);
+}
+const REFLEX_DOTS = [];
+// Open-frame digital reflex sight, styled after the DeltaPoint Pro: arched matte-black hood over a clear see-through window,
+// low base with side screw bosses and a rear emitter block, with thin neon-cyan trim lines.
+function addDigitalReflexSight(g) {
+  const black = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.58, metalness: 0.25 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.45, metalness: 0.6 });
+  const trim = new THREE.MeshStandardMaterial({
+    color: 0x00e5ff,
+    emissive: 0x00e5ff,
+    emissiveIntensity: 1.6,
+    roughness: 0.3,
+    metalness: 0.2,
+    toneMapped: false,
+  });
+  trim.userData.glow = true;
+  const sight = new THREE.Group();
+  sight.name = 'digitalReflexSight';
+  const add = (geo, mat, x, y, z) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    sight.add(m);
+    return m;
+  };
+  const zc = -0.085; // optic centre along the rail
+  // low-profile base sitting on the top rail
+  add(new THREE.BoxGeometry(0.044, 0.009, 0.1), dark, 0, 0.0605, zc);
+  // side screw bosses
+  for (const sx of [-1, 1]) {
+    const boss = add(new THREE.CylinderGeometry(0.0042, 0.0042, 0.004, 14), dark, sx * 0.0235, 0.0615, zc + 0.012);
+    boss.rotation.z = Math.PI / 2;
+    const screw = add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.0046, 10), black, sx * 0.0235, 0.0615, zc + 0.012);
+    screw.rotation.z = Math.PI / 2;
+  }
+  // arched hood: outer arch with an open inner window, extruded along the sight axis
+  const hw = 0.0235,
+    iw = 0.0185,
+    yb = 0.064,
+    spring = 0.088,
+    topOut = 0.115,
+    topIn = 0.1065;
+  const sh = new THREE.Shape();
+  sh.moveTo(-hw, yb);
+  sh.lineTo(-hw, spring);
+  sh.absellipse(0, spring, hw, topOut - spring, Math.PI, 0, true);
+  sh.lineTo(hw, yb);
+  sh.lineTo(iw, yb);
+  sh.lineTo(iw, spring);
+  sh.absellipse(0, spring, iw, topIn - spring, 0, Math.PI, false);
+  sh.lineTo(-iw, yb);
+  sh.closePath();
+  const hoodGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false, curveSegments: 20 });
+  hoodGeo.translate(0, 0, -0.015);
+  const rearHood = add(hoodGeo, black, 0, 0, zc + 0.03);
+  // front hood ring, slightly narrower depth, same open arch
+  const frontHood = add(hoodGeo, black, 0, 0, zc - 0.032);
+  // thin connecting side rails between the two hood rings keep the shroud reading as one piece while the top stays open
+  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.005, 0.012, 0.036), black, sx * (hw - 0.0025), yb + 0.006, zc - 0.001);
+  // rear emitter / elevation block behind the window
+  add(new THREE.BoxGeometry(0.03, 0.008, 0.014), black, 0, 0.0625, zc + 0.05);
+  const dial = add(new THREE.CylinderGeometry(0.0028, 0.0028, 0.003, 12), dark, 0.009, 0.0675, zc + 0.05);
+  // neon cyan digital trim: outline on the rear face of the rear hood, a line along the base sides, and emitter accent
+  const trimShape = new THREE.Shape();
+  trimShape.moveTo(-hw - 0.0006, spring);
+  trimShape.absellipse(0, spring, hw + 0.0006, topOut - spring + 0.0006, Math.PI, 0, true);
+  trimShape.lineTo(hw - 0.0012, spring);
+  trimShape.absellipse(0, spring, hw - 0.0012, topOut - spring - 0.0012, 0, Math.PI, false);
+  trimShape.closePath();
+  const trimGeo = new THREE.ExtrudeGeometry(trimShape, { depth: 0.0012, bevelEnabled: false, curveSegments: 20 });
+  add(trimGeo, trim, 0, 0, zc + 0.045);
+  for (const sx of [-1, 1]) {
+    add(new THREE.BoxGeometry(0.0012, 0.0016, 0.09), trim, sx * 0.0222, 0.0625, zc);
+    add(new THREE.BoxGeometry(0.0014, 0.022, 0.0012), trim, sx * (hw + 0.0004), yb + 0.012, zc + 0.0452);
+  }
+  add(new THREE.BoxGeometry(0.012, 0.0014, 0.0012), trim, -0.006, 0.0635, zc + 0.0572);
+  // ultra-clear lightly tinted glass in the window (almost invisible, never blocks the view)
+  const glass = new THREE.Mesh(
+    new THREE.PlaneGeometry(iw * 2, topIn - yb),
+    new THREE.MeshBasicMaterial({
+      color: 0x66f0ff,
+      transparent: true,
+      opacity: 0.025,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+  glass.position.set(0, (yb + topIn) / 2, zc + 0.03);
+  glass.renderOrder = 2;
+  sight.add(glass);
+  // cyan-blue reticle dot, lit only in aim mode, centred on the sight line
+  const dotY = 0.088;
+  const halo = new THREE.Mesh(
+    new THREE.CircleGeometry(0.0026, 20),
+    new THREE.MeshBasicMaterial({
+      color: 0x00f0ff,
+      transparent: true,
+      opacity: 0.35,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    }),
+  );
+  const dot = new THREE.Mesh(
+    new THREE.CircleGeometry(0.0011, 20),
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(0x00f0ff).multiplyScalar(2.2),
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      toneMapped: false,
+    }),
+  );
+  for (const d of [halo, dot]) {
+    d.position.set(0, dotY, zc + 0.0445);
+    d.visible = false;
+    d.renderOrder = 999;
+    sight.add(d);
+    REFLEX_DOTS.push(d);
+  }
+  dot.position.z += 0.0002;
+  g.add(sight);
+  return sight;
+}
+// Clearly visible 3-dot iron sights for the Ion Sidearm: notched rear block with two cyan-blue dots, front post with one.
+function addSidearmDotSights(slide) {
+  const black = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.6, metalness: 0.3 });
+  const dotMat = new THREE.MeshStandardMaterial({
+    color: 0x22e8ff,
+    emissive: 0x3ff0ff,
+    emissiveIntensity: 2.4,
+    roughness: 0.25,
+    metalness: 0.1,
+    toneMapped: false,
+  });
+  dotMat.userData.glow = true;
+  const top = 0.048;
+  const dotY = 0.0635;
+  const mk = (geo, mat, x, y, z) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    slide.add(m);
+    return m;
+  };
+  // rear sight: two chunky ears with a vertical U-notch between them
+  const rz = 0.066;
+  for (const sx of [-1, 1]) {
+    mk(new THREE.BoxGeometry(0.0085, 0.02, 0.007), black, sx * 0.0078, top + 0.01, rz);
+    mk(new THREE.SphereGeometry(0.0021, 12, 8), dotMat, sx * 0.0078, dotY, rz + 0.0036);
+  }
+  mk(new THREE.BoxGeometry(0.024, 0.006, 0.007), black, 0, top + 0.003, rz);
+  // front sight post
+  const fz = -0.14;
+  mk(new THREE.BoxGeometry(0.0042, 0.02, 0.005), black, 0, top + 0.01, fz);
+  mk(new THREE.SphereGeometry(0.0021, 12, 8), dotMat, 0, dotY, fz + 0.0026);
+}
+function buildBlenderWeapon(id, model = id) {
   const g = new THREE.Group();
   const P = {};
-  const wData = BLENDER_DATA.weapons[id];
+  const wData = BLENDER_DATA.weapons[model];
   for (const grpName in wData) {
     const target = grpName === 'body' ? g : (P[grpName] = new THREE.Group());
     if (grpName !== 'body') g.add(target);
@@ -3217,16 +3385,33 @@ function buildBlenderWeapon(id) {
     }
   }
   if (P.shell) P.shell.visible = false;
+  // Slot #1 Photon Rifle uses the charcoal circuit-trace rifle (model 'ak'); drop its old opaque yellow-lens box optic.
+  if (id === 'rifle' && model === 'ak') {
+    const inOptic = (q) => q[1] > 0.0585 && q[2] > -0.137 && q[2] < -0.034 && Math.abs(q[0]) < 0.03;
+    g.traverse((o) => {
+      if (o.isMesh) stripBlenderTris(o, inOptic);
+    });
+    for (const k in P) P[k].traverse((o) => {
+      if (o.isMesh) stripBlenderTris(o, inOptic);
+    });
+    // also drop the hooded front-sight ring near the muzzle so nothing sits in the sight picture
+    const inFront = (q) => q[1] > 0.0585 && q[2] > -0.552 && q[2] < -0.508;
+    g.traverse((o) => {
+      if (o.isMesh) stripBlenderTris(o, inFront);
+    });
+    addDigitalReflexSight(g);
+  }
+  if (model === 'pistol' && P.slide) addSidearmDotSights(P.slide);
   const cfg = {
-    rifle:   { mz: [0, 0.014, -0.88], ej: [0.025, 0.03, -0.02], sightY: 0.074,  rearZ: 0.048, flash: 0.9,  rh: [0, -0.108, 0.108, -0.34], lh: [0, -0.056, -0.34, 0, 0, 0, g] },
-    ak:      { mz: [0, 0.004, -0.72], ej: [0.028, 0.018, -0.02], sightY: 0.088, rearZ: -0.04, flash: 1.0,  rh: [0, -0.102, 0.118, -0.28], lh: [0, -0.058, -0.34, 0, 0, 0, g] },
+    rifle:   { mz: [0, 0.004, -0.72], ej: [0.028, 0.018, -0.02], sightY: 0.088, rearZ: -0.04, flash: 1.0,  rh: [0, -0.102, 0.118, -0.28], lh: [0, -0.058, -0.34, 0, 0, 0, g] },
+    ak:      { mz: [0, 0.014, -0.88], ej: [0.025, 0.03, -0.02], sightY: 0.074,  rearZ: 0.048, flash: 0.9,  rh: [0, -0.108, 0.108, -0.34], lh: [0, -0.056, -0.34, 0, 0, 0, g] },
     shotgun: { mz: [0, 0.016, -0.79], ej: [0.025, 0.01, 0.0],   sightY: 0.062,  rearZ: -0.02, flash: 1.5,  rh: [0, -0.104, 0.115, -0.32], lh: [0, -0.044, -0.44, 0, 0, 0, P.pump] },
-    pistol:  { mz: [0, 0.028, -0.16], ej: [0.018, 0.035, -0.02], sightY: 0.0545, rearZ: 0.052, flash: 0.55, rh: [0, -0.056, 0.065, -0.22], lh: null },
+    pistol:  { mz: [0, 0.028, -0.16], ej: [0.018, 0.035, -0.02], sightY: 0.0635, rearZ: 0.066, flash: 0.55, rh: [0, -0.056, 0.065, -0.22], lh: null },
     sniper:  { mz: [0, 0.004, -0.92], ej: [0.025, 0.02, -0.02], sightY: 0.092,  rearZ: 0.15,  flash: 1.3,  rh: [0, -0.108, 0.112, -0.34], lh: [0, -0.056, -0.30, 0, 0, 0, g] },
     gl:      { mz: [0, -0.002, -0.44], ej: [0, 0.03, 0.05],     sightY: 0.118,  rearZ: 0.032, flash: 1.0,  rh: [0, -0.108, 0.105, -0.30], lh: [0, -0.105, -0.34, 0, 0, 0, P.barrel], mzParent: P.barrel },
   }[id];
-  if (id === 'pistol') P.mag = null;
-  if (id === 'rifle' || id === 'ak') {
+  if (model === 'pistol') P.mag = null;
+  if (model === 'rifle' || model === 'ak') {
     P.chandle = new THREE.Group();
     g.add(P.chandle);
   }
@@ -3248,8 +3433,9 @@ function buildBlenderWeapon(id) {
   return { g, P, muzzle: mz, eject: ej, sightY: cfg.sightY, rearZ: cfg.rearZ, flash: cfg.flash, isBlender: true };
 }
 const VM_BUILD = {
-  rifle: () => buildBlenderWeapon('rifle'),
-  ak: () => buildBlenderWeapon('ak'),
+  // Models swapped: slot #1 Photon Rifle carries the charcoal circuit rifle, slot #2 Arc Cannon the triple-emitter rifle.
+  rifle: () => buildBlenderWeapon('rifle', 'ak'),
+  ak: () => buildBlenderWeapon('ak', 'rifle'),
   shotgun: () => buildBlenderWeapon('shotgun'),
   pistol: () => buildBlenderWeapon('pistol'),
   sniper: () => buildBlenderWeapon('sniper'),
@@ -3303,8 +3489,8 @@ const WDEF = [
     res0: 120,
     resMax: 210,
     reload: 2.2,
-    dmg: 40,
-    hdmg: 125,
+    dmg: 45, // 1.5x the Photon Rifle's 30
+    hdmg: 142.5, // 1.5x the Photon Rifle's 95
     spHip: 0.016,
     spAds: 0.001,
     bloomAdd: 0.007,
