@@ -3218,20 +3218,12 @@ function stripBlenderTris(mesh, pred) {
   geo.setIndex(keep);
 }
 const REFLEX_DOTS = [];
-// Open-frame digital reflex sight, styled after the DeltaPoint Pro: arched matte-black hood over a clear see-through window,
-// low base with side screw bosses and a rear emitter block, with thin neon-cyan trim lines.
+// Sleek, compact, wide low-profile chamfered open-frame digital micro-reflex sight with a 100% crystal-clear window.
 function addDigitalReflexSight(g) {
-  const black = new THREE.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.58, metalness: 0.25 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.45, metalness: 0.6 });
-  const trim = new THREE.MeshStandardMaterial({
-    color: 0x00e5ff,
-    emissive: 0x00e5ff,
-    emissiveIntensity: 1.6,
-    roughness: 0.3,
-    metalness: 0.2,
-    toneMapped: false,
-  });
-  trim.userData.glow = true;
+  const black = getBlenderMat('matte_black');
+  const dark = getBlenderMat('dark_metal');
+  const steel = getBlenderMat('gunmetal');
+  const trim = getBlenderMat('glow_cyan');
   const sight = new THREE.Group();
   sight.name = 'digitalReflexSight';
   const add = (geo, mat, x, y, z) => {
@@ -3240,79 +3232,63 @@ function addDigitalReflexSight(g) {
     sight.add(m);
     return m;
   };
-  const zc = -0.085; // optic centre along the rail
-  // low-profile base sitting on the top rail
-  add(new THREE.BoxGeometry(0.044, 0.009, 0.1), dark, 0, 0.0605, zc);
-  // side screw bosses
+  const zc = -0.088; // optic centre along the top rail
+  // Compact low-profile rectangular Picatinny rail mount base + riser deck
+  add(new THREE.BoxGeometry(0.044, 0.011, 0.068), dark, 0, 0.0625, zc);
+  add(new THREE.BoxGeometry(0.048, 0.0055, 0.056), black, 0, 0.0695, zc);
+  // Side cross-bolt clamp lugs & hex tension bolts
   for (const sx of [-1, 1]) {
-    const boss = add(new THREE.CylinderGeometry(0.0042, 0.0042, 0.004, 14), dark, sx * 0.0235, 0.0615, zc + 0.012);
-    boss.rotation.z = Math.PI / 2;
-    const screw = add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.0046, 10), black, sx * 0.0235, 0.0615, zc + 0.012);
-    screw.rotation.z = Math.PI / 2;
+    add(new THREE.BoxGeometry(0.0045, 0.0085, 0.022), steel, sx * 0.0235, 0.0625, zc + 0.004);
+    const bolt = add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.005, 6), steel, sx * 0.0255, 0.0625, zc + 0.004);
+    bolt.rotation.z = Math.PI / 2;
   }
-  // arched hood: outer arch with an open inner window, extruded along the sight axis
-  const hw = 0.0235,
-    iw = 0.0185,
-    yb = 0.064,
-    spring = 0.088,
-    topOut = 0.115,
-    topIn = 0.1065;
+  // Windage & elevation micro-turret screws
+  const windage = add(new THREE.CylinderGeometry(0.0028, 0.0028, 0.003, 12), steel, 0.0245, 0.0695, zc + 0.016);
+  windage.rotation.z = Math.PI / 2;
+  add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 12), steel, 0.012, 0.073, zc + 0.022);
+  // Compact rear LED emitter housing tucked below the window sill
+  add(new THREE.BoxGeometry(0.024, 0.0055, 0.014), black, 0, 0.0725, zc + 0.024);
+  // Wide, low-profile angular/chamfered open-frame protective shroud (single sleek hood, NOT a deep round tunnel)
+  const hwBot = 0.0275, hwTop = 0.0245, iwBot = 0.023, iwTop = 0.0205;
+  const yb = 0.0725, yCham = 0.0995, topOut = 0.1075, topIn = 0.1025;
   const sh = new THREE.Shape();
-  sh.moveTo(-hw, yb);
-  sh.lineTo(-hw, spring);
-  sh.absellipse(0, spring, hw, topOut - spring, Math.PI, 0, true);
-  sh.lineTo(hw, yb);
-  sh.lineTo(iw, yb);
-  sh.lineTo(iw, spring);
-  sh.absellipse(0, spring, iw, topIn - spring, 0, Math.PI, false);
-  sh.lineTo(-iw, yb);
+  sh.moveTo(-hwBot, yb);
+  sh.lineTo(-hwTop, yCham);
+  sh.lineTo(-hwTop + 0.0075, topOut);
+  sh.lineTo(hwTop - 0.0075, topOut);
+  sh.lineTo(hwTop, yCham);
+  sh.lineTo(hwBot, yb);
+  sh.lineTo(iwBot, yb);
+  sh.lineTo(iwTop, yCham - 0.0015);
+  sh.lineTo(iwTop - 0.0055, topIn);
+  sh.lineTo(-iwTop + 0.0055, topIn);
+  sh.lineTo(-iwTop, yCham - 0.0015);
+  sh.lineTo(-iwBot, yb);
   sh.closePath();
-  const hoodGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false, curveSegments: 20 });
-  hoodGeo.translate(0, 0, -0.015);
-  const rearHood = add(hoodGeo, black, 0, 0, zc + 0.03);
-  // front hood ring, slightly narrower depth, same open arch
-  const frontHood = add(hoodGeo, black, 0, 0, zc - 0.032);
-  // thin connecting side rails between the two hood rings keep the shroud reading as one piece while the top stays open
-  for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.005, 0.012, 0.036), black, sx * (hw - 0.0025), yb + 0.006, zc - 0.001);
-  // rear emitter / elevation block behind the window
-  add(new THREE.BoxGeometry(0.03, 0.008, 0.014), black, 0, 0.0625, zc + 0.05);
-  const dial = add(new THREE.CylinderGeometry(0.0028, 0.0028, 0.003, 12), dark, 0.009, 0.0675, zc + 0.05);
-  // neon cyan digital trim: outline on the rear face of the rear hood, a line along the base sides, and emitter accent
-  const trimShape = new THREE.Shape();
-  trimShape.moveTo(-hw - 0.0006, spring);
-  trimShape.absellipse(0, spring, hw + 0.0006, topOut - spring + 0.0006, Math.PI, 0, true);
-  trimShape.lineTo(hw - 0.0012, spring);
-  trimShape.absellipse(0, spring, hw - 0.0012, topOut - spring - 0.0012, 0, Math.PI, false);
-  trimShape.closePath();
-  const trimGeo = new THREE.ExtrudeGeometry(trimShape, { depth: 0.0012, bevelEnabled: false, curveSegments: 20 });
-  add(trimGeo, trim, 0, 0, zc + 0.045);
+  const hoodGeo = new THREE.ExtrudeGeometry(sh, {
+    depth: 0.022,
+    bevelEnabled: true,
+    bevelThickness: 0.0016,
+    bevelSize: 0.0012,
+    bevelSegments: 2,
+  });
+  hoodGeo.translate(0, 0, -0.011);
+  add(hoodGeo, black, 0, 0, zc - 0.002);
+  // Sleek subtle neon-cyan digital trim accents on outer frame sides and base
   for (const sx of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.0012, 0.0016, 0.09), trim, sx * 0.0222, 0.0625, zc);
-    add(new THREE.BoxGeometry(0.0014, 0.022, 0.0012), trim, sx * (hw + 0.0004), yb + 0.012, zc + 0.0452);
+    add(new THREE.BoxGeometry(0.0012, 0.0016, 0.056), trim, sx * 0.0246, 0.0695, zc);
+    add(new THREE.BoxGeometry(0.0012, 0.015, 0.0016), trim, sx * (hwBot - 0.0005), yb + 0.011, zc + 0.0102);
   }
-  add(new THREE.BoxGeometry(0.012, 0.0014, 0.0012), trim, -0.006, 0.0635, zc + 0.0572);
-  // ultra-clear lightly tinted glass in the window (almost invisible, never blocks the view)
-  const glass = new THREE.Mesh(
-    new THREE.PlaneGeometry(iw * 2, topIn - yb),
-    new THREE.MeshBasicMaterial({
-      color: 0x66f0ff,
-      transparent: true,
-      opacity: 0.025,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    }),
-  );
-  glass.position.set(0, (yb + topIn) / 2, zc + 0.03);
-  glass.renderOrder = 2;
-  sight.add(glass);
-  // cyan-blue reticle dot, lit only in aim mode, centred on the sight line
-  const dotY = 0.088;
+  add(new THREE.BoxGeometry(0.018, 0.0014, 0.0014), trim, 0, topOut + 0.0008, zc + 0.0095);
+  // 100% crystal-clear open viewing window (NO tinted/hazy glass pane)
+  // Crisp glowing cyan-blue aiming dot, lit only in ADS, centred cleanly in the open window
+  const dotY = 0.089;
   const halo = new THREE.Mesh(
-    new THREE.CircleGeometry(0.0026, 20),
+    new THREE.CircleGeometry(0.0022, 20),
     new THREE.MeshBasicMaterial({
       color: 0x00f0ff,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.28,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       depthTest: false,
@@ -3320,9 +3296,9 @@ function addDigitalReflexSight(g) {
     }),
   );
   const dot = new THREE.Mesh(
-    new THREE.CircleGeometry(0.0011, 20),
+    new THREE.CircleGeometry(0.00095, 20),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(0x00f0ff).multiplyScalar(2.2),
+      color: new THREE.Color(0x00f0ff).multiplyScalar(2.4),
       transparent: true,
       depthWrite: false,
       depthTest: false,
@@ -3330,7 +3306,7 @@ function addDigitalReflexSight(g) {
     }),
   );
   for (const d of [halo, dot]) {
-    d.position.set(0, dotY, zc + 0.0445);
+    d.position.set(0, dotY, zc + 0.008);
     d.visible = false;
     d.renderOrder = 999;
     sight.add(d);
@@ -3402,8 +3378,50 @@ function buildBlenderWeapon(id, model = id) {
     addDigitalReflexSight(g);
   }
   if (model === 'pistol' && P.slide) addSidearmDotSights(P.slide);
+  // Extra machined mechanical detail accents (Picatinny rail lugs, cooling fins, emitter collars)
+  {
+    const dm = getBlenderMat('dark_metal');
+    const gm = getBlenderMat('gunmetal');
+    const sm = getBlenderMat('silver_metal');
+    const addD = (geo, mat, x, y, z, par = g) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      par.add(m);
+      return m;
+    };
+    if (id === 'rifle') {
+      // Picatinny rail notches forward of the reflex sight + side cooling vents + machined muzzle collar
+      for (let z = -0.17; z >= -0.46; z -= 0.022) addD(new THREE.BoxGeometry(0.021, 0.0038, 0.009), dm, 0, 0.0565, z);
+      for (const sx of [-1, 1]) {
+        for (let z = -0.24; z >= -0.48; z -= 0.032) addD(new THREE.BoxGeometry(0.0035, 0.013, 0.014), gm, sx * 0.0265, 0.018, z);
+      }
+      const mc = addD(new THREE.CylinderGeometry(0.0155, 0.0165, 0.028, 16), sm, 0, 0.004, -0.66);
+      mc.rotation.x = Math.PI / 2;
+    } else if (id === 'ak') {
+      // Side heat-sink fins + top rail notches on Arc Cannon
+      for (let z = -0.18; z >= -0.46; z -= 0.024) addD(new THREE.BoxGeometry(0.02, 0.0038, 0.009), dm, 0, 0.057, z);
+      for (const sx of [-1, 1]) {
+        for (let z = -0.26; z >= -0.58; z -= 0.038) addD(new THREE.BoxGeometry(0.004, 0.018, 0.014), sm, sx * 0.028, 0.014, z);
+      }
+    } else if (id === 'shotgun') {
+      // Machined barrel heat-shield ribs + side receiver bolts on Scattergun
+      for (let z = -0.16; z >= -0.58; z -= 0.034) addD(new THREE.BoxGeometry(0.024, 0.0035, 0.011), dm, 0, 0.047, z);
+      for (const sx of [-1, 1]) {
+        for (const z of [-0.04, 0.02, 0.08]) {
+          const b = addD(new THREE.CylinderGeometry(0.0035, 0.0035, 0.004, 8), sm, sx * 0.026, 0.008, z);
+          b.rotation.z = Math.PI / 2;
+        }
+      }
+    } else if (id === 'sniper') {
+      // Fluted barrel cooling collars + side bipod lugs on Lancer Beam Rifle
+      for (const z of [-0.46, -0.58, -0.70]) {
+        const r = addD(new THREE.CylinderGeometry(0.017, 0.017, 0.014, 16), sm, 0, 0.005, z);
+        r.rotation.x = Math.PI / 2;
+      }
+    }
+  }
   const cfg = {
-    rifle:   { mz: [0, 0.004, -0.72], ej: [0.028, 0.018, -0.02], sightY: 0.088, rearZ: -0.04, flash: 1.0,  rh: [0, -0.102, 0.118, -0.28], lh: [0, -0.058, -0.34, 0, 0, 0, g] },
+    rifle:   { mz: [0, 0.004, -0.72], ej: [0.028, 0.018, -0.02], sightY: 0.089, rearZ: -0.04, flash: 1.0,  rh: [0, -0.102, 0.118, -0.28], lh: [0, -0.058, -0.34, 0, 0, 0, g] },
     ak:      { mz: [0, 0.014, -0.88], ej: [0.025, 0.03, -0.02], sightY: 0.074,  rearZ: 0.048, flash: 0.9,  rh: [0, -0.108, 0.108, -0.34], lh: [0, -0.056, -0.34, 0, 0, 0, g] },
     shotgun: { mz: [0, 0.016, -0.79], ej: [0.025, 0.01, 0.0],   sightY: 0.062,  rearZ: -0.02, flash: 1.5,  rh: [0, -0.104, 0.115, -0.32], lh: [0, -0.044, -0.44, 0, 0, 0, P.pump] },
     pistol:  { mz: [0, 0.028, -0.16], ej: [0.018, 0.035, -0.02], sightY: 0.0635, rearZ: 0.066, flash: 0.55, rh: [0, -0.056, 0.065, -0.22], lh: null },

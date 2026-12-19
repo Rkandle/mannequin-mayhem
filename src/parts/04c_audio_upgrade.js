@@ -114,6 +114,22 @@ function initAudio() {
   A.music.gain.value = musicLevel();
   A.music.connect(A.master);
 
+  // Music warmth & bass EQ: rich low-end boost (+6 dB @ 105 Hz) + upper-mid taming (-3 dB @ 4.4 kHz) so music sounds full, never tinny
+  const musLow = ctx.createBiquadFilter();
+  musLow.type = 'lowshelf';
+  musLow.frequency.value = 105;
+  musLow.gain.value = 6.0;
+  const musMidCut = ctx.createBiquadFilter();
+  musMidCut.type = 'peaking';
+  musMidCut.frequency.value = 4400;
+  musMidCut.Q.value = 0.85;
+  musMidCut.gain.value = -3.0;
+  A.musicIn = ctx.createGain();
+  A.musicIn.gain.value = 1.0;
+  A.musicIn.connect(musLow);
+  musLow.connect(musMidCut);
+  musMidCut.connect(A.music);
+
   // SFX atrium reverb (lush high-passed indoor mall) + stereo slapback echo
   A.rev = ctx.createConvolver();
   A.rev.buffer = makeIR(ctx, 2.9, 2.5, 0.58);
@@ -162,7 +178,7 @@ function initAudio() {
   mrg.gain.value = 0.72;
   A.mrev.connect(mrhp);
   mrhp.connect(mrg);
-  mrg.connect(A.music);
+  mrg.connect(A.musicIn);
 
   A.gateRev = ctx.createConvolver();
   A.gateRev.buffer = makeIR(ctx, 0.75, 1.85, 0.78);
@@ -173,7 +189,7 @@ function initAudio() {
   A.gate.gain.value = 0.0001;
   A.gateRev.connect(grHp);
   grHp.connect(A.gate);
-  A.gate.connect(A.music);
+  A.gate.connect(A.musicIn);
 
   initBlasters();
   A.old = [];
@@ -914,8 +930,8 @@ const __up_SFX = {
   step() {
     if (!this.ok()) return;
     const t = A.ctx.currentTime;
-    noise(t, 0.048, 0.09, 'lowpass', 520);
-    tone('sine', rand(95, 118), 52, t, 0.035, 0.05, null, 0.002);
+    noise(t, 0.05, 0.128, 'lowpass', 560);
+    tone('sine', rand(95, 118), 50, t, 0.038, 0.072, null, 0.002);
   },
   clack(v) {
     if (!this.ok() || v <= 0.03) return;
@@ -1018,7 +1034,7 @@ function makeTrackState(i) {
     };
   st.out = ctx.createGain();
   st.out.gain.value = 0.0001;
-  st.out.connect(A.music);
+  st.out.connect(A.musicIn);
 
   // Sidechain bus for bass, pads, arps, leads
   st.sc = ctx.createGain();
@@ -1029,10 +1045,10 @@ function makeTrackState(i) {
   st.bass.curve = distCurve(tr.dist);
   const bl = ctx.createBiquadFilter();
   bl.type = 'lowpass';
-  bl.frequency.value = 2800;
+  bl.frequency.value = 2200;
   bl.Q.value = 0.8;
   const bg = ctx.createGain();
-  bg.gain.value = 0.52;
+  bg.gain.value = 0.64;
   st.bass.connect(bl);
   bl.connect(bg);
   bg.connect(st.sc);
@@ -1043,7 +1059,7 @@ function makeTrackState(i) {
   const lAir = ctx.createBiquadFilter();
   lAir.type = 'highshelf';
   lAir.frequency.value = 4500;
-  lAir.gain.value = 2.0;
+  lAir.gain.value = 0.8;
   const lg = ctx.createGain();
   lg.gain.value = tr.lead === 'dist' ? 0.56 : 0.82;
   st.lead.connect(lAir);
@@ -1312,8 +1328,8 @@ function schedule(st, step, t) {
   // 1) Punchy LinnDrum / darksynth kick + smooth sidechain pump
   const kick = drop || build || (intro && sec.b >= 2) || (tr.title && !brk);
   if (kick && (s % 4 === 0 || (tr.fills && drop && s === 14))) {
-    tone('sine', 168, 40, t, 0.19, 1.08, dr, 0.0015);
-    tone('triangle', 92, 46, t, 0.09, 0.36, dr, 0.0015, 420);
+    tone('sine', 155, 38, t, 0.22, 1.18, dr, 0.0015);
+    tone('triangle', 86, 42, t, 0.11, 0.42, dr, 0.0015, 360);
     noise(t, 0.011, 0.34, 'highpass', 4200, 0, dr);
     tone('square', 64, 38, t, 0.055, 0.22, dr, 0.002, 320);
     const g = sc.gain;
@@ -1380,8 +1396,8 @@ function schedule(st, step, t) {
       const n = key - 24 + cr - low + bp,
         cutBase = 480 + I * 680 + (drop ? 540 : 0),
         cutPeak = cutBase * (2.2 + 0.5 * I);
-      bassNote(mtof(n), t, S * 0.9, 0.28, st.bass, cutPeak, cutBase, 11);
-      tone('sine', mtof(n - 12), 0, t, S * 0.92, 0.24, sc, 0.003, 240);
+      bassNote(mtof(n), t, S * 0.92, 0.33, st.bass, cutPeak, cutBase, 11);
+      tone('sine', mtof(n - 12), 0, t, S * 0.95, 0.3, sc, 0.003, 210);
       tone('square', mtof(n - 12), 0, t, S * 0.85, 0.11, sc, 0.003, 300);
     }
   }
