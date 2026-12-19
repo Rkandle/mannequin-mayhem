@@ -464,7 +464,8 @@ function updatePlayer(dt) {
     player.yaw + Math.sin(G.time * 0.9) * 0.0006 * sway,
     0,
   );
-  const fov = 75 + (w.adsFov - 75) * gun.ads + gun.sprint * 6;
+  const zoomK = w.scope ? gun.ads * gun.ads * (3 - 2 * gun.ads) : gun.ads;
+  const fov = 75 + (w.adsFov - 75) * zoomK + gun.sprint * 6;
   if (Math.abs(camera.fov - fov) > 0.01) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
@@ -505,7 +506,7 @@ function updateGun(dt) {
   const wantsFire = (cw.auto ? mouseDown : gun.queued || mouseDown) && !gun.sw;
   if (wantsFire && gun.sprint > 0) gun.sprint = 0;
   const adsT = adsHeld && !gun.reloading && gun.sprint < 0.5 && !gun.sw ? 1 : 0;
-  gun.ads += (adsT - gun.ads) * (1 - Math.exp(-(cw.scope ? 9 : 12) * dt));
+  gun.ads += (adsT - gun.ads) * (1 - Math.exp(-(cw.scope ? 7.5 : 12) * dt));
   updateReload(dt);
   const w2 = curW(),
     st2 = w2.st;
@@ -555,9 +556,19 @@ function updateGun(dt) {
   mouseDX *= Math.exp(-10 * dt);
   mouseDY *= Math.exp(-10 * dt);
   animateVM(dt);
-  const scopeOn = w2.scope && gun.ads > 0.92;
-  SCOPE_EL.style.display = scopeOn && state === 'playing' ? 'block' : 'none';
-  drawWeapon = !scopeOn;
+  const scopeAlpha = w2.scope && state === 'playing' ? sm(0.55, 0.95, gun.ads) : 0;
+  const scopeSmooth = scopeAlpha * scopeAlpha * (3 - 2 * scopeAlpha);
+  if (scopeSmooth > 0.005) {
+    SCOPE_EL.style.display = 'block';
+    SCOPE_EL.style.opacity = scopeSmooth.toFixed(3);
+    const scScale = 1.16 - 0.16 * scopeSmooth;
+    SCOPE_EL.style.transform = 'scale(' + scScale.toFixed(4) + ')';
+  } else {
+    SCOPE_EL.style.display = 'none';
+    SCOPE_EL.style.opacity = '0';
+    SCOPE_EL.style.transform = '';
+  }
+  drawWeapon = !(w2.scope && gun.ads > 0.88);
   updateCasings(dt);
 }
 function rest(m) {
@@ -580,7 +591,9 @@ function animateVM(dt) {
     rl = gun.reloading;
   const p = rl ? clamp(gun.reloadT / gun.reloadDur, 0, 1) : -1,
     c = gun.sinceShot;
-  vm.position.lerpVectors(w.hipV, w.ads, gun.ads);
+  const adsPose = w.scope ? gun.ads * gun.ads * (3 - 2 * gun.ads) : gun.ads;
+  vm.position.lerpVectors(w.hipV, w.ads, adsPose);
+  if (typeof updateWeaponNeon === 'function') updateWeaponNeon(dt, G.time, gun.heat, gun.kick, rl);
   // Photon Rifle digital reflex dot: lit only while aiming down sights
   if (typeof REFLEX_DOTS !== 'undefined') {
     const dotOn = w.id === 'rifle' && gun.ads > 0.55 && state === 'playing';
