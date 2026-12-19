@@ -129,6 +129,8 @@ function updateReload(dt) {
   }
 }
 function muzzleWorld(out) {
+  if (gun.sprint > 0) gun.sprint = 0;
+  animateVM(0); // pose the viewmodel for this frame before reading the muzzle, so shots never start from a stale sprint pose
   vm.updateMatrixWorld(true);
   curW().vm.muzzle.getWorldPosition(out);
   camera.updateMatrixWorld();
@@ -498,6 +500,10 @@ function updateGun(dt) {
     }
   }
   const cw = curW();
+  // Firing out of a sprint: drop the sprint pose at once so the first shot leaves a raised, level muzzle
+  // (otherwise the tracer streaks upward from the lowered, tilted sprint pose while the weapon rises).
+  const wantsFire = (cw.auto ? mouseDown : gun.queued || mouseDown) && !gun.sw;
+  if (wantsFire && gun.sprint > 0) gun.sprint = 0;
   const adsT = adsHeld && !gun.reloading && gun.sprint < 0.5 && !gun.sw ? 1 : 0;
   gun.ads += (adsT - gun.ads) * (1 - Math.exp(-(cw.scope ? 9 : 12) * dt));
   updateReload(dt);
@@ -575,6 +581,11 @@ function animateVM(dt) {
   const p = rl ? clamp(gun.reloadT / gun.reloadDur, 0, 1) : -1,
     c = gun.sinceShot;
   vm.position.lerpVectors(w.hipV, w.ads, gun.ads);
+  // Photon Rifle digital reflex dot: lit only while aiming down sights
+  if (typeof REFLEX_DOTS !== 'undefined') {
+    const dotOn = w.id === 'rifle' && gun.ads > 0.55 && state === 'playing';
+    for (const d of REFLEX_DOTS) d.visible = dotOn;
+  }
   vm.position.x +=
     (Math.cos(player.bob) * 0.012 * hsp - mouseDX * 0.0004 + Math.sin(G.time * 1.1) * 0.0009) * amb;
   vm.position.y +=

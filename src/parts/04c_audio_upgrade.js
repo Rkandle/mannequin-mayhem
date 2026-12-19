@@ -510,21 +510,8 @@ const __up_BW = {
     tn: { d: 0.36, g: 0.5, f0: 620, f1: 160, rev: 0.52 },
     duck: 0.56,
   },
-  // Photon Rifle: hyper-articulate rapid-fire kinetic punch
+  // Photon Rifle (slot 1, now the charcoal circuit rifle): the former Arc Cannon voice moved over with the weapon
   rifle: {
-    vol: 0.82,
-    rev: 0.09,
-    slap: 0.11,
-    ck: [0.0025, 0.76, 420],
-    bm: { f0: 290, f1: 96, drop: 0.075, d: 0.135, g: 1.08, fold: 2.3, lp: 1120 },
-    bl: { fc: 340, d: 0.21, g: 1.18 },
-    ps: [80, 48, 0.18, 0.92],
-    sb: [80, 45, 0.17, 0.38],
-    tn: { d: 0.3, g: 0.5, f0: 520, f1: 140, rev: 0.45 },
-    duck: 0.56,
-  },
-  // Arc Cannon: deep crackling high-voltage discharge boom
-  ak: {
     vol: 0.85,
     rev: 0.14,
     slap: 0.14,
@@ -535,6 +522,19 @@ const __up_BW = {
     sb: [64, 36, 0.32, 0.58],
     tn: { d: 0.54, g: 0.62, f0: 450, f1: 110, rev: 0.65 },
     duck: 0.47,
+  },
+  // Arc Cannon (slot 2, now the triple-emitter rifle): the former Photon Rifle voice, tuned heavier and more powerful
+  ak: {
+    vol: 0.95,
+    rev: 0.16,
+    slap: 0.16,
+    ck: [0.0034, 0.9, 330],
+    bm: { f0: 270, f1: 70, drop: 0.11, d: 0.2, g: 1.22, fold: 2.9, lp: 980 },
+    bl: { fc: 290, d: 0.32, g: 1.36 },
+    ps: [62, 34, 0.3, 1.0],
+    sb: [60, 32, 0.36, 0.78],
+    tn: { d: 0.6, g: 0.7, f0: 460, f1: 100, rev: 0.7 },
+    duck: 0.42,
   },
   // Scatter Laser: massive wide stereo double-layer blast + plasma pellet scatter
   shotgun: {
@@ -585,8 +585,8 @@ function blaster(id) {
   sub(ts, p.sb[0], p.sb[1], p.sb[2], p.sb[3], pv);
   thunder(bus, ts, p.tn);
 
-  if (id === 'ak') {
-    // Stereo electric Tesla arc crackle + deeper second wavefold core
+  if (id === 'rifle') {
+    // Photon Rifle: stereo electric arc crackle + deeper second wavefold core (moved from the old slot 2)
     crackle(bus, ts + 0.008, 12, 0.24, 0.4, 340, 1450);
     boom(
       bus,
@@ -621,10 +621,18 @@ function blaster(id) {
       0,
     );
     blast(bus, ts + 0.03, { fc: 200, d: 0.92, g: 0.92 }, 0);
-  } else if (id === 'rifle') {
-    // Tight mechanical bolt-snap + focused mid-punch so full-auto stays razor-sharp
-    blast(bus, ts + 0.004, { fc: 225 * cv, d: 0.115, g: 0.72 }, 0);
-    noise(ts, 0.012, 0.3, 'bandpass', 3400 * cv, 1600, bus, 2.0, 4);
+  } else if (id === 'ak') {
+    // Arc Cannon: the former Photon Rifle bolt-snap and mid-punch, made meatier, plus a deep sub-punch and rich arc crackle
+    blast(bus, ts + 0.004, { fc: 190 * cv, d: 0.17, g: 0.98 }, 0);
+    noise(ts, 0.014, 0.4, 'bandpass', 3000 * cv, 1300, bus, 2.0, 4);
+    boom(
+      bus,
+      ts + 0.01,
+      { f0: 150, f1: 46, drop: 0.18, d: 0.27, g: 0.95, fold: 3.4, lp: 640 },
+      pv,
+      0,
+    );
+    crackle(bus, ts + 0.008, 16, 0.3, 0.5, 300, 1600);
   } else if (id === 'pistol') {
     // Crisp rail-snap + short plasma vent hiss
     boom(
