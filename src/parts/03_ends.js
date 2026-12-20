@@ -1085,7 +1085,7 @@ function endRoom(sd, fl, inst) {
     neon = E.neons[si % 5],
     neon2 = E.neons[(si + 1) % 5];
   // floor / ceiling (upper rooms: a real slab, so maps + nav see it)
-  if (fl > 0) slab(xa, xb, -END_HZ, END_HZ, y0);
+  if (fl > 0) slab(xa, xb, -END_HZ, END_HZ, y0, true); // underside is the tiled ceiling of the room below
   else
     planeAt(
       END_D,
