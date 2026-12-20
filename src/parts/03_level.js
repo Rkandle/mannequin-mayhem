@@ -1145,10 +1145,8 @@ function buildLevel() {
   // ---- fountain (still running) ----
   {
     const fx = FOUNT_X;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.7, 32), M.conc);
-    base.position.set(fx, 0.35, 0);
-    base.receiveShadow = base.castShadow = true;
-    addMesh(base);
+    /* old procedural fountain visuals (basin cylinder, rim torus, flat water disc, column, bowl) replaced by the
+       Blender 5.3.1 fountain installed below; collision boxes unchanged */
     /* whole fountain (basin, column, bowl) is impassable: too tall to step onto or jump over. Three overlapping boxes form an octagon that covers the round basin, so walking around the rim is smooth */ for (const [
       hx,
       hz,
@@ -1158,24 +1156,10 @@ function buildLevel() {
       [2.8, 2.8],
     ])
       addSolid(fx - hx, fx + hx, 0, FOUNT_H, -hz, hz);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.14, 8, 40), M.conc);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.set(fx, 0.72, 0);
-    scene.add(rim);
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 3.25, 0.05, 32), M.water);
-    water.position.set(fx, 0.6, 0);
-    scene.add(water);
-    const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.8, 16), M.conc);
-    c1.position.set(fx, 1.4, 0);
-    c1.castShadow = true;
-    addMesh(c1);
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.4, 0.35, 24), M.conc);
-    bowl.position.set(fx, 2.3, 0);
-    bowl.castShadow = true;
-    addMesh(bowl);
     fountainNeon(
       fx,
     ); /* neon rim/foot/bowl rings, underwater lights, tile trim - visuals only, collider unchanged */
+    installBlenderFountain(fx); /* Blender 5.3.1 detailed fountain with animated water (02e_blender_fountain.js) */
   }
   // ---- planters, benches, covers: ground ----
   for (const [px, pz] of [
