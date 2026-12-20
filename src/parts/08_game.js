@@ -956,7 +956,7 @@ function spawnEnemy(display, forcePos, forceType) {
         )
       )
         continue;
-      if (blocked(p[0], p[2], p[1], p[1] + 1.8, 0.4)) continue;
+      if (blocked(p[0], p[2], p[1], p[1] + 2.2, 0.5)) continue;
       if (d > 16 && d < (t < 20 ? 55 : 120)) {
         best = p;
         break;
@@ -968,10 +968,22 @@ function spawnEnemy(display, forcePos, forceType) {
     }
   if (!best) return null;
   const st = enemyStats(Math.max(G.wave, 1), forceType);
+  const sr = MANNEQUIN.RADIUS * st.scale + 0.04,
+    sh = MANNEQUIN.HEIGHT * st.scale;
+  let sx = best[0],
+    sz = best[2];
+  if (!forcePos) {
+    const jx = best[0] + rand(-0.5, 0.5),
+      jz = best[2] + rand(-0.5, 0.5);
+    if (!blocked(jx, jz, best[1], best[1] + sh, sr)) {
+      sx = jx;
+      sz = jz;
+    }
+  }
   const e = new Mannequin(
-    best[0] + (forcePos ? 0 : rand(-0.5, 0.5)),
+    sx,
     best[1],
-    best[2],
+    sz,
     Object.assign(st, {
       wake: display ? rand(5, 20) : rand(0.6, 2.2),
       wakeDist: display ? 8 : 25,
