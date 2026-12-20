@@ -252,12 +252,22 @@ function skylight(x0, x1, z0, z1, spacingX, spacingZ) {
     beamList.push([(x0 + x1) / 2, CEIL + 0.1, z, x1 - x0, 0.2, 0.18]);
   SKY.push({ x0, x1, z0, z1, sx: spacingX, sz: spacingZ });
 }
-function slab(x0, x1, z0, z1, F) {
+// BoxGeometry face order: +x, -x, +y, -y, +z, -z (6 indices each). Drop one face so nothing is coplanar with a surface laid over it.
+function dropBoxFace(geo, face) {
+  const idx = Array.from(geo.index.array);
+  idx.splice(face * 6, 6);
+  geo.setIndex(idx);
+  geo.clearGroups();
+}
+// openBottom: upper-floor slabs whose underside is covered by a ceilRect tile plane at exactly F - SLAB; without the box bottom face
+// the two coplanar surfaces would z-fight (diagonal checkerboard on the walkway ceiling undersides).
+function slab(x0, x1, z0, z1, F, openBottom = false) {
   const w = x1 - x0,
     d = z1 - z0,
     cx = (x0 + x1) / 2,
     cz = (z0 + z1) / 2;
-  boxAt(w, SLAB, d, M.conc, cx, F - SLAB, cz, true, true, true);
+  const sb = boxAt(w, SLAB, d, M.conc, cx, F - SLAB, cz, true, true, true);
+  if (openBottom) dropBoxFace(sb.geometry, 3);
   planeAt(w, d, M.floorW, cx, F + 0.01, cz, 0, -Math.PI / 2, true, w / 4.8, d / 4.8);
   SLABS.push([x0, x1, F - SLAB, F, z0, z1, 'slab']);
 }
@@ -622,7 +632,9 @@ const SHOP_NAMES = [
 const SHOP_FM = new Map(),
   SHOP_SIGN = new Map();
 function signBox(w, h, d, mat) {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M.dark),
+  const bg = new THREE.BoxGeometry(w, h, d);
+  dropBoxFace(bg, 4); // front face removed: the lit face plane sits just in front of it and used to z-fight (flicker/glitch) at distance
+  const b = new THREE.Mesh(bg, M.dark),
     f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
   f.position.z = d / 2 + 0.002;
   b.add(f);
@@ -643,14 +655,17 @@ function shop(name, t, idx, x, fy, fh, s) {
     SHOP_FM.set(key, fm);
   }
   planeAt(9.6, fh, fm, x, fy + fh / 2, s * (WZ - 0.2), s > 0 ? Math.PI : 0);
-  const mode = Math.random() < 0.88 ? 'on' : 'flicker',
+  Math.random(); // lit store signs no longer flicker; the draw keeps the level RNG stream unchanged
+  const mode = 'on',
     sk = name + '|' + mode;
   let sm = SHOP_SIGN.get(sk);
   if (!sm) {
     sm = signMat(name, idx, mode);
     SHOP_SIGN.set(sk, sm);
   }
-  const box = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.15, 0.22), M.dark);
+  const bg = new THREE.BoxGeometry(6.2, 1.15, 0.22);
+  dropBoxFace(bg, 4); // front face removed so the lit face plane cannot z-fight with it
+  const box = new THREE.Mesh(bg, M.dark);
   {
     const face = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.15), sm);
     face.position.z = 0.112;
@@ -722,7 +737,8 @@ function shopX(name, t, idx, z, fy, fh, sx, wallX) {
   }
   const ry = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
   planeAt(9.6, fh, fm, wallX - sx * 0.2, fy + fh / 2, z, ry);
-  const mode = Math.random() < 0.88 ? 'on' : 'flicker',
+  Math.random(); // lit store signs no longer flicker; the draw keeps the level RNG stream unchanged
+  const mode = 'on',
     sk = name + '|' + mode;
   let sm = SHOP_SIGN.get(sk);
   if (!sm) {
@@ -854,9 +870,9 @@ function buildWing(W, ci0) {
   for (const F of [F1, F2]) {
     const [a0, a1] = zr(WZ, WZE),
       [e0, e1] = zr(WZE, WZ1);
-    slab(c - WHW, c - WVH, a0, a1, F);
-    slab(c + WVH, c + WHW, a0, a1, F);
-    slab(c - WHW, c + WHW, e0, e1, F);
+    slab(c - WHW, c - WVH, a0, a1, F, true);
+    slab(c + WVH, c + WHW, a0, a1, F, true);
+    slab(c - WHW, c + WHW, e0, e1, F, true);
     const gap = F < 6 ? bk.l1 : bk.l2;
     for (const x of [c - WVH, c + WVH]) {
       if (x === edgeX) {
@@ -893,9 +909,8 @@ function buildWing(W, ci0) {
           (zz > bk.l2[0] - 1.5 && zz < bk.l2[1] + 1.5))
       )
         continue;
-      column(x, zz, 0, F1 - SLAB, 0.35);
-      column(x, zz, F1, F2 - SLAB, 0.32);
-      column(x, zz, F2, CEIL, 0.3);
+      // one continuous pillar from the ground floor to the roof (the old per-floor segments stopped under each slab and left a gap at the balcony edge)
+      column(x, zz, 0, CEIL, 0.35);
     }
   }
   // storefronts on both side walls, every floor
@@ -986,10 +1001,10 @@ function buildLevel() {
   planeAt(108, 60, M.floorF, 98, 0, 0, 0, -Math.PI / 2, true, 108 / 2.4, 60 / 2.4);
   // ---- upper floors: a ring of strips + end slabs + bridges ----
   for (const F of [F1, F2]) {
-    slab(WX0, WX1, VZ, WZ, F);
-    slab(WX0, WX1, -WZ, -VZ, F);
-    slab(WX0, VX0, -VZ, VZ, F);
-    slab(VX1, WX1, -VZ, VZ, F);
+    slab(WX0, WX1, VZ, WZ, F, true);
+    slab(WX0, WX1, -WZ, -VZ, F, true);
+    slab(WX0, VX0, -VZ, VZ, F, true);
+    slab(VX1, WX1, -VZ, VZ, F, true);
     for (const s of [1, -1]) {
       const fa = new THREE.Mesh(new THREE.BoxGeometry(VX1 - VX0, 0.35, 0.12), M.steel);
       fa.position.set((VX0 + VX1) / 2, F - 0.1, s * (VZ - 0.06));
@@ -1040,9 +1055,8 @@ function buildLevel() {
       if (skip.some((r) => x > r[0] - 1.5 && x < r[1] + 1.5)) continue;
       for (const s of [1, -1]) {
         const z = s * (VZ - 0.45);
-        column(x, z, 0, F1 - SLAB, 0.35);
-        column(x, z, F1, F2 - SLAB, 0.32);
-        column(x, z, F2, CEIL, 0.3);
+        // one continuous pillar from the ground floor to the roof (no gaps at the floor slabs / balcony edges)
+        column(x, z, 0, CEIL, 0.35);
       }
     }
   }
@@ -2489,7 +2503,7 @@ function foodCourt() {
       );
     add(new THREE.BoxGeometry(W, 0.8, 2.0), M.dark, 0, 3.65, 1.0, true, true);
     // Burger Baron (i === 2) used the 'broken' mode, which painted black patches over its lettering; it is now fully lit like the other stalls.
-    const sg = signMat(d.n, i + 1, i === 5 ? 'flicker' : 'on');
+    const sg = signMat(d.n, i + 1, 'on');
     if (i === 2)
       for (let q = 0; q < 30; q++) Math.random(); /* the old broken paint drew 30 random values; keep the level RNG stream unchanged */
     tagSign(
@@ -2706,7 +2720,7 @@ function foodCourt() {
   carousel.add(cb);
   tagSign(cb, 'STARLIGHT CAROUSEL', 'sign');
   // hanging signs over the seating (cables to the skylight beams)
-  const hs = signMat('FOOD COURT', 3, 'flicker');
+  const hs = signMat('FOOD COURT', 3, 'on');
   for (const X of [64, 118]) {
     for (const sx of [1, -1]) {
       const b = signBox(9, 1.6, 0.2, hs);
