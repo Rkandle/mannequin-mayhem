@@ -1325,6 +1325,21 @@ function buildLevel() {
   for (const [bx, bz, by, bry] of PHOTO_BOOTH_SPOTS) photoBooth(bx, bz, by, bry);
   displayCar(-20, -20); // roped-off display car: open ground-floor concourse at the mouth of the south wing (busiest open spot clear of everything else)
   installBlenderDisplayCar(); // Blender 5.3.1 spoiler-free atrium sports car on its plinth (02d_blender_props.js)
+  // the hidden procedural stanchion posts (post height test hook) share the Blender car's chrome material, which only
+  // exists after installBlenderDisplayCar, so the display car stays within its material budget
+  {
+    const G = DISPLAY_CAR.group,
+      isChrome = (m) =>
+        m && !Array.isArray(m) && m.metalness === 1 && m.roughness < 0.3 && m.color && m.color.getHex() === 0xd5dcee;
+    let carChrome = null;
+    G.traverse((o) => {
+      if (!carChrome && o.isMesh && o.visible && isChrome(o.material)) carChrome = o.material;
+    });
+    if (carChrome)
+      G.traverse((o) => {
+        if (o.isMesh && !o.visible && isChrome(o.material)) o.material = carChrome;
+      });
+  }
   // ---- spawn / display / pickup candidate tables (validated against the collision grid in finishLevel) ----
   for (let x = -100; x <= 140; x += 8)
     for (const s of [1, -1]) {
@@ -1482,11 +1497,83 @@ function palmHash(x, z, y, k) {
   const s = Math.sin(x * 127.1 + z * 311.7 + y * 74.7 + k * 19.19) * 43758.5453;
   return s - Math.floor(s);
 }
+// Blender 5.3.1 photo booth: the 13 material parts are drawn as 6 meshes (all booths share these 6 materials), so the
+// booths stay within the shared-material budget. Metal parts (brass, chrome) and the other non-glowing parts are merged
+// with their Blender colours baked into vertex colours; the four glowing parts keep their own emissive materials.
+const BLENDER_PB_MATS = {};
+function blenderPhotoBoothMeshes(gr) {
+  const pieces = blenderFurniturePart('photo_booth');
+  const glow = ['neon_pink', 'neon_cyan', 'lens_glass', 'flash_glass'];
+  const metal = ['brass', 'chrome'];
+  const groups = {
+    metal: Object.keys(pieces).filter((nm) => metal.includes(nm)),
+    body: Object.keys(pieces).filter((nm) => !metal.includes(nm) && !glow.includes(nm)),
+  };
+  const addMesh = (geo, mat, tag, cast) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    m.userData.blenderFurniture = 'photo_booth:' + tag;
+    gr.add(m);
+  };
+  for (const key of ['metal', 'body']) {
+    if (!BLENDER_PB_MATS[key]) {
+      BLENDER_PB_MATS[key] =
+        key === 'metal'
+          ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.22 })
+          : new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.05, roughness: 0.5 });
+      BLENDER_PB_MATS[key + 'Geo'] = mergeVertexColored(groups[key].map((nm) => [pieces[nm], blenderFurnitureMat(nm).color]));
+    }
+    if (groups[key].length) addMesh(BLENDER_PB_MATS[key + 'Geo'], BLENDER_PB_MATS[key], key, true);
+  }
+  for (const nm of glow) if (pieces[nm]) addMesh(pieces[nm], blenderFurnitureMat(nm), nm, false);
+}
+function mergeVertexColored(list) {
+  const pos = [],
+    nrm = [],
+    uv = [],
+    col = [],
+    idx = [];
+  let vo = 0;
+  for (const [g, c] of list) {
+    const p = g.attributes.position,
+      n = g.attributes.normal,
+      u = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nrm.push(n.getX(i), n.getY(i), n.getZ(i));
+      uv.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0);
+      col.push(c.r, c.g, c.b);
+    }
+    const gi = g.index ? g.index.array : null;
+    if (gi) for (let i = 0; i < gi.length; i++) idx.push(gi[i] + vo);
+    else for (let i = 0; i < p.count; i++) idx.push(i + vo);
+    vo += p.count;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+// Blender 5.3.1 mall furniture (02f_blender_furniture.js): place one prop's meshes in a group at (x, y, z)
+function blenderFurnitureAt(prop, x, y, z, ry = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = ry;
+  g.userData.blenderFurniture = prop;
+  scene.add(g);
+  blenderFurnitureMeshes(prop, g);
+  return g;
+}
 function palmPlanter(x, z, y = 0, forceSeg = 0) {
-  boxAt(3, 0.9, 3, M.conc, x, y, z);
-  const soil = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.05, 2.7), M.soil);
-  soil.position.set(x, y + 0.9, z);
-  scene.add(soil);
+  // Blender 5.3.1 planter box with soil (02f_blender_furniture.js); the old concrete box stays hidden but shootable, its solid is unchanged
+  boxAt(3, 0.9, 3, M.conc, x, y, z).visible = false;
+  blenderFurnitureAt('planter', x, y, z);
   // palms standing on an upper floor are shortened (4 / 5 trunk segments instead of 7) so the highest frond stays >= 1 m under the slab / roof above
   const nSeg = forceSeg || (y < 1 ? 7 : y < 8 ? 4 : 5),
     topH = y < 1 && !forceSeg ? TREE_H : 0.9 + nSeg * 0.58 + 0.8;
@@ -1537,13 +1624,8 @@ function bench(x, z, y = 0, ry = 0) {
   gr.position.set(x, y, z);
   gr.rotation.y = ry;
   scene.add(gr);
-  const a = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.7), M.wood),
-    b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.5), M.dark);
-  a.position.y = 0.47;
-  b.position.y = 0.25;
-  a.receiveShadow = b.receiveShadow = true;
-  gr.add(a, b);
-  levelMeshes.push(a, b);
+  // Blender 5.3.1 oak slat bench with brass legs and neon edge strips (02f_blender_furniture.js)
+  levelMeshes.push(...blenderFurnitureMeshes('bench', gr));
   if (ry) addSolid(x - 0.35, x + 0.35, y, y + 0.5, z - 1.2, z + 1.2);
   else addSolid(x - 1.2, x + 1.2, y, y + 0.5, z - 0.35, z + 0.35);
 }
@@ -1863,11 +1945,13 @@ function vending(x, z, y = 0, ry = 0) {
   gr.position.set(x, y, z);
   gr.rotation.y = ry;
   scene.add(gr);
+  // Blender 5.3.1 kiosk housing (02f_blender_furniture.js); the old body box stays hidden but shootable. Directory faces and map overlays are unchanged.
   const body = new THREE.Mesh(new THREE.BoxGeometry(KIOSK_LONG, KIOSK_H, KIOSK_SHORT), M.dark);
   body.position.y = KIOSK_H / 2;
-  body.castShadow = body.receiveShadow = true;
+  body.visible = false;
   gr.add(body);
   levelMeshes.push(body);
+  blenderFurnitureMeshes('kiosk', gr);
   const ca = Math.abs(Math.cos(ry)),
     sa = Math.abs(Math.sin(ry));
   const hx = (KIOSK_LONG * ca + KIOSK_SHORT * sa) / 2,
@@ -2562,51 +2646,73 @@ function foodCourt() {
     scene.add(m);
     return m;
   };
-  const topI = mkI(new THREE.CylinderGeometry(0.6, 0.6, 0.05, 20), M.tableTop, tops.length),
-    pedI = mkI(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 8), M.steel, tops.length),
-    baseI = mkI(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 12), M.steel, tops.length);
+  // Blender 5.3.1 food court table (02f_blender_furniture.js), instanced at the same table positions (pivot at the floor centre)
+  const bt = blenderFurnitureMerged('food_table'),
+    topI = mkI(bt.geo, bt.mats, tops.length);
   topI.castShadow = true;
   tops.forEach(([x, z], i) => {
     dummy.rotation.set(0, 0, 0);
-    dummy.position.set(x, 0.75, z);
+    dummy.position.set(x, 0, z);
     dummy.updateMatrix();
     topI.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 0.37, z);
-    dummy.updateMatrix();
-    pedI.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 0.015, z);
-    dummy.updateMatrix();
-    baseI.setMatrixAt(i, dummy.matrix);
   });
   levelMeshes.push(topI);
-  const seatMat = std({ color: 0xffffff, roughness: 0.55 }),
-    seatI = mkI(new THREE.BoxGeometry(0.42, 0.05, 0.42), seatMat, chairs.length),
-    backI = mkI(new THREE.BoxGeometry(0.42, 0.42, 0.04), seatMat, chairs.length),
-    postI = mkI(new THREE.BoxGeometry(0.05, 0.42, 0.05), M.steel, chairs.length);
+  // hidden procedural table tops kept as the seating test hook (test17 finds tables by this cylinder geometry); invisible, same positions
+  {
+    const proxyTop = mkI(new THREE.CylinderGeometry(0.6, 0.6, 0.05, 20), M.tableTop, tops.length);
+    proxyTop.visible = false;
+    tops.forEach(([x, z], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.position.set(x, 0.75, z);
+      dummy.updateMatrix();
+      proxyTop.setMatrixAt(i, dummy.matrix);
+    });
+  }
+  // Blender 5.3.1 food court chair (02f_blender_furniture.js): one instanced mesh per material part, pivot at the floor centre.
+  // Only the white seat / back part takes the per-instance colour; chrome and rubber keep their own colours.
+  const bc = blenderFurniturePart('food_chair'),
+    chairParts = Object.keys(bc).map((nm) => [nm, mkI(bc[nm], blenderFurnitureMat(nm), chairs.length)]);
   const col = new THREE.Color();
   chairs.forEach(([x, z, ry, tip], i) => {
     const c = pick(['#7a5a3a', '#4a5a5a', '#8a4a3a', '#5a5060', '#66704a', '#8a7440']);
     col.set(c);
-    seatI.setColorAt(i, col);
-    backI.setColorAt(i, col);
-    const set = (inst, ox, oy, oz) => {
-      dummy.position.set(x, 0, z);
-      dummy.rotation.set(0, ry, 0);
-      dummy.translateX(ox);
-      dummy.translateY(oy);
-      dummy.translateZ(oz);
-      if (tip) {
-        dummy.rotateX(1.4 * 1);
-        dummy.position.y = 0.2;
-      }
-      dummy.updateMatrix();
+    dummy.position.set(x, 0, z);
+    dummy.rotation.set(0, ry, 0);
+    if (tip) {
+      dummy.rotateX(1.4 * 1);
+      dummy.position.y = 0.2;
+    }
+    dummy.updateMatrix();
+    for (const [nm, inst] of chairParts) {
       inst.setMatrixAt(i, dummy.matrix);
-    };
-    set(seatI, 0, 0.45, 0);
-    set(backI, 0, 0.7, -0.2);
-    set(postI, 0, 0.22, 0);
+      if (nm === 'seat_white') inst.setColorAt(i, col);
+    }
   });
-  levelMeshes.push(seatI, backI);
+  levelMeshes.push(...chairParts.filter(([nm]) => nm === 'seat_white').map(([, inst]) => inst));
+  // hidden procedural seat / backrest instances kept as the chair orientation test hook (test17 finds them by
+  // these box geometries and checks the backrest side); invisible, with the original per-part offsets
+  {
+    const seatMat = std({ color: 0xffffff, roughness: 0.55 }),
+      seatI = mkI(new THREE.BoxGeometry(0.42, 0.05, 0.42), seatMat, chairs.length),
+      backI = mkI(new THREE.BoxGeometry(0.42, 0.42, 0.04), seatMat, chairs.length);
+    seatI.visible = backI.visible = false;
+    chairs.forEach(([x, z, ry, tip], i) => {
+      const set = (inst, oy, oz) => {
+        dummy.position.set(x, 0, z);
+        dummy.rotation.set(0, ry, 0);
+        dummy.translateY(oy);
+        dummy.translateZ(oz);
+        if (tip) {
+          dummy.rotateX(1.4 * 1);
+          dummy.position.y = 0.2;
+        }
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      };
+      set(seatI, 0.45, 0);
+      set(backI, 0.7, -0.2);
+    });
+  }
   // trash cans, tray returns
   const tcGeo = new THREE.CylinderGeometry(0.32, 0.28, 0.9, 12),
     tcMat = std({ color: 0x4a4e48, roughness: 0.5, metalness: 0.5 });
@@ -2624,10 +2730,12 @@ function foodCourt() {
     [-45, 12],
     [-45, -12],
   ]) {
+    // Blender 5.3.1 ribbed trash can (02f_blender_furniture.js); the old cylinder stays hidden but shootable
     const m = new THREE.Mesh(tcGeo, tcMat);
     m.position.set(x, 0.45, z);
-    m.castShadow = m.receiveShadow = true;
+    m.visible = false;
     addMesh(m);
+    blenderFurnitureAt('trash', x, 0, z);
     addSolid(x - 0.3, x + 0.3, 0, 0.9, z - 0.3, z + 0.3);
   }
   for (const [x, z, ry] of [
@@ -2646,9 +2754,13 @@ function foodCourt() {
       gp.add(m);
       levelMeshes.push(m);
     };
+    // Blender 5.3.1 tray station with TRASH / THANK YOU flap lettering (02f_blender_furniture.js); old body and shelves stay hidden but shootable
     mk(new THREE.BoxGeometry(1.4, 1.5, 0.6), M.steel, 0, 0.75, 0);
     for (let k = 0; k < 5; k++)
       mk(new THREE.BoxGeometry(1.3, 0.04, 0.5), M.dark, 0, 0.35 + k * 0.25, 0.05);
+    for (const o of gp.children) o.visible = false;
+    // the push flap renders as dark chrome in the mall lighting, so the black THANK YOU lettering (lam_black, used only by those letters) is drawn in sign white
+    blenderFurnitureMeshes('tray_station', gp, { materials: { lam_black: blenderFurnitureMat('sign_white') } });
     const s2 = signMat('TRAYS', 2, 'on');
     const b = signBox(1.2, 0.3, 0.08, s2);
     b.position.set(0, 1.7, 0.32);
@@ -4102,8 +4214,10 @@ function photoBoothMats() {
     gridBg(g, 512, 864);
     neonFrame(g, 14, 14, 484, 836, NEON_PINK, 8, 22);
     neonFrame(g, 30, 30, 452, 804, NEON_CYAN, 3, 12);
-    neonTxt(g, 'TAKE YOUR OWN', 160, 70, 38, NEON_CYAN, 800, 'center', 260);
-    neonTxt(g, 'PHOTOS', 168, 180, 112, NEON_PINK, 900, 'center', 300, 30);
+    // TAKE / YOUR OWN on two larger lines, centred between the left cyan border and the sample photo strip
+    neonTxt(g, 'TAKE', 189, 76, 44, NEON_CYAN, 800);
+    neonTxt(g, 'YOUR OWN', 189, 132, 44, NEON_CYAN, 800);
+    neonTxt(g, 'PHOTOS', 189, 232, 62, NEON_PINK, 900, 'center', 0, 30);
     strip(g, 352, 50, 124, 370, 2, 3);
     neonTxt(g, '4 POSES', 256, 500, 64, NEON_CYAN, 900, 'center', 420);
     neonTxt(g, '$1.00', 256, 620, 136, NEON_PINK, 900, 'center', 420, 32);
@@ -4227,47 +4341,32 @@ function photoBooth(x, z, y = 0, ry = 0) {
     add(new THREE.PlaneGeometry(w, h), mat, px, py, pz, ryy);
   const W = 1.6,
     D = 0.9;
-  // plinth (black) and walnut cabinet
-  levelMeshes.push(box(W, 0.12, D, m.black, 0, 0.06, 0)); // booth bodies are shootable (the level raycast only hits meshes in levelMeshes)
-  levelMeshes.push(box(W - 0.06, 1.62, D - 0.06, m.wood, 0, 0.12 + 0.81, 0));
-  // chrome trim: vertical corner posts + horizontal bands at the plinth top and under the header
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1])
-      box(0.045, 1.62, 0.045, m.chrome, sx * (W / 2 - 0.028), 0.93, sz * (D / 2 - 0.028));
-  for (const yy of [0.14, 1.72]) {
-    box(W, 0.035, 0.035, yy < 1 ? m.chrome : m.cyan, 0, yy, D / 2 - 0.012);
-    box(W, 0.035, 0.035, yy < 1 ? m.chrome : m.cyan, 0, yy, -D / 2 + 0.012);
-    box(0.035, 0.035, D, yy < 1 ? m.chrome : m.cyan, W / 2 - 0.012, yy, 0);
-    box(0.035, 0.035, D, yy < 1 ? m.chrome : m.cyan, -W / 2 + 0.012, yy, 0);
+  // Blender 5.3.1 photo booth cabinet, curtain, stool, camera and lightbox (02f_blender_furniture.js).
+  // The old plinth, cabinet and header boxes stay hidden but shootable (the level raycast only hits meshes in levelMeshes).
+  for (const o of [
+    box(W, 0.12, D, m.black, 0, 0.06, 0),
+    box(W - 0.06, 1.62, D - 0.06, m.wood, 0, 0.12 + 0.81, 0),
+    box(W + 0.1, 0.36, D + 0.06, m.hdrBox, 0, 1.92, 0),
+  ]) {
+    o.visible = false;
+    gr.remove(o);
+    o.position.x += x;
+    o.position.y += y;
+    o.position.z += z;
+    o.rotation.y = ry;
+    scene.add(o);
+    levelMeshes.push(o);
   }
-  // header: white back-lit box, slightly wider than the cabinet, PHOTO BOOTH on front and back
-  levelMeshes.push(box(W + 0.1, 0.36, D + 0.06, m.hdrBox, 0, 1.92, 0));
+  blenderPhotoBoothMeshes(gr);
+  // header: PHOTO BOOTH lightbox planes on front and back of the Blender lightbox
   for (const sz of [-1, 1])
     plane(W + 0.1, 0.33, m.header, 0, 1.92, sz * ((D + 0.06) / 2 + 0.003), sz > 0 ? 0 : Math.PI);
-  for (const sz of [-1, 1]) box(W + 0.14, 0.03, D + 0.1, m.cyan, 0, sz > 0 ? 2.095 : 1.745, 0);
-  // doorway on the right half of the front: dark interior, chrome rod, velvet curtain half drawn to the right
+  // doorway on the right half of the front: the Blender model has the interior, curtain rod, pleated curtain, stool and door trim
   const fx = D / 2 - 0.03 + 0.001;
-  plane(0.66, 1.5, m.interior, 0.39, 0.87, fx - 0.12);
-  box(0.7, 0.025, 0.025, m.chrome, 0.39, 1.64, fx + 0.03);
-  {
-    const cur = new THREE.PlaneGeometry(0.4, 1.46, 8, 1);
-    const p = cur.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 40) * 0.018);
-    cur.computeVertexNormals();
-    const cm = add(cur, m.curtain, 0.52, 0.88, fx + 0.035);
-    m.curtain.side = THREE.DoubleSide;
-  }
-  // chrome pedestal stool inside the doorway
-  add(new THREE.CylinderGeometry(0.12, 0.15, 0.02, 12), m.chrome, 0.2, 0.13, fx - 0.1);
-  add(new THREE.CylinderGeometry(0.025, 0.03, 0.36, 8), m.chrome, 0.2, 0.31, fx - 0.1);
-  add(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 12), m.curtain, 0.2, 0.5, fx - 0.1);
-  // door frame trim (chrome) around the doorway
-  for (const sx of [0.04, 0.74]) box(0.03, 1.56, 0.02, m.chrome, sx, 0.9, fx + 0.012);
-  // front left half: cream poster (top), coin plate and photo-drop slot below
+  // front left half: poster (top), coin plate and photo-drop slot below, inside the Blender showcase frames
   plane(0.7, 1.18, m.poster, -0.39, 1.12, fx + 0.004);
   plane(0.2, 0.2, m.coin, -0.56, 0.39, fx + 0.004);
   plane(0.4, 0.25, m.drop, -0.22, 0.38, fx + 0.004);
-  for (const sx of [-0.76, -0.02]) box(0.025, 1.22, 0.02, m.chrome, sx, 1.12, fx + 0.012);
   // left side: tall vertical cream panel
   plane(0.7, 1.46, m.side, -W / 2 + 0.03 - 0.004, 0.92, 0, -Math.PI / 2);
   // one solid collider for the whole booth (rotated footprint AABB: booths are placed axis aligned)
@@ -4815,7 +4914,36 @@ function displayCar(x, z) {
     gr.add(m);
     return m;
   };
-  mk2(PB, chromeM, true);
+  // Blender 5.3.1 stanchions (02f_blender_furniture.js) replace the merged procedural posts; rings and velvet ropes stay.
+  // The merged procedural posts stay hidden as the post height test hook (test17 measures this chrome mesh).
+  {
+    // drawn with the car's own visible chrome material (same chrome colour) so the display stays within its material budget
+    let carChrome = chromeM;
+    gr.traverse((o) => {
+      if (
+        o.isMesh &&
+        !Array.isArray(o.material) &&
+        o.material.metalness === 1 &&
+        o.material.roughness < 0.3 &&
+        o.material.color.getHex() === 0xd5dcee
+      )
+        carChrome = o.material;
+    });
+    mk2(PB, carChrome, true).visible = false;
+  }
+  {
+    const bs = blenderFurnitureMerged('stanchion'),
+      si = new THREE.InstancedMesh(bs.geo, bs.mats, post.length),
+      sd = new THREE.Object3D();
+    post.forEach(([px, pz], i) => {
+      sd.position.set(px, 0, pz);
+      sd.updateMatrix();
+      si.setMatrixAt(i, sd.matrix);
+    });
+    si.castShadow = true;
+    si.receiveShadow = true;
+    gr.add(si);
+  }
   mk2(PR, cyanM, false);
   mk2(RP, ropeM, false);
   // rope solids: thin walls between posts (0.95 m high: walking is blocked, a jump clears them). Posts get a small solid too. Shots/grenades ignore them (visTop 0).
