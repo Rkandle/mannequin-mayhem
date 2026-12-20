@@ -532,6 +532,7 @@ class Boss extends Mannequin {
     );
     SFX.bossRoar(n);
     bossWarn(n === 2 ? 'WEAK POINTS MOVED: SHOULDERS + ELBOWS' : 'FINAL PHASE: HEAD + CHEST CORE');
+    colossusPhase(n);
   }
   defeat() {
     if (this.state === 'dying') return;
@@ -552,6 +553,7 @@ class Boss extends Mannequin {
     }
     SFX.bossRoar(4);
     G.bossDefeated = true;
+    colossusDefeat();
   }
   shatter() {
     this.dead = true;
@@ -834,6 +836,7 @@ class Boss extends Mannequin {
     this.neon.color
       .setHex(BOSS_PH[this.ph].col)
       .multiplyScalar(2.2 + this.flare * 3 + (this.state === 'dying' ? Math.random() * 3 : 0));
+    if (typeof cxGlow === 'function') cxGlow(this);
     if (this.state === 'march') {
       if (this.scale !== BOSS_TRAILER_S) {
         this.scale = BOSS_TRAILER_S;
@@ -1377,6 +1380,7 @@ function startBoss() {
   if (h) h.classList.remove('show');
   snapshotLevel(true);
   paBoss();
+  colossusStart();
 }
 function bossCine(dt) {
   const C = G.cine;
