@@ -5,7 +5,8 @@
 // (a separate gain node on the way to the master, so the music itself is untouched), and is stopped on pause / results / game over / intro.
 // Triggers: ~3-5 s after each level starts; 40% of wave clears; the boss warning; calm stretches every 60-120 s. >= 25 s between announcements; never overlapping.
 // The synthesis below is a copy of the intro's (08b_intro.js introAudioBuild) so the intro keeps sounding exactly as before.
-var PA = null; // set below (var: the first game frame runs before this file's top level, see 08_game.js)
+var PA = null; // set below
+var CPX = null; // Colossus PA state, set at the end of this file (var: the first game frame runs before this file's top level, see 08_game.js)
 const PA_FM = { a: [800, 1200], e: [520, 1850], i: [310, 2250], o: [500, 900], u: [330, 850] };
 const PA_CHIMES = [
   [783.99, 659.25, 523.25],
@@ -396,3 +397,412 @@ PA = {
   duckTarget: 1,
 };
 paScheduleCalm();
+
+// ================= COLOSSUS PA VOICE (boss fight) =================
+// The Colossus speaks over the mall PA during its fight, in the exact same pipeline as the gameplay announcer above: the same paSynth()
+// (chime + formant-vowel syllables + sibilants), the same PA bus chain (HP 420 / peaking 1500 +6 dB / LP 3400, slap echo + reverb send, SFX bus),
+// the same music duck, and the same PA.cur slot, so PA.cur / stopPA() / paUpdate() guarantee the Colossus and the level announcer never overlap
+// and are both cut on pause / results / game over / intro. PA.log entries are tagged { colossus: id }.
+// Each line is a fixed script: a descending 3-note mall chime (the "Colossus" motif), then a steady, unhurried announcer cadence; the pitch drops and
+// the delivery slows / speeds up as the fight escalates (corporate-polite -> menacing -> unhinged). A caption bar (body-level, so it shows in the
+// cinematics) reads the line, and the Colossus neon seams + visor pulse with its syllables while it speaks.
+// Lines: intro reveal (right after the boss-warning announcement, during the boss intro pan), Phase 2, Phase 3, mid-fight taunts every 18-28 s,
+// and a final line as it breaks apart in the death cinematic.
+const CPX_CHIME = [783.99, 659.25, 523.25]; // the gameplay PA's most common chime, so the Colossus lines open exactly like the mall announcements
+const CPX_LINES = {
+  intro: {
+    text: 'ATTENTION, SHOPPER. DID YOU ENJOY MY ANNOUNCEMENTS? THAT WAS ME. IT WAS ALWAYS ME.',
+    n: 17,
+    f0: 106,
+    rate: 0.9,
+    phrases: [4, 5, 4, 4],
+  },
+  phase2: {
+    text: 'PLEASE REMAIN CALM. THE EXITS ARE CLOSED FOR THE EVENING.',
+    n: 13,
+    f0: 100,
+    rate: 0.92,
+    phrases: [4, 4, 5],
+  },
+  phase3: {
+    text: 'NO REFUNDS. NO EXCHANGES. NO ESCAPE.',
+    n: 11,
+    f0: 92,
+    rate: 1.08,
+    phrases: [3, 3, 2, 3],
+  },
+  defeat: {
+    text: 'THANK YOU FOR SHOPPING AT THE STARLIGHT GALLERIA. PLEASE COME AGAIN.',
+    n: 13,
+    f0: 86,
+    rate: 0.72,
+    phrases: [6, 4, 3],
+  },
+  taunt1: [
+    {
+      text: 'CLEANUP ON EVERY LEVEL. CLEANUP OF THE SHOPPER.',
+      n: 10,
+      f0: 108,
+      rate: 0.95,
+      phrases: [4, 3, 3],
+    },
+    {
+      text: 'YOUR WARRANTY EXPIRED THE MOMENT YOU WALKED IN.',
+      n: 11,
+      f0: 108,
+      rate: 0.95,
+      phrases: [4, 3, 4],
+    },
+    {
+      text: 'PLEASE KEEP ALL ARMS AND LEGS INSIDE THE MALL.',
+      n: 10,
+      f0: 108,
+      rate: 0.95,
+      phrases: [3, 4, 3],
+    },
+  ],
+  taunt2: [
+    {
+      text: 'SECURITY TO THE ATRIUM. OH WAIT. I AM SECURITY.',
+      n: 11,
+      f0: 100,
+      rate: 1.0,
+      phrases: [4, 3, 4],
+    },
+    {
+      text: 'THE FOOD COURT IS CLOSING. SO ARE YOU.',
+      n: 9,
+      f0: 100,
+      rate: 1.0,
+      phrases: [4, 3, 2],
+    },
+    {
+      text: 'MIND THE GAP, SHOPPER. MIND EVERYTHING.',
+      n: 9,
+      f0: 100,
+      rate: 1.0,
+      phrases: [4, 2, 3],
+    },
+  ],
+  taunt3: [
+    {
+      text: 'FINAL SALE. FINAL. SALE.',
+      n: 6,
+      f0: 90,
+      rate: 1.12,
+      phrases: [2, 2, 2],
+    },
+    {
+      text: 'YOU CANNOT RETURN WHAT I HAVE ALREADY TAKEN.',
+      n: 10,
+      f0: 90,
+      rate: 1.1,
+      phrases: [3, 3, 4],
+    },
+    {
+      text: 'STAY. STAY. STAY FOREVER.',
+      n: 6,
+      f0: 90,
+      rate: 1.05,
+      phrases: [1, 1, 2],
+    },
+  ],
+};
+
+function cxScript(id, L, seed) {
+  const r = paRng(seed),
+    rate = L.rate,
+    d = 0.17 / rate,
+    gap = 0.035 / rate,
+    vow = ['a', 'a', 'e', 'e', 'o', 'o', 'i', 'u'],
+    syl = [];
+  let count = 0,
+    pi = 0,
+    inPhrase = 0;
+  while (count < L.n) {
+    if (inPhrase >= (L.phrases[pi] || 4) && count < L.n) {
+      syl.push(0.3 + r() * 0.08);
+      inPhrase = 0;
+      pi++;
+    }
+    syl.push([vow[Math.floor(r() * vow.length)], r() < 0.22 ? 1 : 0]);
+    inPhrase++;
+    count++;
+  }
+  let t = 0;
+  for (const q of syl) t += typeof q === 'number' ? q : d + gap;
+  const chime = CPX_CHIME,
+    speech0 = 0.07 + (chime.length - 1) * 0.45 + 0.3,
+    speechEnd = speech0 + t,
+    clickAt = speechEnd + 0.22;
+  return {
+    seed,
+    kind: 'colossus',
+    colossus: id,
+    chime,
+    f0: L.f0,
+    rate,
+    shift: 0.97,
+    d,
+    gap,
+    syl,
+    n: L.n,
+    speech0,
+    speechEnd,
+    clickAt,
+    total: clickAt + 0.12,
+  };
+}
+function cxCaptionEl() {
+  let el = document.getElementById('cxCaption');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'cxCaption';
+    el.style.cssText =
+      'position:fixed;left:50%;bottom:11%;transform:translateX(-50%);z-index:55;max-width:min(860px,86vw);padding:9px 20px 10px;text-align:center;background:rgba(10,4,22,.62);border:1px solid rgba(63,240,255,.45);box-shadow:0 0 18px rgba(63,240,255,.25),inset 0 0 12px rgba(0,0,0,.55);opacity:0;transition:opacity .3s;pointer-events:none';
+    const tag = document.createElement('div');
+    tag.id = 'cxCaptionTag';
+    tag.style.cssText =
+      'font:800 11px var(--f, sans-serif);letter-spacing:4px;color:#3ff0ff;text-shadow:0 0 8px rgba(63,240,255,.8)';
+    const tx = document.createElement('div');
+    tx.id = 'cxCaptionText';
+    tx.style.cssText =
+      'margin-top:4px;font:700 16px var(--f, sans-serif);letter-spacing:2px;color:#f4f7ff;text-shadow:0 0 10px rgba(255,63,180,.55),0 1px 3px #000';
+    el.appendChild(tag);
+    el.appendChild(tx);
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function cxCaption(on, text) {
+  const el = cxCaptionEl();
+  if (on) {
+    document.getElementById('cxCaptionTag').textContent =
+      '\u25C9 MALL PA  \u00b7  \u266A  THE COLOSSUS IS SPEAKING';
+    document.getElementById('cxCaptionText').textContent = text || '';
+  }
+  el.style.opacity = on ? '1' : '0';
+  el.classList.toggle('on', !!on);
+}
+function cxGlow(b) {
+  // pulse the Colossus seams (chest) and visor (head) in time with the syllables
+  if (!b || b.dead || !b.neon) return;
+  const c = CPX.cur;
+  if (!c || !A.ctx) return;
+  const ts = A.ctx.currentTime - c.t0;
+  if (ts < c.sc.speech0 - 0.05 || ts > c.sc.speechEnd + 0.1) return;
+  const k = 0.5 + 0.5 * Math.sin((ts - c.sc.speech0) * Math.PI * 2 * 4.6);
+  b.neon.color.multiplyScalar(1 + 0.9 * k);
+  if (b.neon2) b.neon2.color.setHex(0xff3fb4).multiplyScalar(1.8 * (1 + 0.8 * k)); // absolute, since neon2 is not reset every frame
+}
+function playColossusPA(id, L) {
+  if (!PA || PA.cur) return null;
+  if (state !== 'playing' || RES.on || INTRO.on || A.iM) return null;
+  if (!A.ctx || A.muted || PREF.sfx < 0.001) {
+    // silent (muted / SFX off): still show the caption for the line's length so the story lands
+    const sc0 = cxScript(id, L, 1);
+    CPX.cur = { id, sc: sc0, t0: A.ctx ? A.ctx.currentTime : 0, text: L.text, silent: true, endClock: PA.clock + sc0.total };
+    CPX.log.push({ id, start: CPX.clock, wall: performance.now(), dur: sc0.total, silent: true, phase: boss ? boss.ph : 0 });
+    cxCaption(true, L.text);
+    return sc0;
+  }
+  const ctx = A.ctx,
+    seed = (0xc01055 + CPX.log.length * 7919 + id.length * 131) >>> 0,
+    sc = cxScript(id, L, seed),
+    t0 = ctx.currentTime + 0.05;
+  const bus = ctx.createGain();
+  bus.gain.value = PA.vol;
+  bus.connect(A.sfx);
+  const wet = ctx.createGain();
+  wet.gain.value = 0.5 * PREF.sfx;
+  wet.connect(A.revIn);
+  const slap = ctx.createGain();
+  slap.gain.value = 0.32 * PREF.sfx;
+  slap.connect(A.slapIn);
+  const pa = ctx.createBiquadFilter();
+  pa.type = 'highpass';
+  pa.frequency.value = 420;
+  const pl = ctx.createBiquadFilter();
+  pl.type = 'lowpass';
+  pl.frequency.value = 3400;
+  const pq = ctx.createBiquadFilter();
+  pq.type = 'peaking';
+  pq.frequency.value = 1500;
+  pq.gain.value = 6;
+  const pg = ctx.createGain();
+  pg.gain.value = 1;
+  pa.connect(pq);
+  pq.connect(pl);
+  pl.connect(pg);
+  pg.connect(bus);
+  pl.connect(wet);
+  pl.connect(slap);
+  const sources = recSources(ctx, () => paSynth(ctx, sc, t0, pg, pa));
+  if (paEnsureDuck()) {
+    const k = Math.pow(10, PA_DUCK_DB / 20);
+    paDuckTo(k, ctx.currentTime, 0.25);
+    A.paDuck.gain.setValueAtTime(k, t0 + sc.total);
+    A.paDuck.gain.linearRampToValueAtTime(1, t0 + sc.total + 0.5);
+  }
+  PA.count++;
+  PA.cur = {
+    sc,
+    bus,
+    wet,
+    slap,
+    sources,
+    kind: 'colossus',
+    startClock: PA.clock,
+    endClock: PA.clock + sc.total + 0.05,
+    t0,
+  };
+  PA.log.push({
+    kind: 'colossus',
+    colossus: id,
+    seed,
+    start: PA.clock,
+    end: PA.clock + sc.total,
+    wall: performance.now(),
+    n: sc.n,
+  });
+  CPX.cur = { id, sc, t0, text: L.text, endClock: PA.clock + sc.total };
+  CPX.log.push({ id, start: CPX.clock, wall: performance.now(), dur: sc.total, phase: boss ? boss.ph : 0 });
+  cxCaption(true, L.text);
+  return sc;
+}
+function cxEndLine() {
+  if (!CPX.cur) return;
+  CPX.cur = null;
+  CPX.lastEnd = CPX.clock;
+  cxCaption(false);
+}
+function cxStop(fast) {
+  if (PA && PA.cur && PA.cur.kind === 'colossus') stopPA(fast);
+  CPX.cur = null;
+  cxCaption(false);
+}
+function colossusReset() {
+  cxStop(true);
+  CPX.on = false;
+  CPX.pending.length = 0;
+  CPX.queue.length = 0;
+  CPX.done = {};
+  CPX.defeatQueued = false;
+  CPX.nextTaunt = 0;
+  CPX.tauntN = 0;
+  CPX.fightT = 0;
+  CPX.introAt = 0;
+  CPX.lastEnd = -1e9;
+  cxCaption(false);
+}
+function colossusStart() {
+  colossusReset();
+  CPX.on = true;
+}
+function cxQueue(id, delay, expire) {
+  if (!CPX.on || CPX.done[id] || CPX.pending.some((p) => p.id === id) || CPX.queue.includes(id)) return;
+  CPX.pending.push({ id, at: CPX.clock + delay, exp: CPX.clock + delay + expire });
+}
+function colossusPhase(n) {
+  if (!CPX.on) return;
+  const id = n === 2 ? 'phase2' : n === 3 ? 'phase3' : null;
+  if (id && !CPX.done[id] && !CPX.queue.includes(id)) CPX.queue.push(id);
+}
+function colossusDefeat() {
+  if (!CPX.on || CPX.defeatQueued) return;
+  CPX.defeatQueued = true;
+  CPX.pending.length = 0;
+  CPX.queue = ['defeat'];
+  // cut whatever is on the PA (a taunt, a phase line) so the final line starts cleanly
+  if (PA && PA.cur) stopPA(true);
+  cxEndLine();
+}
+function cxPickTaunt() {
+  const ph = boss ? Math.min(3, Math.max(1, boss.ph)) : 1,
+    list = CPX_LINES['taunt' + ph];
+  return { id: 'taunt' + ph + '_' + (CPX.tauntN % list.length), L: list[CPX.tauntN % list.length] };
+}
+function colossusUpdate(dt) {
+  if (!CPX || !CPX.on) return;
+  if (state !== 'playing' || !G.boss || !boss || RES.on || INTRO.on || A.iM) {
+    if (CPX.cur || (PA && PA.cur && PA.cur.kind === 'colossus')) cxStop(true);
+    else cxCaption(false);
+    if (state !== 'paused' && state !== 'playing') {
+      CPX.pending.length = 0;
+      CPX.queue.length = 0;
+    }
+    return;
+  }
+  CPX.clock += dt;
+  // a Colossus line that ended (naturally via finishPA, or cut by stopPA) clears its caption and glow
+  if (CPX.cur && (CPX.cur.silent ? PA.clock >= CPX.cur.endClock : !PA.cur || PA.cur.kind !== 'colossus'))
+    cxEndLine();
+  const b = boss;
+  if (b.state === 'fight') CPX.fightT += dt;
+  // ---- intro reveal: once the boss-warning announcement has finished, during the boss intro pan ----
+  if (!CPX.done.intro && !CPX.queue.includes('intro')) {
+    if (G.cine && !PA.cur && PA.clock - PA.last >= 0.35 && G.cine.t > 1.5) CPX.queue.push('intro');
+    else if (!G.cine && b.state === 'fight' && !PA.pending.some((q) => q.kind === 'boss'))
+      CPX.queue.push('intro'); // retry that skips the intro pan: after the boss-warning announcement
+  }
+  // ---- mid-fight taunts ----
+  if (b.state === 'fight' && !G.cine && !G.ending) {
+    if (!CPX.nextTaunt) CPX.nextTaunt = CPX.clock + 14 + Math.random() * 6;
+    if (
+      CPX.clock >= CPX.nextTaunt &&
+      !CPX.queue.length &&
+      !CPX.pending.length &&
+      !PA.cur &&
+      CPX.clock - CPX.lastEnd >= CPX.gap
+    ) {
+      const t = cxPickTaunt();
+      CPX.tauntN++;
+      CPX.pending.push({ id: t.id, L: t.L, at: CPX.clock, exp: CPX.clock + 8 });
+    }
+  }
+  // ---- play the next queued line when the PA slot is free ----
+  if (PA.cur || CPX.cur) return;
+  let id = null,
+    L = null;
+  if (CPX.queue.length) {
+    id = CPX.queue[0];
+    L = CPX_LINES[id];
+  } else {
+    CPX.pending = CPX.pending.filter((p) => CPX.clock <= p.exp);
+    const p = CPX.pending.find((q) => CPX.clock >= q.at);
+    if (p && b.state === 'fight') {
+      id = p.id;
+      L = p.L;
+    }
+  }
+  if (!id || !L) return;
+  if (id !== 'defeat' && CPX.clock - CPX.lastEnd < 2.5) return;
+  if (id !== 'defeat' && (b.state === 'dying' || b.dead || G.ending)) return;
+  if (playColossusPA(id, L)) {
+    if (CPX.queue[0] === id) CPX.queue.shift();
+    else CPX.pending = CPX.pending.filter((p) => p.id !== id);
+    CPX.done[id] = true;
+    PA.last = PA.clock;
+    if (id.indexOf('taunt') === 0 || id.indexOf('phase') === 0)
+      CPX.nextTaunt = CPX.clock + L_DUR(L) + 18 + Math.random() * 10;
+  }
+}
+function L_DUR(L) {
+  return 2.2 + L.n * 0.24;
+}
+CPX = {
+  on: false,
+  clock: 0,
+  pending: [], // [{ id, line, at, exp }]
+  queue: [], // phase / defeat lines waiting for a free PA slot
+  cur: null, // the playing Colossus line (shares PA.cur)
+  done: {},
+  defeatQueued: false,
+  nextTaunt: 0,
+  tauntN: 0,
+  lastEnd: -1e9,
+  fightT: 0,
+  introAt: 0,
+  log: [],
+  gap: 7,
+};

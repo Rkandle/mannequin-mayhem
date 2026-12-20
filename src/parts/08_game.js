@@ -1894,6 +1894,7 @@ function frame() {
 function step(dt, noRender) {
   G.time += dt;
   paUpdate(dt);
+  colossusUpdate(dt);
   updateSpray(dt);
   updateMotes(dt, player.pos);
   updateVolumetrics(dt, G.time);
@@ -2117,6 +2118,13 @@ const debugApi = {
   paWaveCleared,
   paLevelStart,
   paBoss,
+  get CPX() {
+    return CPX;
+  },
+  get CPX_LINES() {
+    return CPX_LINES;
+  },
+  colossusUpdate,
   paQueue,
   navPath,
   blocked,
