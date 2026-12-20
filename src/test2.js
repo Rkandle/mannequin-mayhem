@@ -1247,6 +1247,13 @@ const ok = (c, m) => {
             run(2);
           };
           fresh();
+          // The boss fight no longer refills ammo: the player arrives with whatever was carried through Levels 1-5.
+          // A player who cleared those levels has picked up energy cells along the way, so stock the reserves to
+          // full capacity here to model that realistic pre-boss ammo (magazines start full, as on a fresh start).
+          for (const w of g.WDEF) {
+            w.st.res = w.resMax;
+            w.st.mag = w.mag;
+          }
           g.startBoss();
           const bb = g.boss;
           run(60 * 7.4);
