@@ -757,11 +757,68 @@ class Mannequin {
     }
     return this.pi >= this.path.length - 1 ? tgt : this.path[this.pi];
   }
+  unstick() {
+    if (!blocked(this.pos.x, this.pos.z, this.pos.y, this.pos.y + this.h, this.r)) return false;
+    for (const rad of [0.16, 0.34, 0.58, 0.88, 1.25, 1.7]) {
+      for (let k = 0; k < 12; k++) {
+        const ang = (k / 12) * Math.PI * 2,
+          tx = this.pos.x + Math.cos(ang) * rad,
+          tz = this.pos.z + Math.sin(ang) * rad;
+        if (
+          !blocked(tx, tz, this.pos.y, this.pos.y + this.h, this.r) &&
+          Math.abs(groundAt(tx, tz, this.pos.y, this.r) - this.pos.y) < 0.65
+        ) {
+          this.pos.x = tx;
+          this.pos.z = tz;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
   steer(tx, tz, onFlight) {
     const base = Math.atan2(tx, tz),
       probe = onFlight ? 0.42 : 0.9,
       feetY = onFlight ? this.pos.y + 0.25 : this.pos.y;
-    for (const a of STEER) {
+    // If recovering from a prop/kiosk block, prefer tangent angles on this.side first to prevent oscillation
+    const fwd =
+      this.slideT > 0 && !onFlight
+        ? [0.9, 1.35, 0.45, 0, -0.9, -1.35, -0.45]
+        : [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4];
+    for (const a of fwd) {
+      const ang = base + a * this.side,
+        sx = Math.sin(ang),
+        sz = Math.cos(ang);
+      if (
+        !blocked(
+          this.pos.x + sx * probe,
+          this.pos.z + sz * probe,
+          feetY,
+          this.pos.y + this.h,
+          this.r,
+        )
+      )
+        return [sx, sz];
+    }
+    // Tighter tangent probe for wide flat faces (photo booths, kiosks, planters) before reversing
+    if (!onFlight) {
+      for (const a of [0.9, -0.9, 1.35, -1.35, 1.62, -1.62]) {
+        const ang = base + a * this.side,
+          sx = Math.sin(ang),
+          sz = Math.cos(ang);
+        if (
+          !blocked(
+            this.pos.x + sx * 0.5,
+            this.pos.z + sz * 0.5,
+            feetY,
+            this.pos.y + this.h,
+            this.r,
+          )
+        )
+          return [sx, sz];
+      }
+    }
+    for (const a of [2.0, -2.0, 2.7, -2.7]) {
       const ang = base + a * this.side,
         sx = Math.sin(ang),
         sz = Math.cos(ang);
@@ -796,6 +853,7 @@ class Mannequin {
   }
   // gravity plus collision-resolved movement
   fallAndMove(dt) {
+    this.unstick();
     this.vel.y -= GRAVITY * dt;
     moveEntity(this, dt);
   }
@@ -902,11 +960,14 @@ class Mannequin {
       charging && dist < 3 ? Math.atan2(dx, dz) : Math.atan2(sx, sz),
       dt * (charging ? 9 : 5),
     );
+    if (this.slideT > 0) this.slideT -= dt;
     this.stuckT += dt;
-    if (this.stuckT > 0.85) {
+    if (this.stuckT > 0.75) {
       if (this.pos.distanceTo(this.lastPos) < 0.35 && spd > 0) {
         this.stuckCount = (this.stuckCount || 0) + 1;
+        this.unstick();
         this.side *= -1;
+        this.slideT = 0.8;
         this.navT = 0;
         this.path = null;
         if (c0 && c0.center != null) {

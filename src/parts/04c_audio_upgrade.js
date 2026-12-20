@@ -114,21 +114,39 @@ function initAudio() {
   A.music.gain.value = musicLevel();
   A.music.connect(A.master);
 
-  // Music warmth & bass EQ: rich low-end boost (+6 dB @ 105 Hz) + upper-mid taming (-3 dB @ 4.4 kHz) so music sounds full, never tinny
+  // Procedural-only dark EDM mastering chain (Soundbox DW loops bypass A.musicIn and connect straight to A.music)
   const musLow = ctx.createBiquadFilter();
   musLow.type = 'lowshelf';
-  musLow.frequency.value = 105;
-  musLow.gain.value = 6.0;
+  musLow.frequency.value = 82;
+  musLow.gain.value = 7.0;
   const musMidCut = ctx.createBiquadFilter();
   musMidCut.type = 'peaking';
-  musMidCut.frequency.value = 4400;
+  musMidCut.frequency.value = 3600;
   musMidCut.Q.value = 0.85;
-  musMidCut.gain.value = -3.0;
+  musMidCut.gain.value = -4.2;
+  const musDark = ctx.createBiquadFilter();
+  musDark.type = 'highshelf';
+  musDark.frequency.value = 6800;
+  musDark.gain.value = -3.2;
+  const musComp = ctx.createDynamicsCompressor();
+  musComp.threshold.value = -15;
+  musComp.knee.value = 12;
+  musComp.ratio.value = 3.2;
+  musComp.attack.value = 0.008;
+  musComp.release.value = 0.14;
+  const musSat = ctx.createWaveShaper();
+  musSat.curve = distCurve(1.18);
+  const musMake = ctx.createGain();
+  musMake.gain.value = 1.22;
   A.musicIn = ctx.createGain();
   A.musicIn.gain.value = 1.0;
   A.musicIn.connect(musLow);
   musLow.connect(musMidCut);
-  musMidCut.connect(A.music);
+  musMidCut.connect(musDark);
+  musDark.connect(musComp);
+  musComp.connect(musSat);
+  musSat.connect(musMake);
+  musMake.connect(A.music);
 
   // SFX atrium reverb (lush high-passed indoor mall) + stereo slapback echo
   A.rev = ctx.createConvolver();
@@ -168,27 +186,35 @@ function initAudio() {
   const d = A.noise.getChannelData(0);
   for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
 
-  // Music: lush darksynth hall reverb + iconic 1980s gated snare reverb
+  // Music: cavernous dark stereo hall reverb + dark gated snare hall (rolled-off highs for 3D depth)
   A.mrev = ctx.createConvolver();
-  A.mrev.buffer = makeIR(ctx, 2.6, 2.7, 0.48);
+  A.mrev.buffer = makeIR(ctx, 3.4, 2.35, 0.34);
   const mrhp = ctx.createBiquadFilter();
   mrhp.type = 'highpass';
-  mrhp.frequency.value = 190;
+  mrhp.frequency.value = 170;
+  const mrlp = ctx.createBiquadFilter();
+  mrlp.type = 'lowpass';
+  mrlp.frequency.value = 2600;
   const mrg = ctx.createGain();
-  mrg.gain.value = 0.72;
+  mrg.gain.value = 0.85;
   A.mrev.connect(mrhp);
-  mrhp.connect(mrg);
+  mrhp.connect(mrlp);
+  mrlp.connect(mrg);
   mrg.connect(A.musicIn);
 
   A.gateRev = ctx.createConvolver();
-  A.gateRev.buffer = makeIR(ctx, 0.75, 1.85, 0.78);
+  A.gateRev.buffer = makeIR(ctx, 0.85, 1.65, 0.52);
   const grHp = ctx.createBiquadFilter();
   grHp.type = 'highpass';
-  grHp.frequency.value = 220;
+  grHp.frequency.value = 200;
+  const grLp = ctx.createBiquadFilter();
+  grLp.type = 'lowpass';
+  grLp.frequency.value = 2850;
   A.gate = ctx.createGain();
   A.gate.gain.value = 0.0001;
   A.gateRev.connect(grHp);
-  grHp.connect(A.gate);
+  grHp.connect(grLp);
+  grLp.connect(A.gate);
   A.gate.connect(A.musicIn);
 
   initBlasters();
@@ -1111,40 +1137,40 @@ function makeTrackState(i) {
   st.sc = ctx.createGain();
   st.sc.connect(st.out);
 
-  // Analog bass bus: waveshaper + resonant warmth lowpass + slight low-mid focus
+  // Dark EDM bass bus: warm soft-clip grit + darker resonant lowpass
   st.bass = ctx.createWaveShaper();
-  st.bass.curve = distCurve(tr.dist);
+  st.bass.curve = distCurve(Math.max(tr.dist, 1.85));
   const bl = ctx.createBiquadFilter();
   bl.type = 'lowpass';
-  bl.frequency.value = 2200;
-  bl.Q.value = 0.8;
+  bl.frequency.value = 1350;
+  bl.Q.value = 1.15;
   const bg = ctx.createGain();
-  bg.gain.value = 0.64;
+  bg.gain.value = 0.72;
   st.bass.connect(bl);
   bl.connect(bg);
   bg.connect(st.sc);
 
-  // Lead bus: harmonic saturation + airy high-shelf sheen
+  // Dark lead bus: harmonic saturation + smooth dark top shelf
   st.lead = ctx.createWaveShaper();
-  st.lead.curve = distCurve(tr.lead === 'dist' ? 4.2 : 1.35);
+  st.lead.curve = distCurve(tr.lead === 'dist' ? 4.2 : 1.55);
   const lAir = ctx.createBiquadFilter();
   lAir.type = 'highshelf';
-  lAir.frequency.value = 4500;
-  lAir.gain.value = 0.8;
+  lAir.frequency.value = 4800;
+  lAir.gain.value = -1.2;
   const lg = ctx.createGain();
-  lg.gain.value = tr.lead === 'dist' ? 0.56 : 0.82;
+  lg.gain.value = tr.lead === 'dist' ? 0.56 : 0.8;
   st.lead.connect(lAir);
   lAir.connect(lg);
   lg.connect(st.sc);
 
-  // Punchy drum bus (subtle bus saturation for 80s console glue)
+  // Punchy club drum bus (warm console glue saturation)
   st.dr = ctx.createGain();
   const drSat = ctx.createWaveShaper();
-  drSat.curve = distCurve(1.25);
+  drSat.curve = distCurve(1.32);
   st.dr.connect(drSat);
   drSat.connect(st.out);
 
-  // True stereo ping-pong dotted-8th delay with warm analog tape feedback filtering
+  // Wide dark stereo ping-pong dotted-8th delay
   st.dly = ctx.createGain();
   const dlyL = ctx.createDelay(1);
   const dlyR = ctx.createDelay(1);
@@ -1152,18 +1178,18 @@ function makeTrackState(i) {
   dlyR.delayTime.value = st.s16 * 3;
   const dlp = ctx.createBiquadFilter();
   dlp.type = 'lowpass';
-  dlp.frequency.value = 3200;
+  dlp.frequency.value = 2100;
   const dhp = ctx.createBiquadFilter();
   dhp.type = 'highpass';
-  dhp.frequency.value = 240;
+  dhp.frequency.value = 220;
   const fbL = ctx.createGain();
-  fbL.gain.value = 0.38;
+  fbL.gain.value = 0.44;
   const fbR = ctx.createGain();
-  fbR.gain.value = 0.36;
+  fbR.gain.value = 0.42;
   const wetL = ctx.createGain();
-  wetL.gain.value = 0.42;
+  wetL.gain.value = 0.48;
   const wetR = ctx.createGain();
-  wetR.gain.value = 0.42;
+  wetR.gain.value = 0.48;
 
   st.dly.connect(dlp);
   dlp.connect(dhp);
@@ -1174,22 +1200,22 @@ function makeTrackState(i) {
   fbR.connect(dlyL);
   dlyL.connect(wetL);
   dlyR.connect(wetR);
-  panTo(wetL, -0.75, st.out);
-  panTo(wetR, 0.75, st.out);
+  panTo(wetL, -0.82, st.out);
+  panTo(wetR, 0.82, st.out);
 
-  // Juno-106 style stereo chorus bus for pads & shimmering leads
+  // Wide Juno-106 style stereo chorus bus for deep dark pads
   st.pad = ctx.createGain();
   const chL = ctx.createDelay(0.1);
   const chR = ctx.createDelay(0.1);
-  chL.delayTime.value = 0.011;
-  chR.delayTime.value = 0.017;
+  chL.delayTime.value = 0.012;
+  chR.delayTime.value = 0.019;
   const lfo = ctx.createOscillator();
   lfo.type = 'sine';
-  lfo.frequency.value = 0.48;
+  lfo.frequency.value = 0.42;
   const lfoG1 = ctx.createGain();
-  lfoG1.gain.value = 0.0032;
+  lfoG1.gain.value = 0.0036;
   const lfoG2 = ctx.createGain();
-  lfoG2.gain.value = -0.0032;
+  lfoG2.gain.value = -0.0036;
   lfo.connect(lfoG1);
   lfo.connect(lfoG2);
   lfoG1.connect(chL.delayTime);
@@ -1198,15 +1224,15 @@ function makeTrackState(i) {
   st._lfo = lfo;
 
   const chOutL = ctx.createGain();
-  chOutL.gain.value = 0.65;
+  chOutL.gain.value = 0.76;
   const chOutR = ctx.createGain();
-  chOutR.gain.value = 0.65;
+  chOutR.gain.value = 0.76;
   st.pad.connect(chL);
   st.pad.connect(chR);
   chL.connect(chOutL);
   chR.connect(chOutR);
-  panTo(chOutL, -0.82, st.sc);
-  panTo(chOutR, 0.82, st.sc);
+  panTo(chOutL, -0.88, st.sc);
+  panTo(chOutR, 0.88, st.sc);
 
   st.revS = ctx.createGain();
   st.revS.connect(A.mrev);
@@ -1285,23 +1311,32 @@ function saw(f, t, dur, peak, dest, cut, det = 0, atk = 0.005) {
   if (det) tone('sawtooth', f * Math.pow(2, det / 1200), 0, t, dur, peak * 0.8, dest, atk, cut);
 }
 
-// Punchy Moog/Juno analog filter-envelope bass voice
-function bassNote(f, t, dur, peak, dest, cutPeak, cutBase, det = 10) {
+// Wide dark stereo Reese/Moog filter-envelope mid-bass voice (sub stays mono in schedule)
+function bassNote(f, t, dur, peak, dest, cutPeak, cutBase, det = 14) {
   const ctx = A.ctx;
   const fl = ctx.createBiquadFilter();
   fl.type = 'lowpass';
-  fl.Q.value = 3.2;
-  fl.frequency.setValueAtTime(Math.max(120, cutPeak), t);
-  fl.frequency.exponentialRampToValueAtTime(Math.max(90, cutBase), t + Math.max(0.03, dur * 0.72));
+  fl.Q.value = 3.6;
+  fl.frequency.setValueAtTime(Math.max(110, cutPeak), t);
+  fl.frequency.exponentialRampToValueAtTime(Math.max(85, cutBase), t + Math.max(0.03, dur * 0.74));
   const g = ctx.createGain();
   env(g, t, 0.003, peak, dur);
   fl.connect(g);
   g.connect(dest);
-  for (const c of [-det * 0.5, det * 0.5]) {
+  const voices = [
+    [-det, -0.48, 0.72],
+    [0, 0, 0.9],
+    [det, 0.48, 0.72],
+  ];
+  for (const [c, pan, lv] of voices) {
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(Math.max(20, f * Math.pow(2, c / 1200)), t);
-    o.connect(fl);
+    const vg = ctx.createGain();
+    vg.gain.value = lv * 0.52;
+    o.connect(vg);
+    if (pan) panTo(vg, pan, fl);
+    else vg.connect(fl);
     o.start(t);
     o.stop(t + dur + 0.04);
   }
@@ -1345,43 +1380,45 @@ function lead(st, f, t, d, v) {
     k = st.tr.lead;
   if (k === 'saw3') {
     const dets = [
-      [-15, -0.45],
+      [-18, -0.62],
       [0, 0],
-      [15, 0.45],
+      [18, 0.62],
     ];
     for (const [c, p] of dets)
-      osc('sawtooth', f * Math.pow(2, c / 1200), t, d, v / 1.55, L, 0.007, 3900, 0, p);
-    osc('sawtooth', f * 1.4983, t, d, v * 0.3, st.dly, 0.01, 3000);
+      osc('sawtooth', f * Math.pow(2, c / 1200), t, d, v / 1.5, L, 0.008, 2700, 0, p);
+    osc('sawtooth', f * 0.5, t, d, v * 0.34, L, 0.01, 1300);
+    osc('sawtooth', f * 1.4983, t, d, v * 0.34, st.dly, 0.01, 2100);
   } else if (k === 'pulse') {
-    osc('square', f, t, d, v * 0.78, L, 0.004, 3400, 0, -0.2);
-    osc('square', f * 1.005, t, d, v * 0.55, L, 0.004, 3400, 0, 0.2);
-    osc('square', f * 2, t, d, v * 0.32, L, 0.004, 4400);
-    osc('square', f, t, d, v * 0.4, st.dly, 0.004, 2800);
+    osc('square', f, t, d, v * 0.76, L, 0.005, 2400, 0, -0.35);
+    osc('square', f * 1.006, t, d, v * 0.58, L, 0.005, 2400, 0, 0.35);
+    osc('sawtooth', f * 0.5, t, d, v * 0.34, L, 0.008, 1250);
+    osc('square', f, t, d, v * 0.46, st.dly, 0.005, 2000);
   } else if (k === 'dist') {
-    osc('sawtooth', f, t, d, v * 0.9, L, 0.006, 2800, 0.94, -0.25);
-    osc('sawtooth', f * 1.005, t, d, v * 0.72, L, 0.006, 2800, 0.94, 0.25);
-    osc('sawtooth', f * 0.5, t, d, v * 0.42, L, 0.006, 1900);
+    osc('sawtooth', f, t, d, v * 0.9, L, 0.006, 2200, 0.94, -0.38);
+    osc('sawtooth', f * 1.006, t, d, v * 0.72, L, 0.006, 2200, 0.94, 0.38);
+    osc('sawtooth', f * 0.5, t, d, v * 0.46, L, 0.006, 1450);
   } else if (k === 'bell') {
-    osc('sine', f, t, d * 0.85, v * 1.38, L, 0.002, 0, 0, -0.15);
-    osc('sine', f * 2.004, t, d * 0.55, v * 0.68, L, 0.002, 0, 0, 0.15);
-    osc('triangle', f * 4, t, d * 0.28, v * 0.26, st.dly, 0.002);
-    osc('sawtooth', f * 0.5, t, d, v * 0.36, L, 0.018, 1500);
+    osc('sine', f, t, d * 0.9, v * 1.32, L, 0.003, 0, 0, -0.28);
+    osc('sine', f * 2.005, t, d * 0.58, v * 0.56, L, 0.003, 0, 0, 0.28);
+    osc('triangle', f * 4, t, d * 0.28, v * 0.2, st.dly, 0.003, 2400);
+    osc('sawtooth', f * 0.5, t, d, v * 0.42, L, 0.018, 1200);
   } else {
-    // Supersaw unison spread wide across stereo field
+    // Wide dark supersaw unison spread across 3D stereo field
     const voices = [
-      [-24, -0.65],
-      [-11, -0.32],
+      [-26, -0.74],
+      [-12, -0.38],
       [0, 0],
-      [11, 0.32],
-      [24, 0.65],
+      [12, 0.38],
+      [26, 0.74],
     ];
     for (const [c, p] of voices)
-      osc('sawtooth', f * Math.pow(2, c / 1200), t, d, v / 2.05, L, 0.005, 4400, c === 0 ? 0.97 : 0, p);
-    osc('sawtooth', f * 2, t, d, v * 0.22, st.dly, 0.01, 3200);
+      osc('sawtooth', f * Math.pow(2, c / 1200), t, d, v / 1.98, L, 0.006, 3100, c === 0 ? 0.97 : 0, p);
+    osc('sawtooth', f * 0.5, t, d, v * 0.3, L, 0.01, 1300);
+    osc('sawtooth', f, t, d, v * 0.34, st.dly, 0.01, 2200);
   }
   const r = A.ctx.createGain();
-  r.gain.value = 0.28;
-  osc('sawtooth', f, t, d, v * 0.42, r, 0.01, 2800);
+  r.gain.value = 0.42;
+  osc('sawtooth', f, t, d, v * 0.46, r, 0.012, 1900);
   r.connect(st.revS);
 }
 
@@ -1404,80 +1441,89 @@ function schedule(st, step, t) {
     intro = sec.n === 'intro',
     low = cr > 6 ? 12 : 0;
 
-  // 1) Punchy LinnDrum / darksynth kick + smooth sidechain pump
+  // 1) Pro-EDM club kick (deep sub punch + transient beater) + exponential sidechain pump
   const kick = drop || build || (intro && sec.b >= 2) || (tr.title && !brk);
   if (kick && (s % 4 === 0 || (tr.fills && drop && s === 14))) {
-    tone('sine', 155, 38, t, 0.22, 1.18, dr, 0.0015);
-    tone('triangle', 86, 42, t, 0.11, 0.42, dr, 0.0015, 360);
-    noise(t, 0.011, 0.34, 'highpass', 4200, 0, dr);
-    tone('square', 64, 38, t, 0.055, 0.22, dr, 0.002, 320);
+    tone('sine', 165, 40, t, 0.24, 1.28, dr, 0.0012);
+    tone('sine', 58, 34, t, 0.26, 0.5, dr, 0.003);
+    tone('triangle', 110, 46, t, 0.09, 0.48, dr, 0.0012, 320);
+    noise(t, 0.007, 0.26, 'highpass', 3600, 0, dr);
     const g = sc.gain;
     g.cancelScheduledValues(t);
-    g.setValueAtTime(0.14, t);
-    g.linearRampToValueAtTime(1, t + S * 3.15);
+    g.setValueAtTime(0.09, t);
+    g.setValueAtTime(0.09, t + 0.022);
+    g.exponentialRampToValueAtTime(1, t + S * 2.85);
   }
 
-  // Drop impact crash + deep sub boom
+  // Drop impact dark wash + subterranean boom
   if (s === 0 && sec.b === 0 && drop) {
-    noise(t, 1.9, 0.44, 'highpass', 5200, 2600, dr);
-    noise(t, 1.4, 0.18, 'bandpass', 7800, 3400, st.revS, 0.9);
-    tone('sine', 88, 28, t, 0.95, 0.84, dr);
+    noise(t, 2.0, 0.36, 'bandpass', 4200, 1800, dr, 0.8);
+    noise(t, 1.8, 0.22, 'bandpass', 5400, 2000, st.revS, 0.9);
+    tone('sine', 82, 26, t, 1.05, 0.96, dr);
   }
 
-  // 2) Iconic 1980s Gated-Reverb Snare + grooved stereo hi-hats + Simmons tom fills
+  // 2) Layered Dark EDM Snare/Clap + Gated Dark Hall + Stereo Velocity-Accented Hats
   if (drop || build || (tr.title && !intro)) {
     if (s === 4 || s === 12) {
-      noise(t, 0.22, 0.56, 'bandpass', 1800, 0, dr, 0.85);
-      tone('triangle', 198, 128, t, 0.11, 0.38, dr, 0.0015);
-      noise(t, 0.14, 0.32, 'highpass', 1650, 0, dr);
+      noise(t, 0.21, 0.52, 'bandpass', 1400, 0, dr, 0.9);
+      tone('triangle', 185, 112, t, 0.12, 0.44, dr, 0.0015);
+      // Stereo micro-flammed dark clap layer for pro-EDM width
+      const clapL = A.ctx.createGain(),
+        clapR = A.ctx.createGain();
+      panTo(clapL, -0.35, dr);
+      panTo(clapR, 0.35, dr);
+      noise(t + 0.006, 0.13, 0.24, 'bandpass', 1750, 0, clapL, 1.1);
+      noise(t + 0.011, 0.13, 0.24, 'bandpass', 1650, 0, clapR, 1.1);
       const rs = A.ctx.createGain();
-      rs.gain.value = 0.8;
-      noise(t, 0.16, 0.72, 'bandpass', 1900, 0, rs, 0.8);
+      rs.gain.value = 0.86;
+      noise(t, 0.17, 0.72, 'bandpass', 1500, 0, rs, 0.85);
       rs.connect(st.gateS);
       // Smooth fast-release gate (no digital click)
       A.gate.gain.cancelScheduledValues(t);
       A.gate.gain.setValueAtTime(1, t);
-      A.gate.gain.setValueAtTime(1, t + 0.21);
-      A.gate.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      A.gate.gain.setValueAtTime(1, t + 0.22);
+      A.gate.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
     }
-    // 80s Simmons/Linn tom fill at end of 4-bar drop phrases
+    // Deep Simmons/Linn tom fill at end of 4-bar drop phrases
     if (tr.fills && drop && sec.b % 4 === 3 && s >= 12) {
-      const tomF = [175, 148, 122, 98][s - 12];
+      const tomF = [155, 132, 108, 86][s - 12];
       const tomBus = A.ctx.createGain();
-      panTo(tomBus, -0.55 + (s - 12) * 0.36, dr);
-      tone('triangle', tomF, tomF * 0.52, t, 0.18, 0.45, tomBus, 0.002);
-      noise(t, 0.075, 0.28, 'bandpass', 1900, 0, tomBus, 0.9);
+      panTo(tomBus, -0.58 + (s - 12) * 0.38, dr);
+      tone('triangle', tomF, tomF * 0.48, t, 0.2, 0.48, tomBus, 0.002);
+      noise(t, 0.075, 0.24, 'bandpass', 1500, 0, tomBus, 0.9);
     }
-    // Stereo-panned grooved hi-hats
+    // Stereo-panned velocity-accented dark hi-hats
     if (s % 4 === 2) {
       const hhBus = A.ctx.createGain();
-      panTo(hhBus, 0.28, dr);
-      noise(t, drop ? 0.095 : 0.075, drop ? 0.16 : 0.1, 'highpass', 7600, 0, hhBus);
+      panTo(hhBus, 0.36, dr);
+      noise(t, drop ? 0.095 : 0.075, drop ? 0.14 : 0.09, 'highpass', 6400, 0, hhBus);
     }
     if (drop && s % 2 === 1) {
       const hhBus = A.ctx.createGain();
-      panTo(hhBus, -0.24, dr);
-      noise(t, 0.025, 0.05 + 0.025 * I, 'highpass', 9200, 0, hhBus);
+      panTo(hhBus, -0.32, dr);
+      const vel = s % 4 === 3 ? 1.25 : 0.8;
+      noise(t, 0.026, (0.045 + 0.022 * I) * vel, 'highpass', 8200, 0, hhBus);
     }
   }
 
-  // Build snare roll + rising stereo sweep
+  // Build snare roll + rising dark stereo sweep
   if (build && sec.b === sec.l - 1 && s % 2 === 0)
-    noise(t, 0.1, 0.1 + (s / 16) * 0.38, 'bandpass', 1950, 0, dr, 0.85);
+    noise(t, 0.1, 0.1 + (s / 16) * 0.38, 'bandpass', 1650, 0, dr, 0.85);
   if (build && s === 0)
-    noise(t, S * 16, 0.09 + sec.b * 0.032, 'highpass', 820 + sec.b * 620, 6400, st.revS, 0.75);
+    noise(t, S * 16, 0.09 + sec.b * 0.032, 'highpass', 680 + sec.b * 480, 4800, st.revS, 0.75);
 
-  // 3) Moog/Juno Analog Filter-Envelope Bass + Clean Sub
+  // 3) Deep Clean Mono Sub-Bass + Wide Dark Stereo Reese Mid-Bass
   const bassOn = drop || (build && sec.b >= 2) || (tr.title && !intro);
   if (bassOn) {
     const bp = BASS[tr.bass][s];
     if (bp >= 0) {
       const n = key - 24 + cr - low + bp,
-        cutBase = 480 + I * 680 + (drop ? 540 : 0),
-        cutPeak = cutBase * (2.2 + 0.5 * I);
-      bassNote(mtof(n), t, S * 0.92, 0.33, st.bass, cutPeak, cutBase, 11);
-      tone('sine', mtof(n - 12), 0, t, S * 0.95, 0.3, sc, 0.003, 210);
-      tone('square', mtof(n - 12), 0, t, S * 0.85, 0.11, sc, 0.003, 300);
+        cutBase = 290 + I * 440 + (drop ? 340 : 0),
+        cutPeak = cutBase * (2.3 + 0.55 * I);
+      bassNote(mtof(n), t, S * 0.94, 0.38, st.bass, cutPeak, cutBase, 14);
+      // Clean mono sub-octave sine (40-90 Hz) locked beneath the wide Reese mid-bass
+      tone('sine', mtof(n - 12), 0, t, S * 0.96, 0.42, sc, 0.003, 155);
+      tone('triangle', mtof(n - 12), 0, t, S * 0.88, 0.14, sc, 0.003, 220);
     }
   }
 
@@ -1495,23 +1541,32 @@ function schedule(st, step, t) {
       tone('sine', [145, 122, 102, 84][s - 12], 48, t, 0.22, 0.52, dr, 0.002);
   }
 
-  // 4) Lush Juno-106 Stereo Chorus Pads
-  if (s === 0)
+  // 4) Ominous Sub-Pad Drone + Wide Stereo-Unison Dark Juno Pads (carries seamlessly Title -> Level 1)
+  if (s === 0) {
+    const rootLow = key - 12 + cr - low;
+    osc('sawtooth', mtof(rootLow) * Math.pow(2, -14 / 1200), t, S * 15.8, 0.044, st.pad, 0.5, 520, 0, -0.75);
+    osc('sawtooth', mtof(rootLow) * Math.pow(2, 14 / 1200), t, S * 15.8, 0.044, st.pad, 0.5, 520, 0, 0.75);
+    tone('sine', mtof(rootLow - 12), 0, t, S * 15.6, 0.16, sc, 0.35, 140);
     for (const iv of [0, third, 7, 12]) {
-      const n = key + cr - low + iv;
-      saw(mtof(n), t, S * 15.5, brk ? 0.034 : 0.025, st.pad, 980 + (brk ? 760 : 0), 14, 0.42);
-      tone('sawtooth', mtof(n + 12), 0, t, S * 15, 0.013, st.revS, 0.5, 1650);
+      const n = key + cr - low + iv,
+        padCut = 680 + (brk ? 520 : 0),
+        padV = brk ? 0.032 : 0.023;
+      osc('sawtooth', mtof(n) * Math.pow(2, -16 / 1200), t, S * 15.5, padV, st.pad, 0.45, padCut, 0, -0.72);
+      osc('sawtooth', mtof(n) * Math.pow(2, 16 / 1200), t, S * 15.5, padV, st.pad, 0.45, padCut, 0, 0.72);
+      tone('sawtooth', mtof(n + 12), 0, t, S * 15, 0.014, st.revS, 0.55, 1350);
     }
+  }
 
-  // 5) Crisp Analog 16th Arpeggios into Ping-Pong Stereo Delay
+  // 5) Dark Stereo 16th Arpeggios into Wide Ping-Pong Delay + Hall Wash
   const arpOn = intro || brk || build || (drop && I > 0.1) || tr.title;
   if (arpOn) {
     const tones = [0, third, 7, 12, 12 + third],
       n = key + cr - low + tones[tr.arp[s % 8] % 5] + 12 + (s >= 8 && drop ? 12 : 0),
-      v = drop ? 0.027 : 0.046;
-    const arpPan = s % 2 ? 0.3 : -0.3;
-    osc('square', mtof(n), t, S * 0.68, v, sc, 0.002, 2500 + sec.b * 130, 0, arpPan);
-    tone('square', mtof(n), 0, t, S * 0.68, v * 0.72, st.dly, 0.002, 2300);
+      v = drop ? 0.026 : 0.042;
+    const arpPan = s % 2 ? 0.48 : -0.48;
+    osc('sawtooth', mtof(n), t, S * 0.68, v, sc, 0.003, 1650 + sec.b * 95, 0, arpPan);
+    tone('sawtooth', mtof(n), 0, t, S * 0.68, v * 0.78, st.dly, 0.003, 1550);
+    if (s % 4 === 0) tone('sawtooth', mtof(n), 0, t, S * 0.9, v * 0.45, st.revS, 0.006, 1300);
   }
 
   // 6) Expressive Stereo Unison Synth Leads
