@@ -1404,6 +1404,85 @@ const TREE_R = 0.4,
   TREE_H = 5.0,
   TREE_CANOPY_R = 1.5,
   TREE_CANOPY_Y = 3.8;
+// ---- Blender mall palms: materials + placement of the Blender 5.3.1 palm meshes (see 02c_blender_palms.js) ----
+function palmCanvasTex(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+const PALM_BARK_TEX = palmCanvasTex(128, 256, (g, w, h) => {
+  g.fillStyle = '#8a7358';
+  g.fillRect(0, 0, w, h);
+  // vertical fibres
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 37.3) % w,
+      v = 90 + ((i * 53) % 60);
+    g.fillStyle = 'rgba(' + (v + 30) + ',' + (v + 12) + ',' + (v - 18) + ',0.35)';
+    g.fillRect(x, 0, 1 + (i % 3) * 0.6, h);
+  }
+  // leaf-scar ring bands: darker groove plus a pale lip
+  for (let y = 0; y < h; y += 32) {
+    const grd = g.createLinearGradient(0, y, 0, y + 32);
+    grd.addColorStop(0, 'rgba(40,28,16,0.55)');
+    grd.addColorStop(0.18, 'rgba(60,44,26,0.15)');
+    grd.addColorStop(0.55, 'rgba(255,236,200,0.10)');
+    grd.addColorStop(0.9, 'rgba(70,50,30,0.25)');
+    grd.addColorStop(1, 'rgba(40,28,16,0.55)');
+    g.fillStyle = grd;
+    g.fillRect(0, y, w, 32);
+    g.fillStyle = 'rgba(30,20,10,0.6)';
+    for (let x = 0; x < w; x += 4) g.fillRect(x, y + ((x * 7) % 3) - 1, 3, 2.2);
+    g.fillStyle = 'rgba(225,205,165,0.35)';
+    g.fillRect(0, y + 3, w, 1.4);
+  }
+});
+const PALM_LEAF_TEX = palmCanvasTex(64, 256, (g, w, h) => {
+  // v runs from the leaflet base (bottom) to its tip (top): olive base, rich green middle, yellow-green tips
+  const grd = g.createLinearGradient(0, h, 0, 0);
+  grd.addColorStop(0, '#5f8a36');
+  grd.addColorStop(0.35, '#4f9438');
+  grd.addColorStop(0.75, '#62a840');
+  grd.addColorStop(1, '#8cba52');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, w, h);
+  // fine lengthwise veins
+  for (let x = 0; x < w; x += 5) {
+    g.fillStyle = x % 10 ? 'rgba(20,50,10,0.16)' : 'rgba(220,240,150,0.14)';
+    g.fillRect(x, 0, 1.2, h);
+  }
+});
+M.palmBark = [
+  std({ map: PALM_BARK_TEX, color: 0xffffff, roughness: 0.92 }),
+  std({ map: PALM_BARK_TEX, color: 0xd8c8b4, roughness: 0.95 }),
+  std({ map: PALM_BARK_TEX, color: 0xbfae9c, roughness: 0.9 }),
+];
+M.palmShaft = std({ map: PALM_LEAF_TEX, color: 0x8fae62, roughness: 0.6 });
+M.palmLeaf = [
+  std({ map: PALM_LEAF_TEX, color: 0xffffff, roughness: 0.58, side: THREE.DoubleSide }),
+  std({ map: PALM_LEAF_TEX, color: 0xd6e6b8, roughness: 0.66, side: THREE.DoubleSide }),
+  std({ map: PALM_LEAF_TEX, color: 0xf2f0c8, roughness: 0.52, side: THREE.DoubleSide }),
+];
+// thin leaves: light both faces with the upward leaflet normal, so undersides seen from the floor still catch the ceiling spots
+for (const m of M.palmLeaf) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''),
+    );
+  };
+  m.customProgramCacheKey = () => 'palmLeafTwoSidedUp';
+}
+// per-tree variation from a position hash, never Math.random, so the seeded level layout is unchanged
+function palmHash(x, z, y, k) {
+  const s = Math.sin(x * 127.1 + z * 311.7 + y * 74.7 + k * 19.19) * 43758.5453;
+  return s - Math.floor(s);
+}
 function palmPlanter(x, z, y = 0, forceSeg = 0) {
   boxAt(3, 0.9, 3, M.conc, x, y, z);
   const soil = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.05, 2.7), M.soil);
@@ -1422,39 +1501,35 @@ function palmPlanter(x, z, y = 0, forceSeg = 0) {
     z + TREE_CANOPY_R,
   );
   TREES.push([x, z, y]);
-  let px = x,
-    py = y + 0.9,
-    pz = z;
-  const lean = rand(-0.15, 0.15);
-  for (let i = 0; i < nSeg; i++) {
-    const seg = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16 - i * 0.012, 0.19 - i * 0.012, 0.6, 8),
-      M.trunk,
-    );
-    px += lean * 0.25;
-    seg.position.set(px, py + 0.3, pz);
-    seg.rotation.z = -lean;
-    seg.castShadow = true;
-    addMesh(seg);
-    py += 0.58;
+  const lean = rand(-0.15, 0.15); // kept so the seeded level RNG sequence is unchanged
+  // Blender palm: curved ringed trunk + crownshaft chosen by palm height class, plus a shared pinnate crown
+  const hk = (k) => palmHash(x, z, y, k),
+    tall = y < 1 && !forceSeg,
+    trunkName = tall ? ['tall_a', 'tall_b', 'tall_c'][Math.floor(hk(2) * 3) % 3] : nSeg <= 4 ? 'short' : 'mid',
+    crownName = ['a', 'b', 'c'][Math.floor(hk(3) * 3) % 3],
+    crownScale = (tall ? 0.92 : nSeg <= 4 ? 0.8 : 0.78) * (0.95 + 0.1 * hk(4)),
+    yaw = hk(5) * Math.PI * 2 + (lean < 0 ? 0.3 : 0),
+    base = y + 0.88;
+  const barkMesh = new THREE.Mesh(blenderPalmGeo('bark', trunkName), M.palmBark[Math.floor(hk(6) * 3) % 3]),
+    shaftMesh = new THREE.Mesh(blenderPalmGeo('shaft', trunkName), M.palmShaft),
+    crownMesh = new THREE.Mesh(blenderPalmGeo('crown', crownName), M.palmLeaf[Math.floor(hk(7) * 3) % 3]);
+  for (const m of [barkMesh, shaftMesh]) {
+    m.position.set(x, base, z);
+    m.rotation.y = yaw;
   }
-  for (let i = 0; i < 8; i++) {
-    const leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 2.4), M.leaf);
-    const g = new THREE.Group();
-    g.position.set(px, py, pz);
-    g.rotation.y = (i / 8) * Math.PI * 2;
-    scene.add(g);
-    leaf.position.set(0, 0, 1.0);
-    leaf.rotation.x = -Math.PI / 2 + 0.7;
-    leaf.castShadow = true;
-    g.add(leaf);
-    levelMeshes.push(leaf);
+  const at = BLENDER_PALM_DATA.variants[trunkName].crownAt,
+    cy = Math.cos(yaw),
+    sy = Math.sin(yaw);
+  crownMesh.position.set(x + at[0] * cy + at[2] * sy, base + at[1], z - at[0] * sy + at[2] * cy);
+  crownMesh.rotation.y = yaw + hk(8) * Math.PI * 2;
+  crownMesh.scale.setScalar(crownScale);
+  for (const m of [barkMesh, shaftMesh, crownMesh]) {
+    m.castShadow = true;
+    m.receiveShadow = true;
+    addMesh(m);
   }
   {
-    const top = new THREE.Box3();
-    scene.updateMatrixWorld(true);
-    for (let i = scene.children.length - 8; i < scene.children.length; i++)
-      top.expandByObject(scene.children[i]);
+    const top = new THREE.Box3().setFromObject(crownMesh);
     TREE_TOPS.push([x, z, y, top.max.y, top.min.x, top.max.x, top.min.z, top.max.z]);
   } // world-space frond extents for the overhead-clearance audit
 }
