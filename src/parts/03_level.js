@@ -1340,6 +1340,7 @@ function buildLevel() {
   // photo booths: busy open spots - ground spine east concourse (-16, 0), level 2 north balcony (55, 26), level 3 south balcony (-88, -26). Front faces +z / -z / +z.
   for (const [bx, bz, by, bry] of PHOTO_BOOTH_SPOTS) photoBooth(bx, bz, by, bry);
   displayCar(-20, -20); // roped-off display car: open ground-floor concourse at the mouth of the south wing (busiest open spot clear of everything else)
+  installBlenderDisplayCar(); // Blender 5.3.1 spoiler-free atrium sports car on its plinth (02d_blender_props.js)
   // ---- spawn / display / pickup candidate tables (validated against the collision grid in finishLevel) ----
   for (let x = -100; x <= 140; x += 8)
     for (const s of [1, -1]) {
@@ -2719,6 +2720,7 @@ function foodCourt() {
   cb.position.set(0, 3.0, 4.5);
   carousel.add(cb);
   tagSign(cb, 'STARLIGHT CAROUSEL', 'sign');
+  installBlenderCarousel(carousel, platform); // Blender 5.3.1 Starlight Carousel (02d_blender_props.js)
   // hanging signs over the seating (cables to the skylight beams)
   const hs = signMat('FOOD COURT', 3, 'on');
   for (const X of [64, 118]) {
