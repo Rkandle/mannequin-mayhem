@@ -4206,8 +4206,8 @@ const WDEF = [
     reload: 0.5,
     shell: true,
     pellets: 9,
-    dmg: 10, // 9 pellets x 10 = 90 at close range = 3x the Photon Rifle's 30
-    hdmg: 21, // same headshot ratio as before (about 2.1x body)
+    dmg: 120 / 9, // 9 pellets x 13.33 = 120 at close range = 4x the Photon Rifle's 30
+    hdmg: (120 / 9) * 2.1, // same headshot ratio as before (about 2.1x body)
     spHip: 0.055,
     spAds: 0.04,
     bloomAdd: 0,

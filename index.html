@@ -19355,8 +19355,8 @@ const WDEF = [
     reload: 0.5,
     shell: true,
     pellets: 9,
-    dmg: 10, // 9 pellets x 10 = 90 at close range = 3x the Photon Rifle's 30
-    hdmg: 21, // same headshot ratio as before (about 2.1x body)
+    dmg: 120 / 9, // 9 pellets x 13.33 = 120 at close range = 4x the Photon Rifle's 30
+    hdmg: (120 / 9) * 2.1, // same headshot ratio as before (about 2.1x body)
     spHip: 0.055,
     spAds: 0.04,
     bloomAdd: 0,
@@ -19712,9 +19712,9 @@ function muzzleWorld(out) {
   camera.updateMatrixWorld();
   return camera.localToWorld(out);
 }
-// Scatter Laser pellet falloff: full damage out to 7 m, smooth (smoothstep) taper from 7 m to 28 m, then a 20% floor beyond 28 m.
+// Scatter Laser pellet falloff: full damage out to 6 m, smooth (smoothstep) taper from 6 m to 28 m, then a 20% floor beyond 28 m.
 function shotgunFalloff(d) {
-  const near = 7,
+  const near = 6,
     far = 28,
     floor = 0.2;
   if (d <= near) return 1;
