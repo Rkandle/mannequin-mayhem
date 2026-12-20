@@ -1361,12 +1361,9 @@ function startBoss() {
   for (let k = 0; k < 20 && blocked(sx, sz, 0, 1.8, 0.45); k++) sz += k % 2 ? -k * 0.5 : k * 0.5;
   player.pos.set(sx, 0, sz);
   player.vel.set(0, 0, 0);
-  player.health = 100;
+  // No refill here: the player enters the Colossus fight with the health and ammo carried over from level 5.
+  // snapshotLevel(true) below records those carried-in values, so a boss retry restores them too.
   player.onGround = true;
-  for (const w of WDEF) {
-    w.st.res = w.resMax;
-    w.st.mag = w.mag;
-  }
   playTrack(6, 1.0);
   A.intensity = 1;
   hud.banner.style.opacity = '0';
@@ -1474,30 +1471,78 @@ function updateBossFight(dt) {
 }
 // Ending cinematic. Starts the moment the Colossus is beaten: the camera frames it as it cracks apart (dying, 2.4 s),
 // it shatters into neon shards (no gore), two more shard bursts ring out, then the victory banners. Skippable like the intro.
+// Where the Colossus actually stands (it walks around the Food Court during the fight), not its spawn point.
+function endingFocus() {
+  const b = typeof boss !== 'undefined' ? boss : null;
+  if (b && b.pos) return { x: b.pos.x, y: b.pos.y, z: b.pos.z, h: b.h || 5 };
+  return { x: BOSS.X, y: 0, z: BOSS.Z, h: 5 };
+}
+// true when nothing of the level lies between the camera point and the Colossus torso
+function endingClearLOS(cx, cy, cz, f) {
+  const tx = f.x,
+    ty = f.y + f.h * 0.55,
+    tz = f.z;
+  const dx = tx - cx,
+    dy = ty - cy,
+    dz = tz - cz,
+    L = Math.hypot(dx, dy, dz);
+  if (L < 0.5) return false;
+  // the camera point itself must be in open space
+  if (blocked(cx, cz, cy - 0.4, cy + 0.4, 0.45)) return false;
+  if (typeof raycaster === 'undefined') return true;
+  raycaster.set(new V3(cx, cy, cz), new V3(dx / L, dy / L, dz / L));
+  raycaster.far = Math.max(0.1, L - 1.2); // ignore hits on the Colossus itself
+  return raycaster.intersectObjects(levelMeshes, false).length === 0;
+}
+// Pick a vantage 10-14 m from the Colossus, 2.5-3.5 m above its feet, with a clear view of its torso.
+// Prefers the side the player was watching from, then sweeps around it.
+function pickEndingView(f) {
+  const base = Math.atan2(player.pos.x - f.x, player.pos.z - f.z);
+  let best = null;
+  for (const R of [12, 13.5, 10.5, 15, 9, 17]) {
+    for (let k = 0; k < 24; k++) {
+      const off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12),
+        a = base + off;
+      for (const hgt of [3.0, 3.5, 2.5, 4.2]) {
+        const cx = f.x + Math.sin(a) * R,
+          cy = f.y + hgt,
+          cz = f.z + Math.cos(a) * R;
+        if (endingClearLOS(cx, cy, cz, f)) return { a, R, hgt };
+        if (!best) best = { a, R, hgt };
+      }
+    }
+  }
+  return best;
+}
 function bossEnding(dt) {
   const E = G.ending;
   E.t += dt;
   const t = E.t,
-    bh = typeof boss !== 'undefined' && boss && boss.h ? boss.h : 9;
-  const a = 1.25 + t * 0.12,
-    R =
-      t < 2.6
-        ? 17 + t * 1.0
-        : Math.min(
-            24,
-            19.6 + (t - 2.6) * 1.2,
-          ) /* east side of the atrium: the carousel (x 96) never blocks the view */,
+    f = endingFocus(),
+    bh = f.h;
+  if (!E.view) {
+    E.view = pickEndingView(f);
+    E.focus = f;
+  }
+  const a = E.view.a + t * 0.06,
+    R = Math.min(16, E.view.R + t * 0.25),
     shake = t > 2.3 && t < 3.4 ? (3.4 - t) * 0.35 : 0;
+  let cx = f.x + Math.sin(a) * R,
+    cy = f.y + E.view.hgt + t * 0.12,
+    cz = f.z + Math.cos(a) * R;
+  // if the slow orbit drifts behind something, hold the last clear vantage
+  if (endingClearLOS(cx, cy, cz, f)) E.lastCam = [cx, cy, cz];
+  else if (E.lastCam) [cx, cy, cz] = E.lastCam;
   camera.position.set(
-    BOSS.X + Math.sin(a) * R + (Math.random() - 0.5) * shake,
-    3 + t * 0.4 + (Math.random() - 0.5) * shake,
-    BOSS.Z + Math.cos(a) * R * 0.75,
+    cx + (Math.random() - 0.5) * shake,
+    cy + (Math.random() - 0.5) * shake,
+    cz + (Math.random() - 0.5) * shake,
   );
-  camera.lookAt(BOSS.X, Math.max(2, bh * 0.45 - t * 0.12), BOSS.Z);
+  camera.lookAt(f.x, f.y + Math.max(1.6, bh * 0.55 - t * 0.08), f.z);
   drawWeapon = false;
   $('hud').classList.add('cine');
   endSkipShow(t >= END_SKIP_AT);
-  const c = new V3(BOSS.X, 0, BOSS.Z);
+  const c = new V3(f.x, f.y, f.z);
   for (const [k, at, y, n] of [
     ['s1', 2.9, 0.55, 26],
     ['s2', 3.45, 0.3, 34],

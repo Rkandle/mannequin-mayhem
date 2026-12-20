@@ -416,12 +416,15 @@ function flight(kind, xa, xb, fa, fb, zc, D, label, axis) {
     }
     // solid balustrade on both sides (ramp-shaped, 1.1 m above the tread) so nobody walks or falls off the side
     for (const zz of [z0 - 0.1, z0 + D])
-      S(x0, x1, Math.min(b0, b1), yhi + 1.1, zz, zz + 0.1, {
+      // collision rises 3.6 m above the tread (like the railings) so a jump can never land on top of the balustrade;
+      // the visible glass rail stays 1.1 m, and projectiles only collide with that visible height
+      S(x0, x1, Math.min(b0, b1), yhi + 3.6, zz, zz + 0.1, {
         x0: xa,
         x1: xb,
-        y0: ylo + 1.1,
-        y1: yhi + 1.1,
+        y0: ylo + 3.6,
+        y1: yhi + 3.6,
       });
+      solids[solids.length - 1].balus = { x0: xa, x1: xb, y0: ylo + 1.1, y1: yhi + 1.1 };
   } else {
     // stairs: 16 risers of 0.35 m
     const N = 16,
@@ -469,12 +472,15 @@ function flight(kind, xa, xb, fa, fb, zc, D, label, axis) {
       g2.add(hd);
     }
     for (const zz of [z0 - 0.1, z0 + D])
-      addSolid(x0, x1, fa === 0 ? 0 : ylo - 0.6, yhi + 1.1, zz, zz + 0.1, {
+      // collision rises 3.6 m above the tread (like the railings) so a jump can never land on top of the side wall;
+      // the visible glass rail stays 1.1 m, and projectiles only collide with that visible height
+      addSolid(x0, x1, fa === 0 ? 0 : ylo - 0.6, yhi + 3.6, zz, zz + 0.1, {
         x0: xa,
         x1: xb,
-        y0: ylo + 1.1,
-        y1: yhi + 1.1,
+        y0: ylo + 3.6,
+        y1: yhi + 3.6,
       });
+      solids[solids.length - 1].balus = { x0: xa, x1: xb, y0: ylo + 1.1, y1: yhi + 1.1 };
   }
   if (AZ)
     CONNS.push({
@@ -2982,6 +2988,12 @@ function pointInSolid(x, y, z) {
   return null;
 }
 // projectile (grenade) solidity: like pointInSolid, but railing colliders only count up to their VISIBLE top (a grenade that clears the visible rail is over it)
+// visible top of an escalator/stair side balustrade (its collision is taller so nobody can jump onto it)
+function balusTop(s, x, z) {
+  const R = s.balus,
+    u = s.ramp && s.ramp.axis === 'z' ? z : x;
+  return R.y0 + clamp((u - R.x0) / (R.x1 - R.x0), 0, 1) * (R.y1 - R.y0);
+}
 function pointInSolidProj(x, y, z) {
   const n = gather(x, z, 0.05);
   for (let i = 0; i < n; i++) {
@@ -2992,7 +3004,7 @@ function pointInSolidProj(x, y, z) {
       z > s.minZ &&
       z < s.maxZ &&
       y > s.minY &&
-      y < (s.visTop != null ? s.visTop : topAt(s, x, 0, z))
+      y < (s.visTop != null ? s.visTop : s.balus ? balusTop(s, x, z) : topAt(s, x, 0, z))
     )
       return s;
   }
@@ -3013,7 +3025,35 @@ function segmentSolidProj(a, b) {
 }
 const _segP = new V3(),
   _segP2 = new V3();
+// Player push-out fallback: if the player ever ends up overlapping a solid (both axes would be locked by moveEntity),
+// move to the nearest free spot, preferring one at a similar floor height.
+function unstickPlayer(e) {
+  if (!blocked(e.pos.x, e.pos.z, e.pos.y + 0.02, e.pos.y + e.h, e.r)) return false;
+  let alt = null;
+  for (const rad of [0.1, 0.2, 0.32, 0.46, 0.62, 0.8, 1.0, 1.25, 1.55, 1.9, 2.3]) {
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI * 2,
+        tx = e.pos.x + Math.cos(ang) * rad,
+        tz = e.pos.z + Math.sin(ang) * rad;
+      if (blocked(tx, tz, e.pos.y + 0.02, e.pos.y + e.h, e.r)) continue;
+      const gy = groundAt(tx, tz, e.pos.y, e.r);
+      if (Math.abs(gy - e.pos.y) < 0.65) {
+        e.pos.x = tx;
+        e.pos.z = tz;
+        return true;
+      }
+      if (!alt) alt = [tx, tz];
+    }
+  }
+  if (alt) {
+    e.pos.x = alt[0];
+    e.pos.z = alt[1];
+    return true;
+  }
+  return false;
+}
 function moveEntity(e, dt) {
+  if (e === player) unstickPlayer(e);
   const p = e.pos;
   const nx = p.x + e.vel.x * dt;
   if (!blocked(nx, p.z, p.y, p.y + e.h, e.r)) p.x = nx;

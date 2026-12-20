@@ -4121,12 +4121,15 @@ function flight(kind, xa, xb, fa, fb, zc, D, label, axis) {
     }
     // solid balustrade on both sides (ramp-shaped, 1.1 m above the tread) so nobody walks or falls off the side
     for (const zz of [z0 - 0.1, z0 + D])
-      S(x0, x1, Math.min(b0, b1), yhi + 1.1, zz, zz + 0.1, {
+      // collision rises 3.6 m above the tread (like the railings) so a jump can never land on top of the balustrade;
+      // the visible glass rail stays 1.1 m, and projectiles only collide with that visible height
+      S(x0, x1, Math.min(b0, b1), yhi + 3.6, zz, zz + 0.1, {
         x0: xa,
         x1: xb,
-        y0: ylo + 1.1,
-        y1: yhi + 1.1,
+        y0: ylo + 3.6,
+        y1: yhi + 3.6,
       });
+      solids[solids.length - 1].balus = { x0: xa, x1: xb, y0: ylo + 1.1, y1: yhi + 1.1 };
   } else {
     // stairs: 16 risers of 0.35 m
     const N = 16,
@@ -4174,12 +4177,15 @@ function flight(kind, xa, xb, fa, fb, zc, D, label, axis) {
       g2.add(hd);
     }
     for (const zz of [z0 - 0.1, z0 + D])
-      addSolid(x0, x1, fa === 0 ? 0 : ylo - 0.6, yhi + 1.1, zz, zz + 0.1, {
+      // collision rises 3.6 m above the tread (like the railings) so a jump can never land on top of the side wall;
+      // the visible glass rail stays 1.1 m, and projectiles only collide with that visible height
+      addSolid(x0, x1, fa === 0 ? 0 : ylo - 0.6, yhi + 3.6, zz, zz + 0.1, {
         x0: xa,
         x1: xb,
-        y0: ylo + 1.1,
-        y1: yhi + 1.1,
+        y0: ylo + 3.6,
+        y1: yhi + 3.6,
       });
+      solids[solids.length - 1].balus = { x0: xa, x1: xb, y0: ylo + 1.1, y1: yhi + 1.1 };
   }
   if (AZ)
     CONNS.push({
@@ -6687,6 +6693,12 @@ function pointInSolid(x, y, z) {
   return null;
 }
 // projectile (grenade) solidity: like pointInSolid, but railing colliders only count up to their VISIBLE top (a grenade that clears the visible rail is over it)
+// visible top of an escalator/stair side balustrade (its collision is taller so nobody can jump onto it)
+function balusTop(s, x, z) {
+  const R = s.balus,
+    u = s.ramp && s.ramp.axis === 'z' ? z : x;
+  return R.y0 + clamp((u - R.x0) / (R.x1 - R.x0), 0, 1) * (R.y1 - R.y0);
+}
 function pointInSolidProj(x, y, z) {
   const n = gather(x, z, 0.05);
   for (let i = 0; i < n; i++) {
@@ -6697,7 +6709,7 @@ function pointInSolidProj(x, y, z) {
       z > s.minZ &&
       z < s.maxZ &&
       y > s.minY &&
-      y < (s.visTop != null ? s.visTop : topAt(s, x, 0, z))
+      y < (s.visTop != null ? s.visTop : s.balus ? balusTop(s, x, z) : topAt(s, x, 0, z))
     )
       return s;
   }
@@ -6718,7 +6730,35 @@ function segmentSolidProj(a, b) {
 }
 const _segP = new V3(),
   _segP2 = new V3();
+// Player push-out fallback: if the player ever ends up overlapping a solid (both axes would be locked by moveEntity),
+// move to the nearest free spot, preferring one at a similar floor height.
+function unstickPlayer(e) {
+  if (!blocked(e.pos.x, e.pos.z, e.pos.y + 0.02, e.pos.y + e.h, e.r)) return false;
+  let alt = null;
+  for (const rad of [0.1, 0.2, 0.32, 0.46, 0.62, 0.8, 1.0, 1.25, 1.55, 1.9, 2.3]) {
+    for (let k = 0; k < 16; k++) {
+      const ang = (k / 16) * Math.PI * 2,
+        tx = e.pos.x + Math.cos(ang) * rad,
+        tz = e.pos.z + Math.sin(ang) * rad;
+      if (blocked(tx, tz, e.pos.y + 0.02, e.pos.y + e.h, e.r)) continue;
+      const gy = groundAt(tx, tz, e.pos.y, e.r);
+      if (Math.abs(gy - e.pos.y) < 0.65) {
+        e.pos.x = tx;
+        e.pos.z = tz;
+        return true;
+      }
+      if (!alt) alt = [tx, tz];
+    }
+  }
+  if (alt) {
+    e.pos.x = alt[0];
+    e.pos.z = alt[1];
+    return true;
+  }
+  return false;
+}
 function moveEntity(e, dt) {
+  if (e === player) unstickPlayer(e);
   const p = e.pos;
   const nx = p.x + e.vel.x * dt;
   if (!blocked(nx, p.z, p.y, p.y + e.h, e.r)) p.x = nx;
@@ -11158,8 +11198,34 @@ function playTrack(i, fade = 2.5) {
   A.cur = st;
 }
 
+// Resume watchdog: while playing, if the music bus (or the active soundtrack voice) is left below its level
+// after a pause / context suspend and nothing is deliberately ducking it, bring it back.
+let audioWatchLowT = 0;
+function audioResumeWatchdog() {
+  if (!A.ctx || !A.music || state !== 'playing' || A.ctx.state !== 'running') {
+    audioWatchLowT = 0;
+    return;
+  }
+  const L = musicLevel();
+  let low = A.music.gain.value < L * 0.9;
+  if (DW.active && DW.current && !DW.current.endAt && DW.current.gain.gain.value < 0.9 &&
+      !DW.voices.some((o) => o !== DW.current && !o.endAt)) low = true;
+  if (!DW.active && A.cur && !A.cur.endAt && A.old.length === 0 && A.cur.out.gain.value < 0.9) low = true;
+  if (A.paDuck && !(typeof PA !== 'undefined' && PA.cur) && A.paDuck.gain.value < 0.9) low = true;
+  if (!low) {
+    audioWatchLowT = 0;
+    return;
+  }
+  audioWatchLowT += 0.04;
+  if (audioWatchLowT < 0.25) return; // let intentional short fades finish first
+  audioWatchLowT = 0;
+  ensureAudioRunning(true);
+}
 function musicTick() {
   if (!A.ctx) return;
+  try {
+    audioResumeWatchdog();
+  } catch (e) {}
   try {
     dwSync();
     dwClean();
@@ -14825,12 +14891,9 @@ function startBoss() {
   for (let k = 0; k < 20 && blocked(sx, sz, 0, 1.8, 0.45); k++) sz += k % 2 ? -k * 0.5 : k * 0.5;
   player.pos.set(sx, 0, sz);
   player.vel.set(0, 0, 0);
-  player.health = 100;
+  // No refill here: the player enters the Colossus fight with the health and ammo carried over from level 5.
+  // snapshotLevel(true) below records those carried-in values, so a boss retry restores them too.
   player.onGround = true;
-  for (const w of WDEF) {
-    w.st.res = w.resMax;
-    w.st.mag = w.mag;
-  }
   playTrack(6, 1.0);
   A.intensity = 1;
   hud.banner.style.opacity = '0';
@@ -14938,30 +15001,78 @@ function updateBossFight(dt) {
 }
 // Ending cinematic. Starts the moment the Colossus is beaten: the camera frames it as it cracks apart (dying, 2.4 s),
 // it shatters into neon shards (no gore), two more shard bursts ring out, then the victory banners. Skippable like the intro.
+// Where the Colossus actually stands (it walks around the Food Court during the fight), not its spawn point.
+function endingFocus() {
+  const b = typeof boss !== 'undefined' ? boss : null;
+  if (b && b.pos) return { x: b.pos.x, y: b.pos.y, z: b.pos.z, h: b.h || 5 };
+  return { x: BOSS.X, y: 0, z: BOSS.Z, h: 5 };
+}
+// true when nothing of the level lies between the camera point and the Colossus torso
+function endingClearLOS(cx, cy, cz, f) {
+  const tx = f.x,
+    ty = f.y + f.h * 0.55,
+    tz = f.z;
+  const dx = tx - cx,
+    dy = ty - cy,
+    dz = tz - cz,
+    L = Math.hypot(dx, dy, dz);
+  if (L < 0.5) return false;
+  // the camera point itself must be in open space
+  if (blocked(cx, cz, cy - 0.4, cy + 0.4, 0.45)) return false;
+  if (typeof raycaster === 'undefined') return true;
+  raycaster.set(new V3(cx, cy, cz), new V3(dx / L, dy / L, dz / L));
+  raycaster.far = Math.max(0.1, L - 1.2); // ignore hits on the Colossus itself
+  return raycaster.intersectObjects(levelMeshes, false).length === 0;
+}
+// Pick a vantage 10-14 m from the Colossus, 2.5-3.5 m above its feet, with a clear view of its torso.
+// Prefers the side the player was watching from, then sweeps around it.
+function pickEndingView(f) {
+  const base = Math.atan2(player.pos.x - f.x, player.pos.z - f.z);
+  let best = null;
+  for (const R of [12, 13.5, 10.5, 15, 9, 17]) {
+    for (let k = 0; k < 24; k++) {
+      const off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (Math.PI / 12),
+        a = base + off;
+      for (const hgt of [3.0, 3.5, 2.5, 4.2]) {
+        const cx = f.x + Math.sin(a) * R,
+          cy = f.y + hgt,
+          cz = f.z + Math.cos(a) * R;
+        if (endingClearLOS(cx, cy, cz, f)) return { a, R, hgt };
+        if (!best) best = { a, R, hgt };
+      }
+    }
+  }
+  return best;
+}
 function bossEnding(dt) {
   const E = G.ending;
   E.t += dt;
   const t = E.t,
-    bh = typeof boss !== 'undefined' && boss && boss.h ? boss.h : 9;
-  const a = 1.25 + t * 0.12,
-    R =
-      t < 2.6
-        ? 17 + t * 1.0
-        : Math.min(
-            24,
-            19.6 + (t - 2.6) * 1.2,
-          ) /* east side of the atrium: the carousel (x 96) never blocks the view */,
+    f = endingFocus(),
+    bh = f.h;
+  if (!E.view) {
+    E.view = pickEndingView(f);
+    E.focus = f;
+  }
+  const a = E.view.a + t * 0.06,
+    R = Math.min(16, E.view.R + t * 0.25),
     shake = t > 2.3 && t < 3.4 ? (3.4 - t) * 0.35 : 0;
+  let cx = f.x + Math.sin(a) * R,
+    cy = f.y + E.view.hgt + t * 0.12,
+    cz = f.z + Math.cos(a) * R;
+  // if the slow orbit drifts behind something, hold the last clear vantage
+  if (endingClearLOS(cx, cy, cz, f)) E.lastCam = [cx, cy, cz];
+  else if (E.lastCam) [cx, cy, cz] = E.lastCam;
   camera.position.set(
-    BOSS.X + Math.sin(a) * R + (Math.random() - 0.5) * shake,
-    3 + t * 0.4 + (Math.random() - 0.5) * shake,
-    BOSS.Z + Math.cos(a) * R * 0.75,
+    cx + (Math.random() - 0.5) * shake,
+    cy + (Math.random() - 0.5) * shake,
+    cz + (Math.random() - 0.5) * shake,
   );
-  camera.lookAt(BOSS.X, Math.max(2, bh * 0.45 - t * 0.12), BOSS.Z);
+  camera.lookAt(f.x, f.y + Math.max(1.6, bh * 0.55 - t * 0.08), f.z);
   drawWeapon = false;
   $('hud').classList.add('cine');
   endSkipShow(t >= END_SKIP_AT);
-  const c = new V3(BOSS.X, 0, BOSS.Z);
+  const c = new V3(f.x, f.y, f.z);
   for (const [k, at, y, n] of [
     ['s1', 2.9, 0.55, 26],
     ['s2', 3.45, 0.3, 34],
@@ -20847,7 +20958,8 @@ function restartLevel(noLock) {
   state = 'playing';
   showScreen(null);
   if (s.boss) {
-    // startBoss takes a fresh snapshot of full health / full ammo (what the fight started with) and rebuilds the colossus at full HP with clear wave flags
+    // restoreSnap already restored the health / ammo the player carried into the boss fight, and startBoss keeps them;
+    // startBoss then rebuilds the colossus at full HP with clear wave flags and re-snapshots those carried-in values
     startBoss();
     if (noLock) {
       G.cine = null;
@@ -20935,6 +21047,16 @@ function resumeGame(noLock) {
     if (typeof musicTick === 'function') musicTick();
   }
   if (!noLock) lockPointer();
+  // Pointer lock is requested asynchronously; browsers (Firefox in particular) may finish or refuse it later.
+  // Re-assert the playing music level shortly after resuming so a late lock change can never leave it dipped.
+  if (typeof ensureAudioRunning === 'function') {
+    setTimeout(() => {
+      if (state === 'playing') ensureAudioRunning(true);
+    }, 120);
+    setTimeout(() => {
+      if (state === 'playing') ensureAudioRunning(true);
+    }, 450);
+  }
 }
 function setOverText(win) {
   $('overEyebrow').textContent = win ? 'Closing time \u00b7 12:00 AM' : 'Store closing';

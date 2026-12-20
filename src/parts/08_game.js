@@ -1271,7 +1271,8 @@ function restartLevel(noLock) {
   state = 'playing';
   showScreen(null);
   if (s.boss) {
-    // startBoss takes a fresh snapshot of full health / full ammo (what the fight started with) and rebuilds the colossus at full HP with clear wave flags
+    // restoreSnap already restored the health / ammo the player carried into the boss fight, and startBoss keeps them;
+    // startBoss then rebuilds the colossus at full HP with clear wave flags and re-snapshots those carried-in values
     startBoss();
     if (noLock) {
       G.cine = null;
@@ -1359,6 +1360,16 @@ function resumeGame(noLock) {
     if (typeof musicTick === 'function') musicTick();
   }
   if (!noLock) lockPointer();
+  // Pointer lock is requested asynchronously; browsers (Firefox in particular) may finish or refuse it later.
+  // Re-assert the playing music level shortly after resuming so a late lock change can never leave it dipped.
+  if (typeof ensureAudioRunning === 'function') {
+    setTimeout(() => {
+      if (state === 'playing') ensureAudioRunning(true);
+    }, 120);
+    setTimeout(() => {
+      if (state === 'playing') ensureAudioRunning(true);
+    }, 450);
+  }
 }
 function setOverText(win) {
   $('overEyebrow').textContent = win ? 'Closing time \u00b7 12:00 AM' : 'Store closing';

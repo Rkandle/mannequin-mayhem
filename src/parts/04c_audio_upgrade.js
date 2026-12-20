@@ -1262,8 +1262,34 @@ function playTrack(i, fade = 2.5) {
   A.cur = st;
 }
 
+// Resume watchdog: while playing, if the music bus (or the active soundtrack voice) is left below its level
+// after a pause / context suspend and nothing is deliberately ducking it, bring it back.
+let audioWatchLowT = 0;
+function audioResumeWatchdog() {
+  if (!A.ctx || !A.music || state !== 'playing' || A.ctx.state !== 'running') {
+    audioWatchLowT = 0;
+    return;
+  }
+  const L = musicLevel();
+  let low = A.music.gain.value < L * 0.9;
+  if (DW.active && DW.current && !DW.current.endAt && DW.current.gain.gain.value < 0.9 &&
+      !DW.voices.some((o) => o !== DW.current && !o.endAt)) low = true;
+  if (!DW.active && A.cur && !A.cur.endAt && A.old.length === 0 && A.cur.out.gain.value < 0.9) low = true;
+  if (A.paDuck && !(typeof PA !== 'undefined' && PA.cur) && A.paDuck.gain.value < 0.9) low = true;
+  if (!low) {
+    audioWatchLowT = 0;
+    return;
+  }
+  audioWatchLowT += 0.04;
+  if (audioWatchLowT < 0.25) return; // let intentional short fades finish first
+  audioWatchLowT = 0;
+  ensureAudioRunning(true);
+}
 function musicTick() {
   if (!A.ctx) return;
+  try {
+    audioResumeWatchdog();
+  } catch (e) {}
   try {
     dwSync();
     dwClean();
