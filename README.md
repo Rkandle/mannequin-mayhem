@@ -147,7 +147,7 @@ Game source lives in `src/parts/`. The build script concatenates those parts, em
 
 ## Credit
 
-Designed and directed by Robert Kandle. Built with Grok.
+Designed and directed by Robert Kandle. Built with Grok Bot.
 
 ## License
 
