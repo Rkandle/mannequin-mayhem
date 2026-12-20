@@ -4931,7 +4931,17 @@ function buildVolumetrics() {
     if (!f.lit || i % 2) return;
     const fl = f.floor,
       yBot = fl + 0.05;
-    addCone(f.x, f.y - 0.1, f.z, yBot, 0.35, 1.9, f.y > 12 ? white : warm);
+    // the atrium ceiling fixture just behind the Starlight Carousel: stop its cone just above the canopy
+    // so the beam lands on the roof instead of shining through the open carousel
+    const overCarousel =
+      fl === 0 && f.z < 0 && Math.hypot(f.x - CAR_X, f.z) < CAR_R + 6 && Math.hypot(f.x - CAR_X, f.z) > CAR_R;
+    if (overCarousel) {
+      const top = f.y - 0.1,
+        cut = 7.9,
+        t = (top - cut) / (top - yBot),
+        rCut = 0.35 + (1.9 - 0.35) * t;
+      addCone(f.x, top, f.z, cut, 0.35, rCut, f.y > 12 ? white : warm);
+    } else addCone(f.x, f.y - 0.1, f.z, yBot, 0.35, 1.9, f.y > 12 ? white : warm);
   });
   // neon: balcony edge tubes and shop signs spill coloured light downwards
   const neonCols = typeof NEON_COLS !== 'undefined' ? NEON_COLS : [0xff3fb4, 0x3ff0ff];

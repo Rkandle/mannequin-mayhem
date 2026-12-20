@@ -76,7 +76,15 @@ function blenderPropMat(name) {
     m.emissiveIntensity = Math.min(2.6, s.es || 2.0);
     m.toneMapped = false;
   }
-  if (name === 'car_steel' || name === 'car_glass' || name === 'chrome' || name === 'car_turbine') {
+  if (name === 'lamp_white') {
+    // display car headlights switched off: unlit reflective glass lenses, no emissive glow
+    m.color = new THREE.Color(0x9fb4c4);
+    m.roughness = 0.08;
+    m.metalness = 0.9;
+    m.emissive = new THREE.Color(0x000000);
+    m.emissiveIntensity = 0;
+  }
+  if (name === 'lamp_white' || name === 'car_steel' || name === 'car_glass' || name === 'chrome' || name === 'car_turbine') {
     m.userData.carEnv = true;
     if (typeof CAR_ENV_MATS !== 'undefined') CAR_ENV_MATS.push(m);
     if (typeof LIVED !== 'undefined' && LIVED.env) m.envMap = LIVED.env;
