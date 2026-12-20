@@ -1,5 +1,7 @@
 # Mannequin Mayhem: Neon Edition
 
+[![Tests](https://github.com/Rkandle/mannequin-mayhem/actions/workflows/test.yml/badge.svg)](https://github.com/Rkandle/mannequin-mayhem/actions/workflows/test.yml)
+
 A browser FPS set in a 1980s neon mall, where the display mannequins have powered up after closing time.
 
 **[Play in your browser](https://rkandle.github.io/mannequin-mayhem/)**: one offline HTML file, no install.
