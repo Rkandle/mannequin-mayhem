@@ -136,9 +136,9 @@ function muzzleWorld(out) {
   camera.updateMatrixWorld();
   return camera.localToWorld(out);
 }
-// Scatter Laser pellet falloff: full damage out to 7 m, smooth (smoothstep) taper from 7 m to 28 m, then a 20% floor beyond 28 m.
+// Scatter Laser pellet falloff: full damage out to 6 m, smooth (smoothstep) taper from 6 m to 28 m, then a 20% floor beyond 28 m.
 function shotgunFalloff(d) {
-  const near = 7,
+  const near = 6,
     far = 28,
     floor = 0.2;
   if (d <= near) return 1;
