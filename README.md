@@ -20,7 +20,7 @@ A browser FPS set in a 1980s neon mall, where the display mannequins have powere
 
 An independent project exploring the capabilities of generative AI in software development, interactive entertainment and rapid product prototyping.
 
-I directed the project from initial concept through final polish, using Grok as an AI development collaborator. The project combines cinematic environmental design, creative direction, game mechanics, procedural content generation and automated software testing, together with custom 3D assets modeled in Blender and custom soundtrack loops produced in Soundbox.
+I directed the project from initial concept through final polish, using Grok Bot as an AI development collaborator. The project combines cinematic environmental design, creative direction, game mechanics, procedural content generation and automated software testing, together with custom 3D assets modeled in Blender and custom soundtrack loops produced in Soundbox.
 
 ## AI-Assisted Development Methodology
 
