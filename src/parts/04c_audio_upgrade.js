@@ -1238,6 +1238,71 @@ function makeTrackState(i) {
   st.revS.connect(A.mrev);
   st.gateS = ctx.createGain();
   st.gateS.connect(A.gateRev);
+  // Title screen track (index 7) only: emotional, cinematic sound design layer. Notes, chords, melody,
+  // rhythm and tempo are unchanged; only timbre, dynamics and stereo space are shaped. Every other
+  // track state leaves with the original buses untouched.
+  if (i === 7) {
+    // Warm, silky title hall: a second convolution send with rolled-off highs and a long, soft tail
+    const tHall = ctx.createConvolver();
+    tHall.buffer = makeIR(ctx, 4.2, 2.1, 0.3);
+    const thHp = ctx.createBiquadFilter();
+    thHp.type = 'highpass';
+    thHp.frequency.value = 160;
+    const thLp = ctx.createBiquadFilter();
+    thLp.type = 'lowpass';
+    thLp.frequency.value = 2400;
+    thLp.Q.value = 0.5;
+    const thG = ctx.createGain();
+    thG.gain.value = 0.95;
+    tHall.connect(thHp);
+    thHp.connect(thLp);
+    thLp.connect(thG);
+    thG.connect(st.out);
+    st.tHall = ctx.createGain();
+    st.tHall.connect(tHall);
+    // Shared slow analog drift / delayed vibrato LFOs (pitch, in cents) for pads and lead
+    const mkLfo = (hz, cents) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.value = hz;
+      const g = ctx.createGain();
+      g.gain.value = cents;
+      o.connect(g);
+      o.start(ctx.currentTime);
+      return g;
+    };
+    st.tDrift = mkLfo(0.23, 7); // slow pad drift
+    st.tVib = mkLfo(5.1, 11); // gentle lead vibrato
+    st._titleLfos = true;
+    // Wider, slower chorus on the pad bus for the title only
+    if (st._lfo) st._lfo.frequency.value = 0.31;
+    chL.delayTime.value = 0.014;
+    chR.delayTime.value = 0.023;
+    lfoG1.gain.value = 0.0046;
+    lfoG2.gain.value = -0.0046;
+    chOutL.gain.value = 0.84;
+    chOutR.gain.value = 0.84;
+    // Warmer, longer stereo echo tail on the delay sends
+    dlp.frequency.value = 1700;
+    fbL.gain.value = 0.5;
+    fbR.gain.value = 0.48;
+    wetL.gain.value = 0.56;
+    wetR.gain.value = 0.56;
+    // Softer, more intimate percussion
+    st.drSoft = ctx.createGain();
+    st.drSoft.gain.value = 0.72;
+    drSat.disconnect(st.out);
+    drSat.connect(st.drSoft);
+    const drLp = ctx.createBiquadFilter();
+    drLp.type = 'lowpass';
+    drLp.frequency.value = 7200;
+    st.drSoft.connect(drLp);
+    drLp.connect(st.out);
+    // Warm round low end on the title bass bus
+    bl.frequency.value = 980;
+    // Title lead is warmer and a touch softer
+    lg.gain.value = 0.74;
+  }
   return st;
 }
 
@@ -1422,6 +1487,96 @@ function lead(st, f, t, d, v) {
   r.connect(st.revS);
 }
 
+// ---------- Title screen (track 7) expressive voices: same notes, more emotional sound ----------
+// One sustained pad voice with a slow breathing attack, a long release tail, a gentle filter swell over the
+// chord, and the shared slow pitch drift.
+function titlePadVoice(st, type, f, t, dur, peak, dest, atk, cut, pan) {
+  const ctx = A.ctx,
+    o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(Math.max(20, f), t);
+  if (st.tDrift) st.tDrift.connect(o.detune);
+  const fl = ctx.createBiquadFilter();
+  fl.type = 'lowpass';
+  fl.Q.value = 1.1;
+  fl.frequency.setValueAtTime(Math.max(120, cut * 0.55), t);
+  fl.frequency.exponentialRampToValueAtTime(Math.max(140, cut * 1.25), t + Math.max(0.4, dur * 0.45));
+  fl.frequency.exponentialRampToValueAtTime(Math.max(120, cut * 0.8), t + dur + 0.6);
+  const g = ctx.createGain(),
+    pk = Math.max(peak, 0.0002),
+    rel = 1.1;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(pk, t + atk);
+  g.gain.setValueAtTime(pk, t + Math.max(atk, dur * 0.8));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel);
+  o.connect(fl);
+  fl.connect(g);
+  if (pan) panTo(g, pan, dest);
+  else g.connect(dest);
+  o.start(t);
+  o.stop(t + dur + rel + 0.05);
+}
+// Singing lead voice for the title: soft warm attack, delayed vibrato that blooms on held notes,
+// a longer, gentler release.
+function titleLeadVoice(st, type, f, t, dur, peak, dest, atk, cut, pan, vib) {
+  const ctx = A.ctx,
+    o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(Math.max(20, f), t);
+  let vg = null;
+  if (vib && st.tVib) {
+    vg = ctx.createGain();
+    vg.gain.setValueAtTime(0, t);
+    vg.gain.linearRampToValueAtTime(0, t + 0.16);
+    vg.gain.linearRampToValueAtTime(dur > 0.45 ? 1 : 0.35, t + Math.min(0.55, Math.max(0.25, dur)));
+    st.tVib.connect(vg);
+    vg.connect(o.detune);
+  }
+  const g = ctx.createGain(),
+    pk = Math.max(peak, 0.0002),
+    rel = 0.32;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(pk, t + atk);
+  g.gain.setValueAtTime(pk, t + Math.max(atk, dur * 0.7));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel);
+  let n = o;
+  if (cut) {
+    const fl = ctx.createBiquadFilter();
+    fl.type = 'lowpass';
+    fl.Q.value = 0.9;
+    fl.frequency.setValueAtTime(Math.max(200, cut * 0.8), t);
+    fl.frequency.exponentialRampToValueAtTime(Math.max(200, cut), t + Math.min(0.3, dur * 0.5));
+    o.connect(fl);
+    n = fl;
+  }
+  n.connect(g);
+  if (pan) panTo(g, pan, dest);
+  else g.connect(dest);
+  o.start(t);
+  o.stop(t + dur + rel + 0.05);
+}
+// Title bell lead: same partials as the 'bell' lead, re-voiced warmer, with vibrato, a soft octave-up
+// shimmer tucked into the stereo field, and silky hall + echo sends.
+function titleLead(st, f, t, d, v) {
+  const L = st.lead;
+  titleLeadVoice(st, 'sine', f, t, d * 0.95, v * 1.3, L, 0.018, 0, -0.22, true);
+  titleLeadVoice(st, 'sine', f * 2.005, t, d * 0.6, v * 0.46, L, 0.02, 0, 0.22, true);
+  titleLeadVoice(st, 'triangle', f, t, d, v * 0.3, L, 0.03, 1800, 0, true);
+  titleLeadVoice(st, 'sawtooth', f * 0.5, t, d, v * 0.34, L, 0.05, 1050, 0, true);
+  // ethereal octave-up shimmer, very soft and wide
+  titleLeadVoice(st, 'sine', f * 2, t + 0.02, d * 1.05, v * 0.16, st.tHall || st.revS, 0.08, 0, -0.6, true);
+  titleLeadVoice(st, 'sine', f * 4.003, t + 0.03, d * 0.5, v * 0.05, st.tHall || st.revS, 0.09, 0, 0.6, false);
+  tone('sine', f, 0, t, d * 0.8, v * 0.5, st.dly, 0.02, 1700);
+  const r = ctx_gain(0.55);
+  titleLeadVoice(st, 'sine', f, t, d, v * 0.5, r, 0.02, 0, 0, false);
+  r.connect(st.tHall || st.revS);
+}
+function ctx_gain(v) {
+  const g = A.ctx.createGain();
+  g.gain.value = v;
+  return g;
+}
+
 function schedule(st, step, t) {
   const tr = st.tr,
     S = st.s16,
@@ -1444,15 +1599,26 @@ function schedule(st, step, t) {
   // 1) Pro-EDM club kick (deep sub punch + transient beater) + exponential sidechain pump
   const kick = drop || build || (intro && sec.b >= 2) || (tr.title && !brk);
   if (kick && (s % 4 === 0 || (tr.fills && drop && s === 14))) {
-    tone('sine', 165, 40, t, 0.24, 1.28, dr, 0.0012);
-    tone('sine', 58, 34, t, 0.26, 0.5, dr, 0.003);
-    tone('triangle', 110, 46, t, 0.09, 0.48, dr, 0.0012, 320);
-    noise(t, 0.007, 0.26, 'highpass', 3600, 0, dr);
+    if (st.i !== 7) {
+      tone('sine', 165, 40, t, 0.24, 1.28, dr, 0.0012);
+      tone('sine', 58, 34, t, 0.26, 0.5, dr, 0.003);
+      tone('triangle', 110, 46, t, 0.09, 0.48, dr, 0.0012, 320);
+      noise(t, 0.007, 0.26, 'highpass', 3600, 0, dr);
+    }
+    if (st.i === 7) {
+      // Title: softer heartbeat kick (rounder attack, less click) and a gentler, breathing pump
+      tone('sine', 120, 40, t, 0.3, 0.42, dr, 0.012);
+      const g = sc.gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(0.55, t);
+      g.linearRampToValueAtTime(1, t + S * 3.0);
+    } else {
     const g = sc.gain;
     g.cancelScheduledValues(t);
     g.setValueAtTime(0.09, t);
     g.setValueAtTime(0.09, t + 0.022);
     g.exponentialRampToValueAtTime(1, t + S * 2.85);
+    }
   }
 
   // Drop impact dark wash + subterranean boom
@@ -1542,7 +1708,25 @@ function schedule(st, step, t) {
   }
 
   // 4) Ominous Sub-Pad Drone + Wide Stereo-Unison Dark Juno Pads (carries seamlessly Title -> Level 1)
-  if (s === 0) {
+  if (s === 0 && st.i === 7) {
+    // Title: slow breathing pad swells, long release tails, gentle filter swell, slow pitch drift,
+    // wide stereo detune, and a silky hall send. Same chord tones as every other track state.
+    const rootLow = key - 12 + cr - low,
+      swell = 0.7 + 0.25 * (0.5 + 0.5 * Math.sin(barI * 0.9));
+    titlePadVoice(st, 'sawtooth', mtof(rootLow) * Math.pow(2, -14 / 1200), t, S * 15.8, 0.046, st.pad, 0.95, 560, -0.8);
+    titlePadVoice(st, 'sawtooth', mtof(rootLow) * Math.pow(2, 14 / 1200), t, S * 15.8, 0.046, st.pad, 0.95, 560, 0.8);
+    titlePadVoice(st, 'triangle', mtof(rootLow), t, S * 15.8, 0.05, st.pad, 1.05, 700, 0);
+    tone('sine', mtof(rootLow - 12), 0, t, S * 15.6, 0.2, sc, 0.6, 130);
+    for (const iv of [0, third, 7, 12]) {
+      const n = key + cr - low + iv,
+        padCut = (640 + (brk ? 460 : 0)) * swell,
+        padV = brk ? 0.033 : 0.025;
+      titlePadVoice(st, 'sawtooth', mtof(n) * Math.pow(2, -18 / 1200), t, S * 15.5, padV, st.pad, 0.85, padCut, -0.78);
+      titlePadVoice(st, 'sawtooth', mtof(n) * Math.pow(2, 18 / 1200), t, S * 15.5, padV, st.pad, 0.85, padCut, 0.78);
+      titlePadVoice(st, 'triangle', mtof(n), t, S * 15.5, padV * 0.7, st.pad, 1.0, padCut * 1.2, iv === 7 ? 0.3 : -0.3);
+      tone('sawtooth', mtof(n + 12), 0, t, S * 15, 0.02, st.tHall || st.revS, 0.9, 1250);
+    }
+  } else if (s === 0) {
     const rootLow = key - 12 + cr - low;
     osc('sawtooth', mtof(rootLow) * Math.pow(2, -14 / 1200), t, S * 15.8, 0.044, st.pad, 0.5, 520, 0, -0.75);
     osc('sawtooth', mtof(rootLow) * Math.pow(2, 14 / 1200), t, S * 15.8, 0.044, st.pad, 0.5, 520, 0, 0.75);
@@ -1564,9 +1748,17 @@ function schedule(st, step, t) {
       n = key + cr - low + tones[tr.arp[s % 8] % 5] + 12 + (s >= 8 && drop ? 12 : 0),
       v = drop ? 0.026 : 0.042;
     const arpPan = s % 2 ? 0.48 : -0.48;
+    if (st.i === 7) {
+      // Title: softer, rounder plucks with a phrasing swell across the bar, warm echo and hall tail
+      const phrase = 0.78 + 0.32 * Math.sin((s / 16) * Math.PI);
+      titleLeadVoice(st, 'triangle', mtof(n), t, S * 0.72, v * 0.95 * phrase, sc, 0.012, 1500, arpPan * 1.15, false);
+      tone('triangle', mtof(n), 0, t, S * 0.72, v * 0.8 * phrase, st.dly, 0.012, 1400);
+      if (s % 4 === 0) tone('triangle', mtof(n), 0, t, S * 1.0, v * 0.55, st.tHall || st.revS, 0.02, 1300);
+    } else {
     osc('sawtooth', mtof(n), t, S * 0.68, v, sc, 0.003, 1650 + sec.b * 95, 0, arpPan);
     tone('sawtooth', mtof(n), 0, t, S * 0.68, v * 0.78, st.dly, 0.003, 1550);
     if (s % 4 === 0) tone('sawtooth', mtof(n), 0, t, S * 0.9, v * 0.45, st.revS, 0.006, 1300);
+    }
   }
 
   // 6) Expressive Stereo Unison Synth Leads
@@ -1574,13 +1766,22 @@ function schedule(st, step, t) {
     const cell = tr.melody[ph][s];
     if (cell) {
       const lift = drop && sec.b >= 8 && !tr.title ? 12 : 0;
-      lead(
-        st,
-        mtof(key + cell[0] + lift),
-        t,
-        S * cell[1] * 0.95,
-        (brk ? 0.056 : 0.052) * (0.72 + 0.45 * I),
-      );
+      if (st.i === 7)
+        titleLead(
+          st,
+          mtof(key + cell[0] + lift),
+          t,
+          S * cell[1] * 0.95,
+          (brk ? 0.056 : 0.052) * (0.72 + 0.45 * I) * (0.86 + 0.2 * Math.sin((barI % 8) * 0.4 + 0.6)),
+        );
+      else
+        lead(
+          st,
+          mtof(key + cell[0] + lift),
+          t,
+          S * cell[1] * 0.95,
+          (brk ? 0.056 : 0.052) * (0.72 + 0.45 * I),
+        );
     }
   }
 }
