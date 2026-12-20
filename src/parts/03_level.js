@@ -1297,6 +1297,8 @@ function buildLevel() {
     m.position.set(x, s * 0.3, z);
     m.rotation.y = rand(0, 3);
     m.receiveShadow = true;
+    // skip rubble inside or right next to the display car's roped-off perimeter (all rand draws above stay, so the level RNG sequence is unchanged)
+    if (Math.abs(x - (-20)) < 5.2 && Math.abs(z - (-20)) < 3.8) continue;
     scene.add(m);
   }
   {
@@ -1310,6 +1312,9 @@ function buildLevel() {
     for (let i = 0; i < N; i++) {
       o.position.set(rand(-108, 148), 0.012 + i * 0.00002, rand(-28, 28));
       if (Math.abs(o.position.x - CAR_X) < 1) o.position.x += 3;
+      // paper that lands inside the display car's roped-off area is nudged out past the ropes (no extra rand draws)
+      if (Math.abs(o.position.x - (-20)) < 5.2 && Math.abs(o.position.z - (-20)) < 3.8)
+        o.position.z = -20 + (o.position.z < -20 ? -4.0 : 4.0);
       o.rotation.set(-Math.PI / 2, 0, rand(0, 6.3));
       o.updateMatrix();
       ip.setMatrixAt(i, o.matrix);
