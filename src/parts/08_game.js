@@ -1896,6 +1896,7 @@ function step(dt, noRender) {
   paUpdate(dt);
   colossusUpdate(dt);
   updateSpray(dt);
+  updateBlenderFountain(dt, G.time);
   updateMotes(dt, player.pos);
   updateVolumetrics(dt, G.time);
   if (carousel) carousel.rotation.y += dt * 0.25;
