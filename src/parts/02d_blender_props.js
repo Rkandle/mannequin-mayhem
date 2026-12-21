@@ -76,6 +76,10 @@ function blenderPropMat(name) {
     m.emissiveIntensity = Math.min(2.6, s.es || 2.0);
     m.toneMapped = false;
   }
+  if (name === 'canopy_red' || name === 'canopy_cream' || name === 'board_purple') {
+    // striped tent roof, valance and rounding boards: visible from underneath as well as from above
+    m.side = THREE.DoubleSide;
+  }
   if (name === 'lamp_white') {
     // display car headlights switched off: unlit reflective glass lenses, no emissive glow
     m.color = new THREE.Color(0x9fb4c4);

@@ -404,8 +404,8 @@ paScheduleCalm();
 // the same music duck, and the same PA.cur slot, so PA.cur / stopPA() / paUpdate() guarantee the Colossus and the level announcer never overlap
 // and are both cut on pause / results / game over / intro. PA.log entries are tagged { colossus: id }.
 // Each line is a fixed script: a descending 3-note mall chime (the "Colossus" motif), then a steady, unhurried announcer cadence; the pitch drops and
-// the delivery slows / speeds up as the fight escalates (corporate-polite -> menacing -> unhinged). A caption bar (body-level, so it shows in the
-// cinematics) reads the line, and the Colossus neon seams + visor pulse with its syllables while it speaks.
+// the delivery slows / speeds up as the fight escalates (corporate-polite -> menacing -> unhinged). No on-screen caption is shown; the Colossus neon seams
+// + visor pulse with its syllables while it speaks.
 // Lines: intro reveal (right after the boss-warning announcement, during the boss intro pan), Phase 2, Phase 3, mid-fight taunts every 18-28 s,
 // and a final line as it breaks apart in the death cinematic.
 const CPX_CHIME = [783.99, 659.25, 523.25]; // the gameplay PA's most common chime, so the Colossus lines open exactly like the mall announcements
@@ -553,37 +553,6 @@ function cxScript(id, L, seed) {
     total: clickAt + 0.12,
   };
 }
-function cxCaptionEl() {
-  let el = document.getElementById('cxCaption');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'cxCaption';
-    el.style.cssText =
-      'position:fixed;left:50%;bottom:11%;transform:translateX(-50%);z-index:55;max-width:min(860px,86vw);padding:9px 20px 10px;text-align:center;background:rgba(10,4,22,.62);border:1px solid rgba(63,240,255,.45);box-shadow:0 0 18px rgba(63,240,255,.25),inset 0 0 12px rgba(0,0,0,.55);opacity:0;transition:opacity .3s;pointer-events:none';
-    const tag = document.createElement('div');
-    tag.id = 'cxCaptionTag';
-    tag.style.cssText =
-      'font:800 11px var(--f, sans-serif);letter-spacing:4px;color:#3ff0ff;text-shadow:0 0 8px rgba(63,240,255,.8)';
-    const tx = document.createElement('div');
-    tx.id = 'cxCaptionText';
-    tx.style.cssText =
-      'margin-top:4px;font:700 16px var(--f, sans-serif);letter-spacing:2px;color:#f4f7ff;text-shadow:0 0 10px rgba(255,63,180,.55),0 1px 3px #000';
-    el.appendChild(tag);
-    el.appendChild(tx);
-    document.body.appendChild(el);
-  }
-  return el;
-}
-function cxCaption(on, text) {
-  const el = cxCaptionEl();
-  if (on) {
-    document.getElementById('cxCaptionTag').textContent =
-      '\u25C9 MALL PA  \u00b7  \u266A  THE COLOSSUS IS SPEAKING';
-    document.getElementById('cxCaptionText').textContent = text || '';
-  }
-  el.style.opacity = on ? '1' : '0';
-  el.classList.toggle('on', !!on);
-}
 function cxGlow(b) {
   // pulse the Colossus seams (chest) and visor (head) in time with the syllables
   if (!b || b.dead || !b.neon) return;
@@ -599,11 +568,10 @@ function playColossusPA(id, L) {
   if (!PA || PA.cur) return null;
   if (state !== 'playing' || RES.on || INTRO.on || A.iM) return null;
   if (!A.ctx || A.muted || PREF.sfx < 0.001) {
-    // silent (muted / SFX off): still show the caption for the line's length so the story lands
+    // silent (muted / SFX off): still keep the line timing so the story beats land
     const sc0 = cxScript(id, L, 1);
     CPX.cur = { id, sc: sc0, t0: A.ctx ? A.ctx.currentTime : 0, text: L.text, silent: true, endClock: PA.clock + sc0.total };
     CPX.log.push({ id, start: CPX.clock, wall: performance.now(), dur: sc0.total, silent: true, phase: boss ? boss.ph : 0 });
-    cxCaption(true, L.text);
     return sc0;
   }
   const ctx = A.ctx,
@@ -667,19 +635,16 @@ function playColossusPA(id, L) {
   });
   CPX.cur = { id, sc, t0, text: L.text, endClock: PA.clock + sc.total };
   CPX.log.push({ id, start: CPX.clock, wall: performance.now(), dur: sc.total, phase: boss ? boss.ph : 0 });
-  cxCaption(true, L.text);
   return sc;
 }
 function cxEndLine() {
   if (!CPX.cur) return;
   CPX.cur = null;
   CPX.lastEnd = CPX.clock;
-  cxCaption(false);
 }
 function cxStop(fast) {
   if (PA && PA.cur && PA.cur.kind === 'colossus') stopPA(fast);
   CPX.cur = null;
-  cxCaption(false);
 }
 function colossusReset() {
   cxStop(true);
@@ -693,7 +658,6 @@ function colossusReset() {
   CPX.fightT = 0;
   CPX.introAt = 0;
   CPX.lastEnd = -1e9;
-  cxCaption(false);
 }
 function colossusStart() {
   colossusReset();
@@ -726,7 +690,6 @@ function colossusUpdate(dt) {
   if (!CPX || !CPX.on) return;
   if (state !== 'playing' || !G.boss || !boss || RES.on || INTRO.on || A.iM) {
     if (CPX.cur || (PA && PA.cur && PA.cur.kind === 'colossus')) cxStop(true);
-    else cxCaption(false);
     if (state !== 'paused' && state !== 'playing') {
       CPX.pending.length = 0;
       CPX.queue.length = 0;
@@ -734,7 +697,7 @@ function colossusUpdate(dt) {
     return;
   }
   CPX.clock += dt;
-  // a Colossus line that ended (naturally via finishPA, or cut by stopPA) clears its caption and glow
+  // a Colossus line that ended (naturally via finishPA, or cut by stopPA) clears its glow
   if (CPX.cur && (CPX.cur.silent ? PA.clock >= CPX.cur.endClock : !PA.cur || PA.cur.kind !== 'colossus'))
     cxEndLine();
   const b = boss;

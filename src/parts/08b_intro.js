@@ -530,7 +530,9 @@ function introCamera(t) {
     const u = clamp((t - 31.9) / 6.4, 0, 1),
       e = ssm(u) * 0.45 + u * 0.55;
     x = lin(-84, -67, e);
-    z = 0.3;
+    // the map kiosk at (-68, 0) straddles z 0.3: swing the dolly sideways around it so the camera never enters the
+    // housing and sees it sliced into strips by the near plane, then rejoin the centre line once past its east face
+    z = 0.3 + 0.95 * ssm((x + 70.6) / 1.8) * (1 - ssm((x + 67.45) / 0.4));
     y = 1.52 + Math.sin(x * 2.3) * 0.022 * (1 - u);
     yaw = -Math.PI / 2 + Math.sin(t * 0.37) * 0.035 + 0.06 * ssm((t - 33) / 4);
     pitch = -0.015 + Math.sin(t * 0.29) * 0.012;
