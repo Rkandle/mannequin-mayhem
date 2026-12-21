@@ -711,6 +711,15 @@ function introDOM(t, dt) {
 function introUpdate(dt) {
   if (!INTRO.on) return;
   INTRO.t += dt;
+  // The intro score is scheduled on the AudioContext clock, while INTRO.t advances by the frame dt, which the
+  // loop clamps to 50 ms. Whenever a frame takes longer than that (heavy first frames, shader compiles), the
+  // picture falls behind the sound, so the boom lands before the Colossus reveal. Follow the audio clock forward
+  // (never backward) so every hit stays on its picture. Tests that step the intro by hand run it faster than
+  // real time, so INTRO.t is ahead of the audio clock there and this never pulls it.
+  if (A.ctx && INTRO.t0 != null && A.ctx.state === 'running') {
+    const audioT = A.ctx.currentTime - INTRO.t0;
+    if (audioT > INTRO.t) INTRO.t = audioT;
+  }
   const t = INTRO.t;
   if (t >= I_SURGE && !INTRO.music) {
     INTRO.music = true;
@@ -1275,6 +1284,29 @@ function startIntro() {
     } catch (e) {}
     INTRO.boss.root.visible = false;
   } // warm the boss shaders behind the fade
+  // The Colossus backlight glow is frustum-culled until the camera cuts to the Colossus at 27.6 s, so the back-face
+  // shader of its double-sided additive material used to compile on that very cut frame. That held the reveal frame
+  // back until after the boom. Draw the reveal shot once here, offscreen, so the shader is ready before the audio
+  // clock starts. renderer.compile() cannot do this: it compiles for the canvas colour space, while the scene is
+  // drawn into the linear post-processing target, which uses different shader programs.
+  if (INTRO.glow) {
+    try {
+      introCamera(27.6);
+      if (INTRO.boss) {
+        INTRO.boss.root.visible = true;
+        INTRO.boss.sync();
+      }
+      INTRO.glow.visible = true;
+      if (typeof distCull === 'function') distCull();
+      const prevTarget = renderer.getRenderTarget();
+      renderer.setRenderTarget(POST.on ? rtScene : null);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(prevTarget);
+    } catch (e) {}
+    INTRO.glow.visible = false;
+    if (INTRO.boss) INTRO.boss.root.visible = false;
+    introCamera(0);
+  }
   introAudio();
   const I = $('intro');
   I.classList.remove('out');
