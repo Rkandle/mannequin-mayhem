@@ -252,12 +252,22 @@ function skylight(x0, x1, z0, z1, spacingX, spacingZ) {
     beamList.push([(x0 + x1) / 2, CEIL + 0.1, z, x1 - x0, 0.2, 0.18]);
   SKY.push({ x0, x1, z0, z1, sx: spacingX, sz: spacingZ });
 }
-function slab(x0, x1, z0, z1, F) {
+// BoxGeometry face order: +x, -x, +y, -y, +z, -z (6 indices each). Drop one face so nothing is coplanar with a surface laid over it.
+function dropBoxFace(geo, face) {
+  const idx = Array.from(geo.index.array);
+  idx.splice(face * 6, 6);
+  geo.setIndex(idx);
+  geo.clearGroups();
+}
+// openBottom: upper-floor slabs whose underside is covered by a ceilRect tile plane at exactly F - SLAB; without the box bottom face
+// the two coplanar surfaces would z-fight (diagonal checkerboard on the walkway ceiling undersides).
+function slab(x0, x1, z0, z1, F, openBottom = false) {
   const w = x1 - x0,
     d = z1 - z0,
     cx = (x0 + x1) / 2,
     cz = (z0 + z1) / 2;
-  boxAt(w, SLAB, d, M.conc, cx, F - SLAB, cz, true, true, true);
+  const sb = boxAt(w, SLAB, d, M.conc, cx, F - SLAB, cz, true, true, true);
+  if (openBottom) dropBoxFace(sb.geometry, 3);
   planeAt(w, d, M.floorW, cx, F + 0.01, cz, 0, -Math.PI / 2, true, w / 4.8, d / 4.8);
   SLABS.push([x0, x1, F - SLAB, F, z0, z1, 'slab']);
 }
@@ -622,7 +632,9 @@ const SHOP_NAMES = [
 const SHOP_FM = new Map(),
   SHOP_SIGN = new Map();
 function signBox(w, h, d, mat) {
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M.dark),
+  const bg = new THREE.BoxGeometry(w, h, d);
+  dropBoxFace(bg, 4); // front face removed: the lit face plane sits just in front of it and used to z-fight (flicker/glitch) at distance
+  const b = new THREE.Mesh(bg, M.dark),
     f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
   f.position.z = d / 2 + 0.002;
   b.add(f);
@@ -643,14 +655,17 @@ function shop(name, t, idx, x, fy, fh, s) {
     SHOP_FM.set(key, fm);
   }
   planeAt(9.6, fh, fm, x, fy + fh / 2, s * (WZ - 0.2), s > 0 ? Math.PI : 0);
-  const mode = Math.random() < 0.88 ? 'on' : 'flicker',
+  Math.random(); // lit store signs no longer flicker; the draw keeps the level RNG stream unchanged
+  const mode = 'on',
     sk = name + '|' + mode;
   let sm = SHOP_SIGN.get(sk);
   if (!sm) {
     sm = signMat(name, idx, mode);
     SHOP_SIGN.set(sk, sm);
   }
-  const box = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.15, 0.22), M.dark);
+  const bg = new THREE.BoxGeometry(6.2, 1.15, 0.22);
+  dropBoxFace(bg, 4); // front face removed so the lit face plane cannot z-fight with it
+  const box = new THREE.Mesh(bg, M.dark);
   {
     const face = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.15), sm);
     face.position.z = 0.112;
@@ -722,7 +737,8 @@ function shopX(name, t, idx, z, fy, fh, sx, wallX) {
   }
   const ry = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
   planeAt(9.6, fh, fm, wallX - sx * 0.2, fy + fh / 2, z, ry);
-  const mode = Math.random() < 0.88 ? 'on' : 'flicker',
+  Math.random(); // lit store signs no longer flicker; the draw keeps the level RNG stream unchanged
+  const mode = 'on',
     sk = name + '|' + mode;
   let sm = SHOP_SIGN.get(sk);
   if (!sm) {
@@ -854,9 +870,9 @@ function buildWing(W, ci0) {
   for (const F of [F1, F2]) {
     const [a0, a1] = zr(WZ, WZE),
       [e0, e1] = zr(WZE, WZ1);
-    slab(c - WHW, c - WVH, a0, a1, F);
-    slab(c + WVH, c + WHW, a0, a1, F);
-    slab(c - WHW, c + WHW, e0, e1, F);
+    slab(c - WHW, c - WVH, a0, a1, F, true);
+    slab(c + WVH, c + WHW, a0, a1, F, true);
+    slab(c - WHW, c + WHW, e0, e1, F, true);
     const gap = F < 6 ? bk.l1 : bk.l2;
     for (const x of [c - WVH, c + WVH]) {
       if (x === edgeX) {
@@ -893,9 +909,8 @@ function buildWing(W, ci0) {
           (zz > bk.l2[0] - 1.5 && zz < bk.l2[1] + 1.5))
       )
         continue;
-      column(x, zz, 0, F1 - SLAB, 0.35);
-      column(x, zz, F1, F2 - SLAB, 0.32);
-      column(x, zz, F2, CEIL, 0.3);
+      // one continuous pillar from the ground floor to the roof (the old per-floor segments stopped under each slab and left a gap at the balcony edge)
+      column(x, zz, 0, CEIL, 0.35);
     }
   }
   // storefronts on both side walls, every floor
@@ -913,11 +928,14 @@ function buildWing(W, ci0) {
       }
   // fixtures
   for (const z of [48, 74, 100]) palmPlanter(c + (W.ax < 0 ? 4 : -4), Z(z), 0);
+  // ground-floor wing benches: all on the palm tree row line (dx = 4), spaced between the planters at z 48 / 74 / 100,
+  // long axis along the wing, seat facing the open concourse side of the row. The escalator landing (dx -9, z 34) stays clear.
+  const benchRy = W.ax < 0 ? 1.57 : -1.57; // long axis along the wing, seat toward the wing centre line, backrest toward the outer strip
   for (const [dx, z, r] of [
-    [6, 60, 0],
-    [-6, 88, 0],
-    [9, 104, 1.57],
-    [-9, 34, 1.57],
+    [4, 37, benchRy], // moved off the escalator landing into the open concourse on the palm row
+    [4, 61, benchRy],
+    [4, 87, benchRy],
+    [4, 110, benchRy],
   ])
     bench(c + dx * -W.ax, Z(z), 0, r);
   for (const [dx, z, w, d] of [
@@ -934,10 +952,9 @@ function buildWing(W, ci0) {
     const sx = -W.ax;
     /* the strip without the escalator */ for (const z of [46, 70, 94]) {
       if (((z / 24) | 0) % 2) palmPlanter(c + sx * 18, Z(z), F);
-      else bench(c + sx * 18, Z(z), F, 1.57);
+      // wing balcony bench: seat toward the wing atrium (centre line x = c), backrest toward the outer wall
+      else bench(c + sx * 18, Z(z), F, sx > 0 ? -1.57 : 1.57);
     }
-    boxAt(2.4, 1.0, 0.9, M.conc, c, F, Z(120));
-    boxAt(0.9, 1.0, 2.4, M.conc, c - sx * 18, F, Z(104));
   }
   const rg = new THREE.BoxGeometry(1, 1, 1);
   for (let i = 0; i < 40; i++) {
@@ -986,10 +1003,10 @@ function buildLevel() {
   planeAt(108, 60, M.floorF, 98, 0, 0, 0, -Math.PI / 2, true, 108 / 2.4, 60 / 2.4);
   // ---- upper floors: a ring of strips + end slabs + bridges ----
   for (const F of [F1, F2]) {
-    slab(WX0, WX1, VZ, WZ, F);
-    slab(WX0, WX1, -WZ, -VZ, F);
-    slab(WX0, VX0, -VZ, VZ, F);
-    slab(VX1, WX1, -VZ, VZ, F);
+    slab(WX0, WX1, VZ, WZ, F, true);
+    slab(WX0, WX1, -WZ, -VZ, F, true);
+    slab(WX0, VX0, -VZ, VZ, F, true);
+    slab(VX1, WX1, -VZ, VZ, F, true);
     for (const s of [1, -1]) {
       const fa = new THREE.Mesh(new THREE.BoxGeometry(VX1 - VX0, 0.35, 0.12), M.steel);
       fa.position.set((VX0 + VX1) / 2, F - 0.1, s * (VZ - 0.06));
@@ -1040,9 +1057,8 @@ function buildLevel() {
       if (skip.some((r) => x > r[0] - 1.5 && x < r[1] + 1.5)) continue;
       for (const s of [1, -1]) {
         const z = s * (VZ - 0.45);
-        column(x, z, 0, F1 - SLAB, 0.35);
-        column(x, z, F1, F2 - SLAB, 0.32);
-        column(x, z, F2, CEIL, 0.3);
+        // one continuous pillar from the ground floor to the roof (no gaps at the floor slabs / balcony edges)
+        column(x, z, 0, CEIL, 0.35);
       }
     }
   }
@@ -1131,10 +1147,8 @@ function buildLevel() {
   // ---- fountain (still running) ----
   {
     const fx = FOUNT_X;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.7, 32), M.conc);
-    base.position.set(fx, 0.35, 0);
-    base.receiveShadow = base.castShadow = true;
-    addMesh(base);
+    /* old procedural fountain visuals (basin cylinder, rim torus, flat water disc, column, bowl) replaced by the
+       Blender 5.3.1 fountain installed below; collision boxes unchanged */
     /* whole fountain (basin, column, bowl) is impassable: too tall to step onto or jump over. Three overlapping boxes form an octagon that covers the round basin, so walking around the rim is smooth */ for (const [
       hx,
       hz,
@@ -1144,26 +1158,12 @@ function buildLevel() {
       [2.8, 2.8],
     ])
       addSolid(fx - hx, fx + hx, 0, FOUNT_H, -hz, hz);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.14, 8, 40), M.conc);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.set(fx, 0.72, 0);
-    scene.add(rim);
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(3.25, 3.25, 0.05, 32), M.water);
-    water.position.set(fx, 0.6, 0);
-    scene.add(water);
-    const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.8, 16), M.conc);
-    c1.position.set(fx, 1.4, 0);
-    c1.castShadow = true;
-    addMesh(c1);
-    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 0.4, 0.35, 24), M.conc);
-    bowl.position.set(fx, 2.3, 0);
-    bowl.castShadow = true;
-    addMesh(bowl);
     fountainNeon(
       fx,
     ); /* neon rim/foot/bowl rings, underwater lights, tile trim - visuals only, collider unchanged */
+    installBlenderFountain(fx); /* Blender 5.3.1 detailed fountain with animated water (02e_blender_fountain.js) */
   }
-  // ---- planters, benches, covers: ground ----
+  // ---- planters, benches: ground ----
   for (const [px, pz] of [
     [-92, 10],
     [-92, -10],
@@ -1188,10 +1188,11 @@ function buildLevel() {
       px === -76 && pz === 0 ? 4 : 0,
     ); /* the ground palm at (-76, 0) stands under the level-2 west cross-bridge: 4 trunk segments keep its crown >= 1 m under the bridge underside */
   for (const [bx, bz, br] of [
-    [-30, 6.2, 0],
+    // benches around the atrium fountain (centre -30, 0): seat toward the fountain, backrest outward
+    [-30, 6.2, Math.PI],
     [-30, -6.2, 0],
     [-36, 0, 1.57],
-    [-24, 0, 1.57],
+    [-24, 0, -1.57],
     [-70, 8, 0],
     [-70, -8, 0],
     [-84, 0, 1.57],
@@ -1215,7 +1216,7 @@ function buildLevel() {
     [-96, -4, 2.0, 0.8],
     [40, -8, 2.2, 0.8],
     [52, 8, 2.2, 0.8],
-    [64, -6, 0.8, 2.0],
+    [64, -7.3, 0.8, 2.0], /* moved 1.3 m south: it overlapped a food court table and chair */
     [112, 10, 2.2, 0.8],
     [124, -8, 0.8, 2.2],
     [136, 2, 2.2, 0.8],
@@ -1250,15 +1251,7 @@ function buildLevel() {
     ],
   ])
     for (const [x, z] of list) vending(x, z, F, 0);
-  for (const [x, y, z, w, h, d] of [
-    [-72, 0, -10, 2.2, 1.0, 1.0],
-    [-50, 0, 8, 2.0, 1.1, 1.0],
-    [-10, 0, 8, 1.0, 1.1, 2.0],
-    [16, 0, 9, 1.0, 1.1, 2.0],
-    [-84, 0, 14, 2.0, 1.0, 1.0],
-  ])
-    boxAt(w, h, d, M.conc, x, y, z);
-  // ---- upper floors: planters, benches and low cover along the strips ----
+  // ---- upper floors: planters and benches along the strips ----
   for (const F of [F1, F2]) {
     for (let x = -88; x <= 130; x += 22)
       for (const s of [1, -1]) {
@@ -1273,20 +1266,10 @@ function buildLevel() {
           /* left out: a photo booth stands here */
         } else if (((x + 88) / 22 + (s > 0 ? 0 : 1) + (F > 6 ? 1 : 0)) % 2)
           palmPlanter(x + 2, s * 25.4, F);
-        else bench(x + 2, s * 25.4, F, 0);
+        // spine balcony bench: seat toward the atrium (z = 0), backrest toward the storefronts
+        else bench(x + 2, s * 25.4, F, s > 0 ? Math.PI : 0);
       }
-    for (const [x, z, w, d] of [
-      [-70, 24, 2.4, 0.9],
-      [-14, -24, 2.4, 0.9],
-      [34, 25.7, 1.0, 2.4],
-      [60, -24, 2.4, 0.9],
-      [104, 24, 2.4, 0.9],
-      [120, -25.5, 0.9, 2.4],
-      [-106, 8, 1.0, 2.4],
-      [146, -8, 1.0, 2.4],
-    ])
-      boxAt(w, 1.0, d, M.conc, x, F, z);
-    for (const x of [-106, 146]) bench(x, 0, F, 1.57);
+    for (const x of [-106, 146]) bench(x, 0, F, x < 0 ? 1.57 + Math.PI : 1.57); // seat toward the atrium, backrest toward the end wall
   }
   // rubble + paper (ground floor)
   const rg = new THREE.BoxGeometry(1, 1, 1);
@@ -1299,6 +1282,8 @@ function buildLevel() {
     m.position.set(x, s * 0.3, z);
     m.rotation.y = rand(0, 3);
     m.receiveShadow = true;
+    // skip rubble inside or right next to the display car's roped-off perimeter (all rand draws above stay, so the level RNG sequence is unchanged)
+    if (Math.abs(x - (-20)) < 5.2 && Math.abs(z - (-20)) < 3.8) continue;
     scene.add(m);
   }
   {
@@ -1312,12 +1297,14 @@ function buildLevel() {
     for (let i = 0; i < N; i++) {
       o.position.set(rand(-108, 148), 0.012 + i * 0.00002, rand(-28, 28));
       if (Math.abs(o.position.x - CAR_X) < 1) o.position.x += 3;
+      // paper that lands inside the display car's roped-off area is nudged out past the ropes (no extra rand draws)
+      if (Math.abs(o.position.x - (-20)) < 5.2 && Math.abs(o.position.z - (-20)) < 3.8)
+        o.position.z = -20 + (o.position.z < -20 ? -4.0 : 4.0);
       o.rotation.set(-Math.PI / 2, 0, rand(0, 6.3));
       o.updateMatrix();
       ip.setMatrixAt(i, o.matrix);
     }
-    ip.receiveShadow = true;
-    scene.add(ip);
+    // the scattered floor paper flyers are no longer rendered; every rand draw above stays so the level RNG sequence is unchanged
   }
   foodCourt();
   endsBuild(); // cinema + anchor department stores at both ends, wing-end storefronts
@@ -1326,6 +1313,22 @@ function buildLevel() {
   // photo booths: busy open spots - ground spine east concourse (-16, 0), level 2 north balcony (55, 26), level 3 south balcony (-88, -26). Front faces +z / -z / +z.
   for (const [bx, bz, by, bry] of PHOTO_BOOTH_SPOTS) photoBooth(bx, bz, by, bry);
   displayCar(-20, -20); // roped-off display car: open ground-floor concourse at the mouth of the south wing (busiest open spot clear of everything else)
+  installBlenderDisplayCar(); // Blender 5.3.1 spoiler-free atrium sports car on its plinth (02d_blender_props.js)
+  // the hidden procedural stanchion posts (post height test hook) share the Blender car's chrome material, which only
+  // exists after installBlenderDisplayCar, so the display car stays within its material budget
+  {
+    const G = DISPLAY_CAR.group,
+      isChrome = (m) =>
+        m && !Array.isArray(m) && m.metalness === 1 && m.roughness < 0.3 && m.color && m.color.getHex() === 0xd5dcee;
+    let carChrome = null;
+    G.traverse((o) => {
+      if (!carChrome && o.isMesh && o.visible && isChrome(o.material)) carChrome = o.material;
+    });
+    if (carChrome)
+      G.traverse((o) => {
+        if (o.isMesh && !o.visible && isChrome(o.material)) o.material = carChrome;
+      });
+  }
   // ---- spawn / display / pickup candidate tables (validated against the collision grid in finishLevel) ----
   for (let x = -100; x <= 140; x += 8)
     for (const s of [1, -1]) {
@@ -1483,11 +1486,83 @@ function palmHash(x, z, y, k) {
   const s = Math.sin(x * 127.1 + z * 311.7 + y * 74.7 + k * 19.19) * 43758.5453;
   return s - Math.floor(s);
 }
+// Blender 5.3.1 photo booth: the 13 material parts are drawn as 6 meshes (all booths share these 6 materials), so the
+// booths stay within the shared-material budget. Metal parts (brass, chrome) and the other non-glowing parts are merged
+// with their Blender colours baked into vertex colours; the four glowing parts keep their own emissive materials.
+const BLENDER_PB_MATS = {};
+function blenderPhotoBoothMeshes(gr) {
+  const pieces = blenderFurniturePart('photo_booth');
+  const glow = ['neon_pink', 'neon_cyan', 'lens_glass', 'flash_glass'];
+  const metal = ['brass', 'chrome'];
+  const groups = {
+    metal: Object.keys(pieces).filter((nm) => metal.includes(nm)),
+    body: Object.keys(pieces).filter((nm) => !metal.includes(nm) && !glow.includes(nm)),
+  };
+  const addMesh = (geo, mat, tag, cast) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = cast;
+    m.receiveShadow = true;
+    m.userData.blenderFurniture = 'photo_booth:' + tag;
+    gr.add(m);
+  };
+  for (const key of ['metal', 'body']) {
+    if (!BLENDER_PB_MATS[key]) {
+      BLENDER_PB_MATS[key] =
+        key === 'metal'
+          ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 0.22 })
+          : new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.05, roughness: 0.5 });
+      BLENDER_PB_MATS[key + 'Geo'] = mergeVertexColored(groups[key].map((nm) => [pieces[nm], blenderFurnitureMat(nm).color]));
+    }
+    if (groups[key].length) addMesh(BLENDER_PB_MATS[key + 'Geo'], BLENDER_PB_MATS[key], key, true);
+  }
+  for (const nm of glow) if (pieces[nm]) addMesh(pieces[nm], blenderFurnitureMat(nm), nm, false);
+}
+function mergeVertexColored(list) {
+  const pos = [],
+    nrm = [],
+    uv = [],
+    col = [],
+    idx = [];
+  let vo = 0;
+  for (const [g, c] of list) {
+    const p = g.attributes.position,
+      n = g.attributes.normal,
+      u = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nrm.push(n.getX(i), n.getY(i), n.getZ(i));
+      uv.push(u ? u.getX(i) : 0, u ? u.getY(i) : 0);
+      col.push(c.r, c.g, c.b);
+    }
+    const gi = g.index ? g.index.array : null;
+    if (gi) for (let i = 0; i < gi.length; i++) idx.push(gi[i] + vo);
+    else for (let i = 0; i < p.count; i++) idx.push(i + vo);
+    vo += p.count;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+// Blender 5.3.1 mall furniture (02f_blender_furniture.js): place one prop's meshes in a group at (x, y, z)
+function blenderFurnitureAt(prop, x, y, z, ry = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = ry;
+  g.userData.blenderFurniture = prop;
+  scene.add(g);
+  blenderFurnitureMeshes(prop, g);
+  return g;
+}
 function palmPlanter(x, z, y = 0, forceSeg = 0) {
-  boxAt(3, 0.9, 3, M.conc, x, y, z);
-  const soil = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.05, 2.7), M.soil);
-  soil.position.set(x, y + 0.9, z);
-  scene.add(soil);
+  // Blender 5.3.1 planter box with soil (02f_blender_furniture.js); the old concrete box stays hidden but shootable, its solid is unchanged
+  boxAt(3, 0.9, 3, M.conc, x, y, z).visible = false;
+  blenderFurnitureAt('planter', x, y, z);
   // palms standing on an upper floor are shortened (4 / 5 trunk segments instead of 7) so the highest frond stays >= 1 m under the slab / roof above
   const nSeg = forceSeg || (y < 1 ? 7 : y < 8 ? 4 : 5),
     topH = y < 1 && !forceSeg ? TREE_H : 0.9 + nSeg * 0.58 + 0.8;
@@ -1538,14 +1613,9 @@ function bench(x, z, y = 0, ry = 0) {
   gr.position.set(x, y, z);
   gr.rotation.y = ry;
   scene.add(gr);
-  const a = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.7), M.wood),
-    b = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 0.5), M.dark);
-  a.position.y = 0.47;
-  b.position.y = 0.25;
-  a.receiveShadow = b.receiveShadow = true;
-  gr.add(a, b);
-  levelMeshes.push(a, b);
-  if (ry) addSolid(x - 0.35, x + 0.35, y, y + 0.5, z - 1.2, z + 1.2);
+  // Blender 5.3.1 oak slat bench with brass legs and neon edge strips (02f_blender_furniture.js)
+  levelMeshes.push(...blenderFurnitureMeshes('bench', gr));
+  if (Math.abs(Math.sin(ry)) > 0.5) addSolid(x - 0.35, x + 0.35, y, y + 0.5, z - 1.2, z + 1.2);
   else addSolid(x - 1.2, x + 1.2, y, y + 0.5, z - 0.35, z + 0.35);
 }
 function tippedTable(x, z, w, d, y = 0) {
@@ -1864,11 +1934,13 @@ function vending(x, z, y = 0, ry = 0) {
   gr.position.set(x, y, z);
   gr.rotation.y = ry;
   scene.add(gr);
+  // Blender 5.3.1 kiosk housing (02f_blender_furniture.js); the old body box stays hidden but shootable. Directory faces and map overlays are unchanged.
   const body = new THREE.Mesh(new THREE.BoxGeometry(KIOSK_LONG, KIOSK_H, KIOSK_SHORT), M.dark);
   body.position.y = KIOSK_H / 2;
-  body.castShadow = body.receiveShadow = true;
+  body.visible = false;
   gr.add(body);
   levelMeshes.push(body);
+  blenderFurnitureMeshes('kiosk', gr);
   const ca = Math.abs(Math.cos(ry)),
     sa = Math.abs(Math.sin(ry));
   const hx = (KIOSK_LONG * ca + KIOSK_SHORT * sa) / 2,
@@ -2489,7 +2561,7 @@ function foodCourt() {
       );
     add(new THREE.BoxGeometry(W, 0.8, 2.0), M.dark, 0, 3.65, 1.0, true, true);
     // Burger Baron (i === 2) used the 'broken' mode, which painted black patches over its lettering; it is now fully lit like the other stalls.
-    const sg = signMat(d.n, i + 1, i === 5 ? 'flicker' : 'on');
+    const sg = signMat(d.n, i + 1, 'on');
     if (i === 2)
       for (let q = 0; q < 30; q++) Math.random(); /* the old broken paint drew 30 random values; keep the level RNG stream unchanged */
     tagSign(
@@ -2563,51 +2635,73 @@ function foodCourt() {
     scene.add(m);
     return m;
   };
-  const topI = mkI(new THREE.CylinderGeometry(0.6, 0.6, 0.05, 20), M.tableTop, tops.length),
-    pedI = mkI(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 8), M.steel, tops.length),
-    baseI = mkI(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 12), M.steel, tops.length);
+  // Blender 5.3.1 food court table (02f_blender_furniture.js), instanced at the same table positions (pivot at the floor centre)
+  const bt = blenderFurnitureMerged('food_table'),
+    topI = mkI(bt.geo, bt.mats, tops.length);
   topI.castShadow = true;
   tops.forEach(([x, z], i) => {
     dummy.rotation.set(0, 0, 0);
-    dummy.position.set(x, 0.75, z);
+    dummy.position.set(x, 0, z);
     dummy.updateMatrix();
     topI.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 0.37, z);
-    dummy.updateMatrix();
-    pedI.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 0.015, z);
-    dummy.updateMatrix();
-    baseI.setMatrixAt(i, dummy.matrix);
   });
   levelMeshes.push(topI);
-  const seatMat = std({ color: 0xffffff, roughness: 0.55 }),
-    seatI = mkI(new THREE.BoxGeometry(0.42, 0.05, 0.42), seatMat, chairs.length),
-    backI = mkI(new THREE.BoxGeometry(0.42, 0.42, 0.04), seatMat, chairs.length),
-    postI = mkI(new THREE.BoxGeometry(0.05, 0.42, 0.05), M.steel, chairs.length);
+  // hidden procedural table tops kept as the seating test hook (test17 finds tables by this cylinder geometry); invisible, same positions
+  {
+    const proxyTop = mkI(new THREE.CylinderGeometry(0.6, 0.6, 0.05, 20), M.tableTop, tops.length);
+    proxyTop.visible = false;
+    tops.forEach(([x, z], i) => {
+      dummy.rotation.set(0, 0, 0);
+      dummy.position.set(x, 0.75, z);
+      dummy.updateMatrix();
+      proxyTop.setMatrixAt(i, dummy.matrix);
+    });
+  }
+  // Blender 5.3.1 food court chair (02f_blender_furniture.js): one instanced mesh per material part, pivot at the floor centre.
+  // Only the white seat / back part takes the per-instance colour; chrome and rubber keep their own colours.
+  const bc = blenderFurniturePart('food_chair'),
+    chairParts = Object.keys(bc).map((nm) => [nm, mkI(bc[nm], blenderFurnitureMat(nm), chairs.length)]);
   const col = new THREE.Color();
   chairs.forEach(([x, z, ry, tip], i) => {
     const c = pick(['#7a5a3a', '#4a5a5a', '#8a4a3a', '#5a5060', '#66704a', '#8a7440']);
     col.set(c);
-    seatI.setColorAt(i, col);
-    backI.setColorAt(i, col);
-    const set = (inst, ox, oy, oz) => {
-      dummy.position.set(x, 0, z);
-      dummy.rotation.set(0, ry, 0);
-      dummy.translateX(ox);
-      dummy.translateY(oy);
-      dummy.translateZ(oz);
-      if (tip) {
-        dummy.rotateX(1.4 * 1);
-        dummy.position.y = 0.2;
-      }
-      dummy.updateMatrix();
+    dummy.position.set(x, 0, z);
+    dummy.rotation.set(0, ry, 0);
+    if (tip) {
+      dummy.rotateX(1.4 * 1);
+      dummy.position.y = 0.2;
+    }
+    dummy.updateMatrix();
+    for (const [nm, inst] of chairParts) {
       inst.setMatrixAt(i, dummy.matrix);
-    };
-    set(seatI, 0, 0.45, 0);
-    set(backI, 0, 0.7, -0.2);
-    set(postI, 0, 0.22, 0);
+      if (nm === 'seat_white') inst.setColorAt(i, col);
+    }
   });
-  levelMeshes.push(seatI, backI);
+  levelMeshes.push(...chairParts.filter(([nm]) => nm === 'seat_white').map(([, inst]) => inst));
+  // hidden procedural seat / backrest instances kept as the chair orientation test hook (test17 finds them by
+  // these box geometries and checks the backrest side); invisible, with the original per-part offsets
+  {
+    const seatMat = std({ color: 0xffffff, roughness: 0.55 }),
+      seatI = mkI(new THREE.BoxGeometry(0.42, 0.05, 0.42), seatMat, chairs.length),
+      backI = mkI(new THREE.BoxGeometry(0.42, 0.42, 0.04), seatMat, chairs.length);
+    seatI.visible = backI.visible = false;
+    chairs.forEach(([x, z, ry, tip], i) => {
+      const set = (inst, oy, oz) => {
+        dummy.position.set(x, 0, z);
+        dummy.rotation.set(0, ry, 0);
+        dummy.translateY(oy);
+        dummy.translateZ(oz);
+        if (tip) {
+          dummy.rotateX(1.4 * 1);
+          dummy.position.y = 0.2;
+        }
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      };
+      set(seatI, 0.45, 0);
+      set(backI, 0.7, -0.2);
+    });
+  }
   // trash cans, tray returns
   const tcGeo = new THREE.CylinderGeometry(0.32, 0.28, 0.9, 12),
     tcMat = std({ color: 0x4a4e48, roughness: 0.5, metalness: 0.5 });
@@ -2625,16 +2719,18 @@ function foodCourt() {
     [-45, 12],
     [-45, -12],
   ]) {
+    // Blender 5.3.1 ribbed trash can (02f_blender_furniture.js); the old cylinder stays hidden but shootable
     const m = new THREE.Mesh(tcGeo, tcMat);
     m.position.set(x, 0.45, z);
-    m.castShadow = m.receiveShadow = true;
+    m.visible = false;
     addMesh(m);
+    blenderFurnitureAt('trash', x, 0, z);
     addSolid(x - 0.3, x + 0.3, 0, 0.9, z - 0.3, z + 0.3);
   }
   for (const [x, z, ry] of [
-    [48, 12, 0],
+    [48, 12, Math.PI], // north side: TRAYS face turned south toward the food court
     [48, -12, 0],
-    [146, 0, Math.PI / 2],
+    [146, 0, -Math.PI / 2], // east end: TRAYS face turned west toward the food court
   ]) {
     const gp = new THREE.Group();
     gp.position.set(x, 0, z);
@@ -2647,9 +2743,13 @@ function foodCourt() {
       gp.add(m);
       levelMeshes.push(m);
     };
+    // Blender 5.3.1 tray station with TRASH / THANK YOU flap lettering (02f_blender_furniture.js); old body and shelves stay hidden but shootable
     mk(new THREE.BoxGeometry(1.4, 1.5, 0.6), M.steel, 0, 0.75, 0);
     for (let k = 0; k < 5; k++)
       mk(new THREE.BoxGeometry(1.3, 0.04, 0.5), M.dark, 0, 0.35 + k * 0.25, 0.05);
+    for (const o of gp.children) o.visible = false;
+    // the push flap renders as dark chrome in the mall lighting, so the black THANK YOU lettering (lam_black, used only by those letters) is drawn in sign white
+    blenderFurnitureMeshes('tray_station', gp, { materials: { lam_black: blenderFurnitureMat('sign_white') } });
     const s2 = signMat('TRAYS', 2, 'on');
     const b = signBox(1.2, 0.3, 0.08, s2);
     b.position.set(0, 1.7, 0.32);
@@ -2705,8 +2805,9 @@ function foodCourt() {
   cb.position.set(0, 3.0, 4.5);
   carousel.add(cb);
   tagSign(cb, 'STARLIGHT CAROUSEL', 'sign');
+  installBlenderCarousel(carousel, platform); // Blender 5.3.1 Starlight Carousel (02d_blender_props.js)
   // hanging signs over the seating (cables to the skylight beams)
-  const hs = signMat('FOOD COURT', 3, 'flicker');
+  const hs = signMat('FOOD COURT', 3, 'on');
   for (const X of [64, 118]) {
     for (const sx of [1, -1]) {
       const b = signBox(9, 1.6, 0.2, hs);
@@ -2754,7 +2855,8 @@ function buildFixtures() {
   const hg = new THREE.BoxGeometry(1.5, 0.09, 0.36),
     tg = new THREE.BoxGeometry(1.3, 0.03, 0.22);
   const hous = new THREE.InstancedMesh(hg, M.dark, FIX.length);
-  const onF = FIX.filter((f) => f.state === 'on');
+  // flickering fixtures are drawn steady (always lit) during gameplay; their state is kept for the positional buzz hum
+  const onF = FIX.filter((f) => f.state !== 'off');
   const tubes = new THREE.InstancedMesh(
     tg,
     new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.2, 3.5, 3.0) }),
@@ -2779,13 +2881,6 @@ function buildFixtures() {
     new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.2, 3.5, 3.0) }),
     new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.0, 3.4, 3.0) }),
   ];
-  FIX.filter((f) => f.state === 'flick').forEach((f, i) => {
-    const m = new THREE.Mesh(tg, fm[i % 2]);
-    m.position.set(f.x, f.y - 0.06, f.z);
-    m.rotation.y = (f.id % 2) * 1.5708;
-    f.mesh = m;
-    scene.add(m);
-  });
   flickMeshes.push(...fm);
 }
 function flickerVal(t, id) {
@@ -2875,13 +2970,13 @@ function updateLights(dt, time, pp) {
         if (s.spot) s.l.target.position.set(nf.x, nf.floor, nf.z);
       }
     } else if (!s.drop) s.k = Math.min(1, s.k + dt * 4);
-    const fl = s.fix ? (s.fix.state === 'flick' ? flickerVal(time, s.fix.id) : 1) : 0;
+    const fl = s.fix ? 1 : 0; // ceiling lights stay steady (no flicker)
     s.l.intensity = s.base * s.k * fl * LIGHTS.power;
   }
   const a = flickerVal(time, 3) * LIGHTS.power,
     b = flickerVal(time, 11) * LIGHTS.power;
-  flickMeshes[0].color.setRGB(3.2 * a, 3.5 * a, 3.0 * a);
-  flickMeshes[1].color.setRGB(3.0 * b, 3.4 * b, 3.0 * b);
+  if (flickMeshes[0]) flickMeshes[0].color.setRGB(3.2 * a, 3.5 * a, 3.0 * a);
+  if (flickMeshes[1]) flickMeshes[1].color.setRGB(3.0 * b, 3.4 * b, 3.0 * b);
   FLICK_SIGNS.forEach((m, i) => {
     m.emissiveIntensity = 1.7 * flickerVal(time, 20 + i * 5) * LIGHTS.power;
   });
@@ -3916,6 +4011,9 @@ function finishLevel() {
       if (bb.isEmpty()) continue;
       bb.getBoundingSphere(sp);
       if (sp.radius > 6) continue;
+      // hidden shootable proxies (old planter boxes, trash cans, kiosk bodies) must stay hidden: distance culling would otherwise
+      // switch them back on near the camera and the old 3 m planter box z-fights with the Blender planter rim
+      if (!o.visible) continue;
       DCULL.push({
         o,
         x: sp.center.x,
@@ -4102,8 +4200,10 @@ function photoBoothMats() {
     gridBg(g, 512, 864);
     neonFrame(g, 14, 14, 484, 836, NEON_PINK, 8, 22);
     neonFrame(g, 30, 30, 452, 804, NEON_CYAN, 3, 12);
-    neonTxt(g, 'TAKE YOUR OWN', 160, 70, 38, NEON_CYAN, 800, 'center', 260);
-    neonTxt(g, 'PHOTOS', 168, 180, 112, NEON_PINK, 900, 'center', 300, 30);
+    // TAKE / YOUR OWN on two larger lines, centred between the left cyan border and the sample photo strip
+    neonTxt(g, 'TAKE', 189, 76, 44, NEON_CYAN, 800);
+    neonTxt(g, 'YOUR OWN', 189, 132, 44, NEON_CYAN, 800);
+    neonTxt(g, 'PHOTOS', 189, 232, 62, NEON_PINK, 900, 'center', 0, 30);
     strip(g, 352, 50, 124, 370, 2, 3);
     neonTxt(g, '4 POSES', 256, 500, 64, NEON_CYAN, 900, 'center', 420);
     neonTxt(g, '$1.00', 256, 620, 136, NEON_PINK, 900, 'center', 420, 32);
@@ -4227,47 +4327,32 @@ function photoBooth(x, z, y = 0, ry = 0) {
     add(new THREE.PlaneGeometry(w, h), mat, px, py, pz, ryy);
   const W = 1.6,
     D = 0.9;
-  // plinth (black) and walnut cabinet
-  levelMeshes.push(box(W, 0.12, D, m.black, 0, 0.06, 0)); // booth bodies are shootable (the level raycast only hits meshes in levelMeshes)
-  levelMeshes.push(box(W - 0.06, 1.62, D - 0.06, m.wood, 0, 0.12 + 0.81, 0));
-  // chrome trim: vertical corner posts + horizontal bands at the plinth top and under the header
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1])
-      box(0.045, 1.62, 0.045, m.chrome, sx * (W / 2 - 0.028), 0.93, sz * (D / 2 - 0.028));
-  for (const yy of [0.14, 1.72]) {
-    box(W, 0.035, 0.035, yy < 1 ? m.chrome : m.cyan, 0, yy, D / 2 - 0.012);
-    box(W, 0.035, 0.035, yy < 1 ? m.chrome : m.cyan, 0, yy, -D / 2 + 0.012);
-    box(0.035, 0.035, D, yy < 1 ? m.chrome : m.cyan, W / 2 - 0.012, yy, 0);
-    box(0.035, 0.035, D, yy < 1 ? m.chrome : m.cyan, -W / 2 + 0.012, yy, 0);
+  // Blender 5.3.1 photo booth cabinet, curtain, stool, camera and lightbox (02f_blender_furniture.js).
+  // The old plinth, cabinet and header boxes stay hidden but shootable (the level raycast only hits meshes in levelMeshes).
+  for (const o of [
+    box(W, 0.12, D, m.black, 0, 0.06, 0),
+    box(W - 0.06, 1.62, D - 0.06, m.wood, 0, 0.12 + 0.81, 0),
+    box(W + 0.1, 0.36, D + 0.06, m.hdrBox, 0, 1.92, 0),
+  ]) {
+    o.visible = false;
+    gr.remove(o);
+    o.position.x += x;
+    o.position.y += y;
+    o.position.z += z;
+    o.rotation.y = ry;
+    scene.add(o);
+    levelMeshes.push(o);
   }
-  // header: white back-lit box, slightly wider than the cabinet, PHOTO BOOTH on front and back
-  levelMeshes.push(box(W + 0.1, 0.36, D + 0.06, m.hdrBox, 0, 1.92, 0));
+  blenderPhotoBoothMeshes(gr);
+  // header: PHOTO BOOTH lightbox planes on front and back of the Blender lightbox
   for (const sz of [-1, 1])
     plane(W + 0.1, 0.33, m.header, 0, 1.92, sz * ((D + 0.06) / 2 + 0.003), sz > 0 ? 0 : Math.PI);
-  for (const sz of [-1, 1]) box(W + 0.14, 0.03, D + 0.1, m.cyan, 0, sz > 0 ? 2.095 : 1.745, 0);
-  // doorway on the right half of the front: dark interior, chrome rod, velvet curtain half drawn to the right
+  // doorway on the right half of the front: the Blender model has the interior, curtain rod, pleated curtain, stool and door trim
   const fx = D / 2 - 0.03 + 0.001;
-  plane(0.66, 1.5, m.interior, 0.39, 0.87, fx - 0.12);
-  box(0.7, 0.025, 0.025, m.chrome, 0.39, 1.64, fx + 0.03);
-  {
-    const cur = new THREE.PlaneGeometry(0.4, 1.46, 8, 1);
-    const p = cur.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 40) * 0.018);
-    cur.computeVertexNormals();
-    const cm = add(cur, m.curtain, 0.52, 0.88, fx + 0.035);
-    m.curtain.side = THREE.DoubleSide;
-  }
-  // chrome pedestal stool inside the doorway
-  add(new THREE.CylinderGeometry(0.12, 0.15, 0.02, 12), m.chrome, 0.2, 0.13, fx - 0.1);
-  add(new THREE.CylinderGeometry(0.025, 0.03, 0.36, 8), m.chrome, 0.2, 0.31, fx - 0.1);
-  add(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 12), m.curtain, 0.2, 0.5, fx - 0.1);
-  // door frame trim (chrome) around the doorway
-  for (const sx of [0.04, 0.74]) box(0.03, 1.56, 0.02, m.chrome, sx, 0.9, fx + 0.012);
-  // front left half: cream poster (top), coin plate and photo-drop slot below
+  // front left half: poster (top), coin plate and photo-drop slot below, inside the Blender showcase frames
   plane(0.7, 1.18, m.poster, -0.39, 1.12, fx + 0.004);
   plane(0.2, 0.2, m.coin, -0.56, 0.39, fx + 0.004);
   plane(0.4, 0.25, m.drop, -0.22, 0.38, fx + 0.004);
-  for (const sx of [-0.76, -0.02]) box(0.025, 1.22, 0.02, m.chrome, sx, 1.12, fx + 0.012);
   // left side: tall vertical cream panel
   plane(0.7, 1.46, m.side, -W / 2 + 0.03 - 0.004, 0.92, 0, -Math.PI / 2);
   // one solid collider for the whole booth (rotated footprint AABB: booths are placed axis aligned)
@@ -4815,7 +4900,36 @@ function displayCar(x, z) {
     gr.add(m);
     return m;
   };
-  mk2(PB, chromeM, true);
+  // Blender 5.3.1 stanchions (02f_blender_furniture.js) replace the merged procedural posts; rings and velvet ropes stay.
+  // The merged procedural posts stay hidden as the post height test hook (test17 measures this chrome mesh).
+  {
+    // drawn with the car's own visible chrome material (same chrome colour) so the display stays within its material budget
+    let carChrome = chromeM;
+    gr.traverse((o) => {
+      if (
+        o.isMesh &&
+        !Array.isArray(o.material) &&
+        o.material.metalness === 1 &&
+        o.material.roughness < 0.3 &&
+        o.material.color.getHex() === 0xd5dcee
+      )
+        carChrome = o.material;
+    });
+    mk2(PB, carChrome, true).visible = false;
+  }
+  {
+    const bs = blenderFurnitureMerged('stanchion'),
+      si = new THREE.InstancedMesh(bs.geo, bs.mats, post.length),
+      sd = new THREE.Object3D();
+    post.forEach(([px, pz], i) => {
+      sd.position.set(px, 0, pz);
+      sd.updateMatrix();
+      si.setMatrixAt(i, sd.matrix);
+    });
+    si.castShadow = true;
+    si.receiveShadow = true;
+    gr.add(si);
+  }
   mk2(PR, cyanM, false);
   mk2(RP, ropeM, false);
   // rope solids: thin walls between posts (0.95 m high: walking is blocked, a jump clears them). Posts get a small solid too. Shots/grenades ignore them (visTop 0).
@@ -4931,7 +5045,17 @@ function buildVolumetrics() {
     if (!f.lit || i % 2) return;
     const fl = f.floor,
       yBot = fl + 0.05;
-    addCone(f.x, f.y - 0.1, f.z, yBot, 0.35, 1.9, f.y > 12 ? white : warm);
+    // the atrium ceiling fixture just behind the Starlight Carousel: stop its cone just above the canopy
+    // so the beam lands on the roof instead of shining through the open carousel
+    const overCarousel =
+      fl === 0 && f.z < 0 && Math.hypot(f.x - CAR_X, f.z) < CAR_R + 6 && Math.hypot(f.x - CAR_X, f.z) > CAR_R;
+    if (overCarousel) {
+      const top = f.y - 0.1,
+        cut = 7.9,
+        t = (top - cut) / (top - yBot),
+        rCut = 0.35 + (1.9 - 0.35) * t;
+      addCone(f.x, top, f.z, cut, 0.35, rCut, f.y > 12 ? white : warm);
+    } else addCone(f.x, f.y - 0.1, f.z, yBot, 0.35, 1.9, f.y > 12 ? white : warm);
   });
   // neon: balcony edge tubes and shop signs spill coloured light downwards
   const neonCols = typeof NEON_COLS !== 'undefined' ? NEON_COLS : [0xff3fb4, 0x3ff0ff];

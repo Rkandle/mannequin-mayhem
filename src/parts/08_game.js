@@ -521,7 +521,10 @@ function updateGun(dt) {
   // Firing out of a sprint: drop the sprint pose at once so the first shot leaves a raised, level muzzle
   // (otherwise the tracer streaks upward from the lowered, tilted sprint pose while the weapon rises).
   const wantsFire = (cw.auto ? mouseDown : gun.queued || mouseDown) && !gun.sw;
-  if (wantsFire && gun.sprint > 0) gun.sprint = 0;
+  if (wantsFire && gun.sprint > 0) {
+    gun.sprint = 0;
+    animateVM(0); // raise the weapon to the level firing pose before fire() reads the muzzle
+  }
   const adsT = adsHeld && !gun.reloading && gun.sprint < 0.5 && !gun.sw ? 1 : 0;
   gun.ads += (adsT - gun.ads) * (1 - Math.exp(-(cw.scope ? 7.5 : 12) * dt));
   updateReload(dt);
@@ -1896,6 +1899,7 @@ function step(dt, noRender) {
   paUpdate(dt);
   colossusUpdate(dt);
   updateSpray(dt);
+  updateBlenderFountain(dt, G.time);
   updateMotes(dt, player.pos);
   updateVolumetrics(dt, G.time);
   if (carousel) carousel.rotation.y += dt * 0.25;
