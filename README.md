@@ -137,6 +137,14 @@ Game source lives in `src/parts/`. The build script concatenates those parts, em
 
 ## Changelog
 
+### Blender mall architecture, furniture, lighting and gameplay polish
+
+- **Blender mall landmarks:** Replaced the procedural atrium fountain, Starlight Carousel, and roped-off atrium display sports car with detailed Blender 5.3.1 models, including animated cascading fountain water jets, neon trim, and DoubleSide carousel canopy undersides.
+- **Blender mall furniture and props:** Replaced procedural benches, trash cans, map kiosks, food court tray stations, food court tables and chairs, palm planters, and rope stanchions with Blender models. Added recessed bark mulch beds inside wide concrete seating rims on all palm planters and fixed planter rim z-fighting.
+- **Mall layout and lighting polish:** Made ceiling fluorescent fixtures stay steadily lit during gameplay, aligned fountain, balcony, escalator, and concourse benches, cleared the food court table overlap, removed bare concrete low-cover blocks and scattered floor paper flyers, and fixed pillar/balcony seam gaps and flickering store signs.
+- **Audio and HUD polish:** Restored the original synth weapon SFX, synced the intro boom to the Colossus reveal, and removed the on-screen Colossus PA subtitle bar while keeping the PA voice and visor pulse intact.
+- **Combat fix:** Fixed sprint-to-fire muzzle alignment so firing out of a sprint always raises and levels the weapon before spawning the shot.
+
 ### Blender models, Soundbox soundtrack and Colossus PA voice
 
 - **Blender 3D models:** Six Blender neon weapons with cyberpunk detailing, muscular Blender arms and tactical gloves, and new Blender 5.3.1 mall palm trees with curved ringed bark trunks, crownshafts and layered pinnate crowns of 22 arching fronds.
