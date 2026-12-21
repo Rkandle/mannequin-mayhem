@@ -1269,7 +1269,7 @@ function buildLevel() {
         // spine balcony bench: seat toward the atrium (z = 0), backrest toward the storefronts
         else bench(x + 2, s * 25.4, F, s > 0 ? Math.PI : 0);
       }
-    for (const x of [-106, 146]) bench(x, 0, F, x < 0 ? 1.57 + Math.PI : 1.57); // seat toward the atrium, backrest toward the end wall
+    for (const x of [-106, 146]) bench(x, 0, F, x < 0 ? 1.57 : 1.57 + Math.PI); // backrest against the end wall, seat toward the atrium
   }
   // rubble + paper (ground floor)
   const rg = new THREE.BoxGeometry(1, 1, 1);
@@ -1941,6 +1941,8 @@ function vending(x, z, y = 0, ry = 0) {
   gr.add(body);
   levelMeshes.push(body);
   blenderFurnitureMeshes('kiosk', gr);
+  // the intro dolly passes through the (-68, 0) kiosk: keep its Blender pieces out of the merged static chunks so the intro can hide them with the group
+  if (Math.abs(x + 68) < 0.1 && Math.abs(z) < 0.1 && y === 0) gr.traverse((o) => (o.userData.dynamic = true));
   const ca = Math.abs(Math.cos(ry)),
     sa = Math.abs(Math.sin(ry));
   const hx = (KIOSK_LONG * ca + KIOSK_SHORT * sa) / 2,

@@ -153,13 +153,25 @@ function _spawnTracer(a, b, col, w, life) {
   t.m.material.opacity = 1;
   t.life = t.life0 = life || 0.07;
   t.m.visible = true;
+  t.end = b.clone();
+  t.fromMuzzle = true;
 }
 function updateTracers(dt) {
   for (const t of tracers) {
     if (t.life <= 0) continue;
     t.life -= dt;
     t.m.material.opacity = Math.max(0, t.life / t.life0);
-    if (t.life <= 0) t.m.visible = false;
+    if (t.life <= 0) {
+      t.m.visible = false;
+      continue;
+    }
+    // keep the beam attached to the muzzle while the player runs: the start follows the current muzzle, the hit end stays put
+    if (t.fromMuzzle && t.end && typeof muzzleWorld === 'function' && state === 'playing') {
+      muzzleWorld(t.m.position);
+      const d = t.m.position.distanceTo(t.end);
+      t.m.lookAt(t.end);
+      t.m.scale.z = d;
+    }
   }
 }
 function updateParticles(dt) {

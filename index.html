@@ -5788,7 +5788,7 @@ function buildLevel() {
         // spine balcony bench: seat toward the atrium (z = 0), backrest toward the storefronts
         else bench(x + 2, s * 25.4, F, s > 0 ? Math.PI : 0);
       }
-    for (const x of [-106, 146]) bench(x, 0, F, x < 0 ? 1.57 + Math.PI : 1.57); // seat toward the atrium, backrest toward the end wall
+    for (const x of [-106, 146]) bench(x, 0, F, x < 0 ? 1.57 : 1.57 + Math.PI); // backrest against the end wall, seat toward the atrium
   }
   // rubble + paper (ground floor)
   const rg = new THREE.BoxGeometry(1, 1, 1);
@@ -6460,6 +6460,8 @@ function vending(x, z, y = 0, ry = 0) {
   gr.add(body);
   levelMeshes.push(body);
   blenderFurnitureMeshes('kiosk', gr);
+  // the intro dolly passes through the (-68, 0) kiosk: keep its Blender pieces out of the merged static chunks so the intro can hide them with the group
+  if (Math.abs(x + 68) < 0.1 && Math.abs(z) < 0.1 && y === 0) gr.traverse((o) => (o.userData.dynamic = true));
   const ca = Math.abs(Math.cos(ry)),
     sa = Math.abs(Math.sin(ry));
   const hx = (KIOSK_LONG * ca + KIOSK_SHORT * sa) / 2,
@@ -12943,13 +12945,25 @@ function _spawnTracer(a, b, col, w, life) {
   t.m.material.opacity = 1;
   t.life = t.life0 = life || 0.07;
   t.m.visible = true;
+  t.end = b.clone();
+  t.fromMuzzle = true;
 }
 function updateTracers(dt) {
   for (const t of tracers) {
     if (t.life <= 0) continue;
     t.life -= dt;
     t.m.material.opacity = Math.max(0, t.life / t.life0);
-    if (t.life <= 0) t.m.visible = false;
+    if (t.life <= 0) {
+      t.m.visible = false;
+      continue;
+    }
+    // keep the beam attached to the muzzle while the player runs: the start follows the current muzzle, the hit end stays put
+    if (t.fromMuzzle && t.end && typeof muzzleWorld === 'function' && state === 'playing') {
+      muzzleWorld(t.m.position);
+      const d = t.m.position.distanceTo(t.end);
+      t.m.lookAt(t.end);
+      t.m.scale.z = d;
+    }
   }
 }
 function updateParticles(dt) {
@@ -20865,8 +20879,9 @@ function fire(w, st) {
   // Firing out of a sprint: level the muzzle before reading it, so the shot never leaves the lowered, tilted sprint pose
   if (gun.sprint > 0) {
     gun.sprint = 0;
-    animateVM(0);
   }
+  // refresh the viewmodel pose (run bob / sway included) before the muzzle is read, so the beam leaves the barrel as drawn this frame
+  animateVM(0);
   if (!w.launcher && w.id !== 'shotgun' && w.id !== 'sniper') ejectCasing(w);
   wFlash.color.setHex(PAL[w.id].glow);
   wFlash.intensity = 2.2 * w.vm.flash;
