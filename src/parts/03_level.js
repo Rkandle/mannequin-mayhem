@@ -928,11 +928,14 @@ function buildWing(W, ci0) {
       }
   // fixtures
   for (const z of [48, 74, 100]) palmPlanter(c + (W.ax < 0 ? 4 : -4), Z(z), 0);
+  // ground-floor wing benches: all on the palm tree row line (dx = 4), spaced between the planters at z 48 / 74 / 100,
+  // long axis along the wing, seat facing the open concourse side of the row. The escalator landing (dx -9, z 34) stays clear.
+  const benchRy = W.ax < 0 ? 1.57 : -1.57; // long axis along the wing, seat toward the wing centre line, backrest toward the outer strip
   for (const [dx, z, r] of [
-    [6, 60, 0],
-    [-6, 88, 0],
-    [9, 104, 1.57],
-    [-9, 34, 1.57],
+    [4, 37, benchRy], // moved off the escalator landing into the open concourse on the palm row
+    [4, 61, benchRy],
+    [4, 87, benchRy],
+    [4, 110, benchRy],
   ])
     bench(c + dx * -W.ax, Z(z), 0, r);
   for (const [dx, z, w, d] of [
@@ -949,10 +952,9 @@ function buildWing(W, ci0) {
     const sx = -W.ax;
     /* the strip without the escalator */ for (const z of [46, 70, 94]) {
       if (((z / 24) | 0) % 2) palmPlanter(c + sx * 18, Z(z), F);
-      else bench(c + sx * 18, Z(z), F, 1.57);
+      // wing balcony bench: seat toward the wing atrium (centre line x = c), backrest toward the outer wall
+      else bench(c + sx * 18, Z(z), F, sx > 0 ? -1.57 : 1.57);
     }
-    boxAt(2.4, 1.0, 0.9, M.conc, c, F, Z(120));
-    boxAt(0.9, 1.0, 2.4, M.conc, c - sx * 18, F, Z(104));
   }
   const rg = new THREE.BoxGeometry(1, 1, 1);
   for (let i = 0; i < 40; i++) {
@@ -1161,7 +1163,7 @@ function buildLevel() {
     ); /* neon rim/foot/bowl rings, underwater lights, tile trim - visuals only, collider unchanged */
     installBlenderFountain(fx); /* Blender 5.3.1 detailed fountain with animated water (02e_blender_fountain.js) */
   }
-  // ---- planters, benches, covers: ground ----
+  // ---- planters, benches: ground ----
   for (const [px, pz] of [
     [-92, 10],
     [-92, -10],
@@ -1186,10 +1188,11 @@ function buildLevel() {
       px === -76 && pz === 0 ? 4 : 0,
     ); /* the ground palm at (-76, 0) stands under the level-2 west cross-bridge: 4 trunk segments keep its crown >= 1 m under the bridge underside */
   for (const [bx, bz, br] of [
-    [-30, 6.2, 0],
+    // benches around the atrium fountain (centre -30, 0): seat toward the fountain, backrest outward
+    [-30, 6.2, Math.PI],
     [-30, -6.2, 0],
     [-36, 0, 1.57],
-    [-24, 0, 1.57],
+    [-24, 0, -1.57],
     [-70, 8, 0],
     [-70, -8, 0],
     [-84, 0, 1.57],
@@ -1213,7 +1216,7 @@ function buildLevel() {
     [-96, -4, 2.0, 0.8],
     [40, -8, 2.2, 0.8],
     [52, 8, 2.2, 0.8],
-    [64, -6, 0.8, 2.0],
+    [64, -7.3, 0.8, 2.0], /* moved 1.3 m south: it overlapped a food court table and chair */
     [112, 10, 2.2, 0.8],
     [124, -8, 0.8, 2.2],
     [136, 2, 2.2, 0.8],
@@ -1248,15 +1251,7 @@ function buildLevel() {
     ],
   ])
     for (const [x, z] of list) vending(x, z, F, 0);
-  for (const [x, y, z, w, h, d] of [
-    [-72, 0, -10, 2.2, 1.0, 1.0],
-    [-50, 0, 8, 2.0, 1.1, 1.0],
-    [-10, 0, 8, 1.0, 1.1, 2.0],
-    [16, 0, 9, 1.0, 1.1, 2.0],
-    [-84, 0, 14, 2.0, 1.0, 1.0],
-  ])
-    boxAt(w, h, d, M.conc, x, y, z);
-  // ---- upper floors: planters, benches and low cover along the strips ----
+  // ---- upper floors: planters and benches along the strips ----
   for (const F of [F1, F2]) {
     for (let x = -88; x <= 130; x += 22)
       for (const s of [1, -1]) {
@@ -1271,20 +1266,10 @@ function buildLevel() {
           /* left out: a photo booth stands here */
         } else if (((x + 88) / 22 + (s > 0 ? 0 : 1) + (F > 6 ? 1 : 0)) % 2)
           palmPlanter(x + 2, s * 25.4, F);
-        else bench(x + 2, s * 25.4, F, 0);
+        // spine balcony bench: seat toward the atrium (z = 0), backrest toward the storefronts
+        else bench(x + 2, s * 25.4, F, s > 0 ? Math.PI : 0);
       }
-    for (const [x, z, w, d] of [
-      [-70, 24, 2.4, 0.9],
-      [-14, -24, 2.4, 0.9],
-      [34, 25.7, 1.0, 2.4],
-      [60, -24, 2.4, 0.9],
-      [104, 24, 2.4, 0.9],
-      [120, -25.5, 0.9, 2.4],
-      [-106, 8, 1.0, 2.4],
-      [146, -8, 1.0, 2.4],
-    ])
-      boxAt(w, 1.0, d, M.conc, x, F, z);
-    for (const x of [-106, 146]) bench(x, 0, F, 1.57);
+    for (const x of [-106, 146]) bench(x, 0, F, x < 0 ? 1.57 + Math.PI : 1.57); // seat toward the atrium, backrest toward the end wall
   }
   // rubble + paper (ground floor)
   const rg = new THREE.BoxGeometry(1, 1, 1);
@@ -1631,7 +1616,7 @@ function bench(x, z, y = 0, ry = 0) {
   scene.add(gr);
   // Blender 5.3.1 oak slat bench with brass legs and neon edge strips (02f_blender_furniture.js)
   levelMeshes.push(...blenderFurnitureMeshes('bench', gr));
-  if (ry) addSolid(x - 0.35, x + 0.35, y, y + 0.5, z - 1.2, z + 1.2);
+  if (Math.abs(Math.sin(ry)) > 0.5) addSolid(x - 0.35, x + 0.35, y, y + 0.5, z - 1.2, z + 1.2);
   else addSolid(x - 1.2, x + 1.2, y, y + 0.5, z - 0.35, z + 0.35);
 }
 function tippedTable(x, z, w, d, y = 0) {
@@ -2744,9 +2729,9 @@ function foodCourt() {
     addSolid(x - 0.3, x + 0.3, 0, 0.9, z - 0.3, z + 0.3);
   }
   for (const [x, z, ry] of [
-    [48, 12, 0],
+    [48, 12, Math.PI], // north side: TRAYS face turned south toward the food court
     [48, -12, 0],
-    [146, 0, Math.PI / 2],
+    [146, 0, -Math.PI / 2], // east end: TRAYS face turned west toward the food court
   ]) {
     const gp = new THREE.Group();
     gp.position.set(x, 0, z);
@@ -2871,7 +2856,8 @@ function buildFixtures() {
   const hg = new THREE.BoxGeometry(1.5, 0.09, 0.36),
     tg = new THREE.BoxGeometry(1.3, 0.03, 0.22);
   const hous = new THREE.InstancedMesh(hg, M.dark, FIX.length);
-  const onF = FIX.filter((f) => f.state === 'on');
+  // flickering fixtures are drawn steady (always lit) during gameplay; their state is kept for the positional buzz hum
+  const onF = FIX.filter((f) => f.state !== 'off');
   const tubes = new THREE.InstancedMesh(
     tg,
     new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.2, 3.5, 3.0) }),
@@ -2896,13 +2882,6 @@ function buildFixtures() {
     new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.2, 3.5, 3.0) }),
     new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.0, 3.4, 3.0) }),
   ];
-  FIX.filter((f) => f.state === 'flick').forEach((f, i) => {
-    const m = new THREE.Mesh(tg, fm[i % 2]);
-    m.position.set(f.x, f.y - 0.06, f.z);
-    m.rotation.y = (f.id % 2) * 1.5708;
-    f.mesh = m;
-    scene.add(m);
-  });
   flickMeshes.push(...fm);
 }
 function flickerVal(t, id) {
@@ -2992,13 +2971,13 @@ function updateLights(dt, time, pp) {
         if (s.spot) s.l.target.position.set(nf.x, nf.floor, nf.z);
       }
     } else if (!s.drop) s.k = Math.min(1, s.k + dt * 4);
-    const fl = s.fix ? (s.fix.state === 'flick' ? flickerVal(time, s.fix.id) : 1) : 0;
+    const fl = s.fix ? 1 : 0; // ceiling lights stay steady (no flicker)
     s.l.intensity = s.base * s.k * fl * LIGHTS.power;
   }
   const a = flickerVal(time, 3) * LIGHTS.power,
     b = flickerVal(time, 11) * LIGHTS.power;
-  flickMeshes[0].color.setRGB(3.2 * a, 3.5 * a, 3.0 * a);
-  flickMeshes[1].color.setRGB(3.0 * b, 3.4 * b, 3.0 * b);
+  if (flickMeshes[0]) flickMeshes[0].color.setRGB(3.2 * a, 3.5 * a, 3.0 * a);
+  if (flickMeshes[1]) flickMeshes[1].color.setRGB(3.0 * b, 3.4 * b, 3.0 * b);
   FLICK_SIGNS.forEach((m, i) => {
     m.emissiveIntensity = 1.7 * flickerVal(time, 20 + i * 5) * LIGHTS.power;
   });
@@ -4033,6 +4012,9 @@ function finishLevel() {
       if (bb.isEmpty()) continue;
       bb.getBoundingSphere(sp);
       if (sp.radius > 6) continue;
+      // hidden shootable proxies (old planter boxes, trash cans, kiosk bodies) must stay hidden: distance culling would otherwise
+      // switch them back on near the camera and the old 3 m planter box z-fights with the Blender planter rim
+      if (!o.visible) continue;
       DCULL.push({
         o,
         x: sp.center.x,
