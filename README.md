@@ -12,6 +12,7 @@ I designed and directed this game with Grok Bot and led an audit of its AI-gener
 
 [![Mannequin Mayhem: Neon Edition cover art](media/cover.jpg)](https://rkandle.github.io/mannequin-mayhem/)
 
+[![Gameplay: a mannequin shatters into neon shards in the 1980s neon mall](media/gameplay.gif)](https://rkandle.github.io/mannequin-mayhem/)
 
 ## Trailer
 
