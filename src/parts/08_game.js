@@ -161,8 +161,9 @@ function fire(w, st) {
   // Firing out of a sprint: level the muzzle before reading it, so the shot never leaves the lowered, tilted sprint pose
   if (gun.sprint > 0) {
     gun.sprint = 0;
-    animateVM(0);
   }
+  // refresh the viewmodel pose (run bob / sway included) before the muzzle is read, so the beam leaves the barrel as drawn this frame
+  animateVM(0);
   if (!w.launcher && w.id !== 'shotgun' && w.id !== 'sniper') ejectCasing(w);
   wFlash.color.setHex(PAL[w.id].glow);
   wFlash.intensity = 2.2 * w.vm.flash;
