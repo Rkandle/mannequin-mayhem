@@ -151,7 +151,7 @@ Game source lives in `src/parts/`. The build script concatenates those parts, em
 - **Weapon sound effects:** Studio-mastered synth weapon sounds with upgraded reverb and mastering.
 - **Scatter Laser:** 4x the Photon Rifle's damage at close range, full damage out to 6 m, a smooth taper to 28 m and a 20% floor beyond.
 - **Colossus carry-over:** The boss fight keeps your health and ammo from level 5, and retries restore that entry state.
-- **Colossus PA voice:** The Colossus speaks over the mall PA in the mall announcer's voice, with an intro reveal, phase lines, mid-fight taunts, a final line, a caption bar and syllable-synced visor and seam glow.
+- **Colossus PA voice:** The Colossus speaks over the mall PA in the mall announcer's voice, with an intro reveal, phase lines, mid-fight taunts, a final line and syllable-synced visor and seam glow.
 - **Colossus death cinematic:** Framed on where the Colossus actually fell.
 - **Movement fixes:** Taller escalator and stair rail colliders plus a push-out fallback stop the player landing on or getting wedged by side rails; mannequins no longer get stuck on atrium stairs and escalators or against photo booths and kiosks.
 - **Audio fixes:** Music restores reliably after pause and resume, including in Firefox.
