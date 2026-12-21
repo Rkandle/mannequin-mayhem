@@ -1304,8 +1304,7 @@ function buildLevel() {
       o.updateMatrix();
       ip.setMatrixAt(i, o.matrix);
     }
-    ip.receiveShadow = true;
-    scene.add(ip);
+    // the scattered floor paper flyers are no longer rendered; every rand draw above stays so the level RNG sequence is unchanged
   }
   foodCourt();
   endsBuild(); // cinema + anchor department stores at both ends, wing-end storefronts

@@ -530,9 +530,7 @@ function introCamera(t) {
     const u = clamp((t - 31.9) / 6.4, 0, 1),
       e = ssm(u) * 0.45 + u * 0.55;
     x = lin(-84, -67, e);
-    // the map kiosk at (-68, 0) straddles z 0.3: swing the dolly sideways around it so the camera never enters the
-    // housing and sees it sliced into strips by the near plane, then rejoin the centre line once past its east face
-    z = 0.3 + 0.95 * ssm((x + 70.6) / 1.8) * (1 - ssm((x + 67.45) / 0.4));
+    z = 0.3;
     y = 1.52 + Math.sin(x * 2.3) * 0.022 * (1 - u);
     yaw = -Math.PI / 2 + Math.sin(t * 0.37) * 0.035 + 0.06 * ssm((t - 33) / 4);
     pitch = -0.015 + Math.sin(t * 0.29) * 0.012;
@@ -737,6 +735,7 @@ function introUpdate(dt) {
 
   introApplyLight(t);
   introCamera(t);
+  introKioskSolid();
   const cx = camera.position.x,
     cz = camera.position.z;
   for (const a of INTRO.actors) introActor(a, t, cx, cz);
@@ -1326,6 +1325,7 @@ function startIntro() {
 }
 function finishIntro(natural) {
   if (!INTRO.on) return;
+  introKioskSolid(true);
   INTRO.on = false;
   INTRO.actors.length = 0;
   INTRO.hero = null;
@@ -1386,3 +1386,41 @@ addEventListener('keydown', (e) => {
 addEventListener('pointerdown', () => {
   if (state === 'intro') skipIntro();
 });
+
+// Straight intro dolly through the map kiosk at (-68, 0), kept solid like the prior version.
+// The Blender kiosk end panels break into vertical strips as the camera gets close, so during the intro the old
+// solid kiosk body box (the prior version's visible body) is drawn over them. From the frame the camera reaches
+// the kiosk's west face until it is past the east face, the whole kiosk group is hidden, so the near plane never
+// slices it into segments. Everything is restored once the camera is past it or the intro ends.
+let INTRO_KIOSK = null;
+function introKioskSolid(restore) {
+  if (!INTRO_KIOSK) {
+    const k = KIOSKS.find((k) => Math.abs(k.x + 68) < 0.1 && Math.abs(k.z) < 0.1 && k.y === 0);
+    if (!k) return;
+    const body = k.group.children.find((o) => o.geometry && o.geometry.type === 'BoxGeometry');
+    if (!body) return;
+    INTRO_KIOSK = { k, body, kids: null };
+  }
+  const S = INTRO_KIOSK,
+    west = S.k.x - KIOSK_LONG / 2,
+    east = S.k.x + KIOSK_LONG / 2,
+    cx = camera.position.x;
+  if (restore || cx > east + 0.1) {
+    if (S.kids) {
+      S.k.group.children.forEach((o, i) => (o.visible = S.kids[i]));
+      S.kids = null;
+    }
+    S.body.visible = false;
+    return;
+  }
+  if (cx >= west) {
+    if (!S.kids) S.kids = S.k.group.children.map((o) => o.visible);
+    for (const o of S.k.group.children) o.visible = false;
+    return;
+  }
+  if (S.kids) {
+    S.k.group.children.forEach((o, i) => (o.visible = S.kids[i]));
+    S.kids = null;
+  }
+  S.body.visible = true;
+}
