@@ -144,6 +144,7 @@ Game source lives in `src/parts/`. The build script concatenates those parts, em
 - **Mall layout and lighting polish:** Made ceiling fluorescent fixtures stay steadily lit during gameplay, aligned fountain, balcony, escalator, and concourse benches, cleared the food court table overlap, removed bare concrete low-cover blocks and scattered floor paper flyers, and fixed pillar/balcony seam gaps and flickering store signs.
 - **Audio and HUD polish:** Restored the original synth weapon SFX, synced the intro boom to the Colossus reveal, and removed the on-screen Colossus PA subtitle bar while keeping the PA voice and visor pulse intact.
 - **Combat fix:** Fixed sprint-to-fire muzzle alignment so firing out of a sprint always raises and levels the weapon before spawning the shot.
+- **Intro, bench, and Colossus fixes:** Flipped the ground-floor bench facing the escalator ramp under AEROBICS PLUS, made the intro sequence fly smoothly through a solid mall kiosk, and fixed the Colossus laser sweep so floor warning panels always clear cleanly.
 
 ### Blender models, Soundbox soundtrack and Colossus PA voice
 
