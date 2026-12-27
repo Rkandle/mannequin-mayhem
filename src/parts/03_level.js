@@ -1199,7 +1199,7 @@ function buildLevel() {
     [10, 14, 0],
     [10, -14, 0],
     [18, 3, 0],
-    [-52, 14, 0],
+    [-52, 14, Math.PI], // ground floor under AEROBICS PLUS: backrest against the escalator ramp wall, seat toward the atrium
     [-52, -14, 0],
     [30, -10, 0],
     [34, 10, 0],

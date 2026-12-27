@@ -529,7 +529,9 @@ function introCamera(t) {
   } else if (t < I_SURGE) {
     const u = clamp((t - 31.9) / 6.4, 0, 1),
       e = ssm(u) * 0.45 + u * 0.55;
-    x = lin(-84, -67, e);
+    // same straight dolly and the same start/end points and timing, but it eases down to a slower, steady glide
+    // before reaching the map kiosk at (-68, 0) and stays slow through it, so the pass-through reads naturally
+    x = lin(-84, -67, e) + (introDollyKioskX(t) - lin(-84, -67, e)) * ssm((t - 31.9) / 1.2);
     z = 0.3;
     y = 1.52 + Math.sin(x * 2.3) * 0.022 * (1 - u);
     yaw = -Math.PI / 2 + Math.sin(t * 0.37) * 0.035 + 0.06 * ssm((t - 33) / 4);
@@ -1399,10 +1401,9 @@ function introKioskSolid(restore) {
     if (!k) return;
     const body = k.group.children.find((o) => o.geometry && o.geometry.type === 'BoxGeometry');
     if (!body) return;
-    INTRO_KIOSK = { k, body, kids: null };
+    INTRO_KIOSK = { k, body, kids: null, side: body.material.side };
   }
   const S = INTRO_KIOSK,
-    west = S.k.x - KIOSK_LONG / 2,
     east = S.k.x + KIOSK_LONG / 2,
     cx = camera.position.x;
   if (restore || cx > east + 0.1) {
@@ -1410,17 +1411,57 @@ function introKioskSolid(restore) {
       S.k.group.children.forEach((o, i) => (o.visible = S.kids[i]));
       S.kids = null;
     }
+    if (S.body.material.side !== S.side) {
+      S.body.material.side = S.side;
+      S.body.material.needsUpdate = true;
+    }
     S.body.visible = false;
     return;
   }
-  if (cx >= west) {
-    if (!S.kids) S.kids = S.k.group.children.map((o) => o.visible);
-    for (const o of S.k.group.children) o.visible = false;
-    return;
-  }
-  if (S.kids) {
-    S.k.group.children.forEach((o, i) => (o.visible = S.kids[i]));
-    S.kids = null;
+  // Keep only the solid opaque box visible with DoubleSide so the camera glides straight through
+  // a completely solid interior with zero vertical gaps or clipped Blender trim strips.
+  if (!S.kids) S.kids = S.k.group.children.map((o) => o.visible);
+  for (const o of S.k.group.children) o.visible = o === S.body;
+  if (S.body.material.side !== THREE.DoubleSide) {
+    S.body.material.side = THREE.DoubleSide;
+    S.body.material.needsUpdate = true;
   }
   S.body.visible = true;
+}
+
+// Intro dolly x through the (-68, 0) kiosk: monotone cubic Hermite through these [time, x] knots. It matches the
+// original move at 31.9 s (x = -84) and at the 38.3 s surge (x = -67), runs a bit quicker early on, then settles
+// to about 1.35 m/s from just before the kiosk until the surge.
+const INTRO_KIOSK_DOLLY = [
+  [31.9, -84],
+  [33.4, -79.6],
+  [34.8, -74.0],
+  [35.9, -70.6],
+  [38.3, -67.0],
+];
+function introDollyKioskX(t) {
+  const K = INTRO_KIOSK_DOLLY,
+    n = K.length;
+  if (t <= K[0][0]) return K[0][1];
+  if (t >= K[n - 1][0]) return K[n - 1][1];
+  let i = 0;
+  while (t > K[i + 1][0]) i++;
+  const slope = (j) =>
+    j === 0
+      ? (K[1][1] - K[0][1]) / (K[1][0] - K[0][0])
+      : j === n - 1
+        ? (K[n - 1][1] - K[n - 2][1]) / (K[n - 1][0] - K[n - 2][0])
+        : (K[j + 1][1] - K[j - 1][1]) / (K[j + 1][0] - K[j - 1][0]);
+  const [t0, x0] = K[i],
+    [t1, x1] = K[i + 1],
+    h = t1 - t0,
+    u = (t - t0) / h,
+    m0 = slope(i),
+    m1 = slope(i + 1);
+  return (
+    (2 * u ** 3 - 3 * u ** 2 + 1) * x0 +
+    (u ** 3 - 2 * u ** 2 + u) * h * m0 +
+    (-2 * u ** 3 + 3 * u ** 2) * x1 +
+    (u ** 3 - u ** 2) * h * m1
+  );
 }

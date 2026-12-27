@@ -516,6 +516,8 @@ class Boss extends Mannequin {
     const P = BOSS_PH[n];
     for (const k of P.exp) this.wp[k].exposed = true;
     this.neon.color.setHex(P.col).multiplyScalar(2.4);
+    // a phase change interrupts the current attack: drop its floor warning too, otherwise it stays red (life 99)
+    if (this.act && this.act.warn) this.act.warn.life = 0;
     this.act = { k: 'stagger', t: 0, tele: 99, dur: 1.8 };
     this.cd = 1.2;
     this.summonT = n === 2 ? 0.5 : 4;
@@ -538,6 +540,7 @@ class Boss extends Mannequin {
     if (this.state === 'dying') return;
     this.state = 'dying';
     this.dieT = 0;
+    if (this.act && this.act.warn) this.act.warn.life = 0;
     this.act = null;
     this.hp = 0;
     for (const w of Object.values(this.wp)) w.exposed = false;
