@@ -4,9 +4,9 @@
 
 A browser FPS set in a 1980s neon mall, where the display mannequins have powered up after closing time.
 
-**[Play in your browser](https://rkandle.github.io/mannequin-mayhem/)**: one offline HTML file, no install.
+**[Play free in your browser](https://rkandle.github.io/mannequin-mayhem/)**: one offline HTML file, no install.
 
-**[Play on itch.io](https://rkandle.itch.io/mannequin-mayhem-neon-edition)**
+**[Play free on itch.io](https://rkandle.itch.io/mannequin-mayhem-neon-edition)**
 
 I designed and directed this game with Grok Bot and led an audit of its AI-generated test suite, replacing always-passing checks with assertions that verified actual gameplay behavior.
 
