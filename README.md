@@ -80,9 +80,11 @@ The automated test suite covers gameplay mechanics, spatial navigation, collisio
 
 **Validation Result: 493 automated tests passed in headless Chrome.**
 
+Continuous integration installs the pinned dependencies with `npm ci` from the committed `package-lock.json` and verifies that rebuilding the source with `npm run build` reproduces the committed `index.html` byte for byte.
+
 ## Evaluation Integrity & Quality Assurance
 
-Following initial development, I directed a [comprehensive integrity audit](https://github.com/Rkandle/mannequin-mayhem/commit/50145e18aedf31186177672f934d673fdffc027e) of the AI-generated automated test suite to identify false-positive results, vacuous assertions, insufficient validation criteria and suppressed failures.
+Following initial development, I directed a [comprehensive integrity audit](https://github.com/Rkandle/mannequin-mayhem/commit/c6fcfe0d982682dded7f482d5d127483b2416edd) of the AI-generated automated test suite to identify false-positive results, vacuous assertions, insufficient validation criteria and suppressed failures.
 
 The audit strengthened acceptance criteria, eliminated always-passing assertions, improved failure propagation and refined performance measurement across execution environments.
 
