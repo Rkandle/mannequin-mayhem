@@ -132,8 +132,8 @@ Weapons: 1 Photon Rifle, 2 Arc Cannon, 3 Scatter Laser, 4 Ion Sidearm, 5 Lancer 
 ## Build and test
 
 ```bash
-npm install
-python3 src/build.py    # rebuilds index.html from src/parts
+npm ci
+npm run build           # rebuilds index.html from src/parts
 npm test                # needs Google Chrome at /usr/bin/google-chrome
 ```
 
