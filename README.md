@@ -46,7 +46,7 @@ The project demonstrates how human creative direction, critical evaluation and s
 
 - **Multi-floor pathfinding:** One shared 8-connected A* serves every mannequin, running over lazily built, cached per-floor nav grids (2 m cells, one grid per floor). Its open set is a binary min-heap packed into two typed arrays (`NavHeap`), and per-search scratch buffers are reused rather than reallocated. A mannequin on a different floor than the player walks to the nearest escalator or staircase that leads toward them, takes it, and re-plans on arrival.
 - **Procedural and custom assets:** Sound effects, the mall PA announcer and the Title screen and Level 1 score are synthesized at runtime with the Web Audio API (oscillators, noise, filters, convolver reverb), and textures are drawn to canvas in code. Custom assets are embedded directly in the HTML: Blender meshes as compact quantized base64 geometry and Soundbox soundtrack loops as base64 MP3. The game loads no external image or audio files.
-- **Blender 3D models:** The six first-person neon weapons and the arms were modeled in Blender, exported as compact quantized meshes in [`src/parts/05b_blender_meshes.js`](src/parts/05b_blender_meshes.js), and given procedural PBR-style detail maps, circuit traces, status LEDs and animated neon accents (pulsing, scrolling, firing and reload). The mall palm trees were modeled and exported headless from Blender 5.3.1 ([`src/parts/02c_blender_palms.js`](src/parts/02c_blender_palms.js)): five curved, ringed bark trunk variants with crownshafts and shared crowns of 22 arching pinnate fronds with feathered leaflets in four tiers, placed with per-tree rotation, scale and tint variation and two-sided upward leaflet lighting, with planter footprints and collision unchanged.
+- **Blender 3D models:** The six first-person neon weapons and the arms were modeled in Blender, exported as compact quantized meshes in [`src/parts/05b_blender_meshes.js`](src/parts/05b_blender_meshes.js), and given procedural PBR-style detail maps, circuit traces, status LEDs and animated neon accents (pulsing, scrolling, firing and reload). The mall palm trees were modeled and exported headless from Blender 5.3.1 ([`src/parts/02c_blender_palms.js`](src/parts/02c_blender_palms.js)): five curved, ringed bark trunk variants with crownshafts and shared crowns of 22 arching pinnate fronds with feathered leaflets in four tiers, placed with per-tree rotation, scale and tint variation and two-sided upward leaflet lighting, with planter footprints and collision unchanged. The atrium fountain (with animated cascading water jets), the Starlight Carousel, the display sports car and the mall furniture (benches, trash cans, map kiosks, food court tray stations, tables and chairs, palm planters and rope stanchions) were also modeled headless in Blender 5.3.1 ([`src/parts/02e_blender_fountain.js`](src/parts/02e_blender_fountain.js), [`src/parts/02d_blender_props.js`](src/parts/02d_blender_props.js), [`src/parts/02f_blender_furniture.js`](src/parts/02f_blender_furniture.js)).
 - **Soundbox soundtrack:** Levels 2 to 5 and the Colossus boss fight play pitch-black darkwave loops made in Soundbox (ACE-Step 1.5 Turbo), each cut on a bar boundary with an equal-power crossfade at the seam. The Title screen and Level 1 keep the original procedural score, remixed into a darker, deeper procedural EDM production, with the seamless title-to-Level-1 transition intact. All of this lives in [`src/parts/04c_audio_upgrade.js`](src/parts/04c_audio_upgrade.js), a drop-in layer on top of the original audio engine that also upgrades the weapon sound effects, reverb and mastering; `src/parts/04_audio.js` itself is unchanged. Music crossfades between states and follows the music volume, mute, pause, resume and PA ducking.
 - **Three-phase boss fight:** The Colossus is a 4.8 m, 4,875 HP boss driven by a data table that switches phase at 100%, 66% and 33% health. You enter the fight with the health and ammo you carried out of level 5 (no free refill), and a boss retry restores that same entry state.
   - Each phase exposes different glowing weak points: knees, then shoulders and elbows, then head and chest core. Weak points take direct damage and crack and shatter into neon shards; the armoured body takes much less.
@@ -62,6 +62,7 @@ The project demonstrates how human creative direction, critical evaluation and s
   - [`src/parts/06b_boss.js`](src/parts/06b_boss.js): the Colossus, with its phase table, weak points, telegraphed attacks, reinforcement waves, body-sized nav grid and intro cinematic.
   - [`src/parts/08_game.js`](src/parts/08_game.js): firing and spread, wave spawning, the main loop and the adaptive quality levels.
   - [`src/parts/05b_blender_meshes.js`](src/parts/05b_blender_meshes.js) and [`src/parts/02c_blender_palms.js`](src/parts/02c_blender_palms.js): the embedded Blender weapon, glove and palm tree meshes.
+  - [`src/parts/02e_blender_fountain.js`](src/parts/02e_blender_fountain.js), [`src/parts/02d_blender_props.js`](src/parts/02d_blender_props.js) and [`src/parts/02f_blender_furniture.js`](src/parts/02f_blender_furniture.js): the Blender atrium fountain and its animated water jets, the Starlight Carousel and display sports car, and the mall furniture.
   - [`src/parts/04c_audio_upgrade.js`](src/parts/04c_audio_upgrade.js): the upgraded weapon sound effects and the Soundbox darkwave soundtrack layer.
   - [`src/parts/08d_pa.js`](src/parts/08d_pa.js): the mall PA announcer and the Colossus PA voice.
 
@@ -69,7 +70,7 @@ The project demonstrates how human creative direction, critical evaluation and s
 
 - **Frontend:** HTML5, CSS and JavaScript
 - **3D Rendering:** Three.js and WebGL
-- **3D Modeling:** Blender (Blender 5.3.1 for the mall palm trees)
+- **3D Modeling:** Blender (Blender 5.3.1 for the mall palm trees, landmarks and furniture)
 - **Music Production:** Soundbox (custom darkwave loops) and procedural Web Audio
 - **Build System:** Python
 - **Deployment:** GitHub Pages and standalone HTML
@@ -104,6 +105,7 @@ This process demonstrates the importance of independently evaluating not only AI
 - Darkwave soundtrack: custom Soundbox loops for levels 2 to 5 and the boss fight, plus a darker, deeper procedural EDM mix on the Title screen and Level 1
 - Upgraded studio-mastered Web Audio weapon sound effects, and a mall PA announcer
 - Lush Blender mall palm trees with curved ringed trunks and layered frond crowns
+- Blender mall landmarks and furniture: animated fountain, Starlight Carousel, display sports car, benches, kiosks and food court seating
 - The Colossus speaks over the mall PA during the boss fight
 - All textures generated in code
 - Ships as a single offline HTML file
