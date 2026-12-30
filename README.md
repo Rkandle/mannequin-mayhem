@@ -16,7 +16,20 @@ I designed and directed this game with Grok Bot and led an audit of its AI-gener
 
 ## Trailer
 
+<table>
+<tr>
+<td width="50%">
+
 [![Mannequin Mayhem: Neon Edition | Game Trailer](media/trailer-thumbnail.jpg)](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)
+
+</td>
+<td width="50%">
+
+[![Mannequin Mayhem: Neon Edition | Technical Showcase](media/showcase-thumbnail.jpg)](https://rkandle.github.io/mannequin-mayhem/media/showcase.mp4)
+
+</td>
+</tr>
+</table>
 
 **[Watch the 30-second trailer](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)**
 
@@ -28,8 +41,6 @@ I directed the project from initial concept through final polish, using Grok Bot
 
 ## AI-Assisted Development Methodology
 
-The project explores a human-directed, AI-assisted approach to software development, using Grok Bot as a development collaborator throughout the product lifecycle from initial concept through final polish.
-
 The development methodology encompasses:
 
 - **Concept Development:** Establishing the creative vision, visual aesthetic, game mechanics and overall user experience.
@@ -40,7 +51,23 @@ The development methodology encompasses:
 - **Testing and Validation:** Incorporating automated testing to evaluate gameplay functionality, navigation, collision detection and runtime stability.
 - **Product Refinement:** Balancing creative ambition, technical feasibility, performance and usability to deliver a complete, playable browser-based product.
 
-The project demonstrates how human creative direction, critical evaluation and structured problem-solving can be combined with generative AI to develop a functional software product.
+## Testing and Validation
+
+The automated test suite covers gameplay mechanics, spatial navigation, collision detection, environmental consistency, level progression, boss behavior and runtime stability.
+
+**Validation Result: 493 automated tests (225 in `test2`, 51 in `test15`, 201 in `test17`, 16 in `test_debug_gate`) passed in headless Chrome through Node.js and Playwright.** They cover, for example, mannequins routing between floors, walking every escalator and staircase, the boss's weak points and pathing, a scripted bot beating the Colossus without god mode, and `window.__game` staying hidden unless the page is opened with `?debug`. [![Tests](https://github.com/Rkandle/mannequin-mayhem/actions/workflows/test.yml/badge.svg)](https://github.com/Rkandle/mannequin-mayhem/actions)
+
+Continuous integration installs the pinned dependencies with `npm ci` from the committed `package-lock.json` and verifies that rebuilding the source with `npm run build` reproduces the committed `index.html` byte for byte.
+
+## Evaluation Integrity & Quality Assurance
+
+Following initial development, I directed a [comprehensive integrity audit](https://github.com/Rkandle/mannequin-mayhem/commit/c6fcfe0d982682dded7f482d5d127483b2416edd) of the AI-generated automated test suite to identify false-positive results, vacuous assertions, insufficient validation criteria and suppressed failures.
+
+The audit strengthened acceptance criteria, eliminated always-passing assertions, improved failure propagation and refined performance measurement across execution environments.
+
+The resulting suite comprises 493 automated tests, with continuous integration through GitHub Actions.
+
+This process demonstrates the importance of independently evaluating not only AI-generated outputs, but also the reliability of the mechanisms used to assess them.
 
 ## Technical Highlights
 
@@ -56,7 +83,6 @@ The project demonstrates how human creative direction, critical evaluation and s
   - **Death cinematic:** The ending camera finds a clear view of wherever the Colossus actually fell and detonates it there.
 - **Adaptive performance:** In Auto quality (the default), the game checks every 4 s and steps down one of four levels whenever its smoothed frame time is above 1/22 s (about 22 fps). It only ever steps down during a session. High renders at a pixel ratio capped at 1.5 with bloom and post-processing; Medium caps the pixel ratio at 1; Low turns bloom and post-processing off; Lowest also drops the pixel ratio to 0.8 and disables shadow maps. Settings also offer fixed High, Medium and Low.
 - **Fair aiming:** Every shot (and every Scatter Laser pellet) is a raycast against invisible, simplified hit volumes: a body box, a legs box and a head sphere per mannequin. These are larger than the visible mesh; the head sphere has a 0.25 m radius against a visible head of roughly 0.12 m. Spread is lowest when aimed and standing still, and widens with firing, movement and jumping. The Ion Sidearm loses damage with distance, to a floor of 15%. The Scatter Laser deals 4x the Photon Rifle's damage at close range (120 body, about 252 headshot, for a full blast), keeps full damage out to 6 m, tapers smoothly to 28 m and holds a 20% floor beyond that.
-- **Tested:** 493 automated tests (225 in `test2`, 51 in `test15`, 201 in `test17`, 16 in `test_debug_gate`) run in headless Chrome through Node.js and Playwright. They cover, for example, mannequins routing between floors, walking every escalator and staircase, the boss's weak points and pathing, a scripted bot beating the Colossus without god mode, and `window.__game` staying hidden unless the page is opened with `?debug`. [![Tests](https://github.com/Rkandle/mannequin-mayhem/actions/workflows/test.yml/badge.svg)](https://github.com/Rkandle/mannequin-mayhem/actions)
 - **Code tour:**
   - [`src/parts/06_enemies.js`](src/parts/06_enemies.js): mannequin rigs and hit volumes, the nav grids, `NavHeap` and the shared A*, and multi-floor routing and chase behaviour.
   - [`src/parts/06b_boss.js`](src/parts/06b_boss.js): the Colossus, with its phase table, weak points, telegraphed attacks, reinforcement waves, body-sized nav grid and intro cinematic.
@@ -74,40 +100,19 @@ The project demonstrates how human creative direction, critical evaluation and s
 - **Music Production:** Soundbox (custom darkwave loops) and procedural Web Audio
 - **Build System:** Python
 - **Deployment:** GitHub Pages and standalone HTML
-
-## Testing and Validation
-
-The automated test suite covers gameplay mechanics, spatial navigation, collision detection, environmental consistency, level progression, boss behavior and runtime stability.
-
-**Validation Result: 493 automated tests passed in headless Chrome.**
-
-Continuous integration installs the pinned dependencies with `npm ci` from the committed `package-lock.json` and verifies that rebuilding the source with `npm run build` reproduces the committed `index.html` byte for byte.
-
-## Evaluation Integrity & Quality Assurance
-
-Following initial development, I directed a [comprehensive integrity audit](https://github.com/Rkandle/mannequin-mayhem/commit/c6fcfe0d982682dded7f482d5d127483b2416edd) of the AI-generated automated test suite to identify false-positive results, vacuous assertions, insufficient validation criteria and suppressed failures.
-
-The audit strengthened acceptance criteria, eliminated always-passing assertions, improved failure propagation and refined performance measurement across execution environments.
-
-The resulting suite comprises 493 automated tests, with continuous integration through GitHub Actions.
-
-This process demonstrates the importance of independently evaluating not only AI-generated outputs, but also the reliability of the mechanisms used to assess them.
+- **Testing & CI:** Node.js, Playwright, headless Chrome and GitHub Actions
 
 ## Features
 
 - Three-story 1980s neon mall, about 25,000 m² on the ground floor
 - Six neon energy weapons modeled in Blender, with tactical-glove arms
 - Scatter Laser deals 4x Photon Rifle damage up close, with distance falloff
-- Ion Sidearm QuickDraw: the sidearm is drawn twice as fast as every other weapon (0.18 s instead of 0.36 s)
+- Ion Sidearm QuickDraw: the sidearm is drawn twice as fast as every other weapon
 - Mannequins shatter into neon shards (no gore)
-- A* pathfinding
 - A giant mannequin final boss with three phases
-- Darkwave soundtrack: custom Soundbox loops for levels 2 to 5 and the boss fight, plus a darker, deeper procedural EDM mix on the Title screen and Level 1
-- Upgraded studio-mastered Web Audio weapon sound effects, and a mall PA announcer
-- Lush Blender mall palm trees with curved ringed trunks and layered frond crowns
-- Blender mall landmarks and furniture: animated fountain, Starlight Carousel, display sports car, benches, kiosks and food court seating
+- Darkwave soundtrack, studio-mastered weapon sound effects and a mall PA announcer
+- Lush Blender mall palm trees, animated fountain, Starlight Carousel, display sports car, benches, kiosks and food court seating
 - The Colossus speaks over the mall PA during the boss fight
-- All textures generated in code
 - Ships as a single offline HTML file
 
 ![The Colossus, the giant mannequin final boss](media/boss.jpg)
@@ -139,28 +144,7 @@ npm test                # needs Google Chrome at /usr/bin/google-chrome
 
 Game source lives in `src/parts/`. The build script concatenates those parts, embeds [Three.js](https://threejs.org/) r160, and writes `index.html`.
 
-## Changelog
-
-### Blender mall architecture, furniture, lighting and gameplay polish
-
-- **Blender mall landmarks:** Replaced the procedural atrium fountain, Starlight Carousel, and roped-off atrium display sports car with detailed Blender 5.3.1 models, including animated cascading fountain water jets, neon trim, and DoubleSide carousel canopy undersides.
-- **Blender mall furniture and props:** Replaced procedural benches, trash cans, map kiosks, food court tray stations, food court tables and chairs, palm planters, and rope stanchions with Blender models. Added recessed bark mulch beds inside wide concrete seating rims on all palm planters and fixed planter rim z-fighting.
-- **Mall layout and lighting polish:** Made ceiling fluorescent fixtures stay steadily lit during gameplay, aligned fountain, balcony, escalator, and concourse benches, cleared the food court table overlap, removed bare concrete low-cover blocks and scattered floor paper flyers, and fixed pillar/balcony seam gaps and flickering store signs.
-- **Audio and HUD polish:** Restored the original synth weapon SFX, synced the intro boom to the Colossus reveal, and removed the on-screen Colossus PA subtitle bar while keeping the PA voice and visor pulse intact.
-- **Combat fix:** Fixed sprint-to-fire muzzle alignment so firing out of a sprint always raises and levels the weapon before spawning the shot.
-- **Intro, bench, and Colossus fixes:** Flipped the ground-floor bench facing the escalator ramp under AEROBICS PLUS, made the intro sequence fly smoothly through a solid mall kiosk, and fixed the Colossus laser sweep so floor warning panels always clear cleanly.
-
-### Blender models, Soundbox soundtrack and Colossus PA voice
-
-- **Blender 3D models:** Six Blender neon weapons with cyberpunk detailing, muscular Blender arms and tactical gloves, and new Blender 5.3.1 mall palm trees with curved ringed bark trunks, crownshafts and layered pinnate crowns of 22 arching fronds.
-- **Soundbox soundtrack:** Custom darkwave loops made in Soundbox for levels 2 to 5 and the boss fight, with 2 s crossfades between states. The Title screen and Level 1 keep the procedural score, now a darker, deeper procedural EDM mix, with the original title-to-Level-1 transition.
-- **Weapon sound effects:** Studio-mastered synth weapon sounds with upgraded reverb and mastering.
-- **Scatter Laser:** 4x the Photon Rifle's damage at close range, full damage out to 6 m, a smooth taper to 28 m and a 20% floor beyond.
-- **Colossus carry-over:** The boss fight keeps your health and ammo from level 5, and retries restore that entry state.
-- **Colossus PA voice:** The Colossus speaks over the mall PA in the mall announcer's voice, with an intro reveal, phase lines, mid-fight taunts, a final line and syllable-synced visor and seam glow.
-- **Colossus death cinematic:** Framed on where the Colossus actually fell.
-- **Movement fixes:** Taller escalator and stair rail colliders plus a push-out fallback stop the player landing on or getting wedged by side rails; mannequins no longer get stuck on atrium stairs and escalators or against photo booths and kiosks.
-- **Audio fixes:** Music restores reliably after pause and resume, including in Firefox.
+Changelog: [CHANGELOG.md](CHANGELOG.md)
 
 ## Credit
 
