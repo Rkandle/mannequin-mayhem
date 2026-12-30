@@ -24,6 +24,8 @@ I designed and directed this game with Grok Bot and led an audit of its AI-gener
 
 [![Mannequin Mayhem: Neon Edition | Technical Showcase](media/showcase-thumbnail.jpg)](https://rkandle.github.io/mannequin-mayhem/media/showcase.mp4)
 
+**[Watch the 30-second showcase](https://rkandle.github.io/mannequin-mayhem/media/showcase.mp4)**
+
 ## Project Overview
 
 An independent project exploring the capabilities of generative AI in software development, interactive entertainment and rapid product prototyping.
