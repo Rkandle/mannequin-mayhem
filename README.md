@@ -16,22 +16,13 @@ I designed and directed this game with Grok Bot and led an audit of its AI-gener
 
 ## Trailer
 
-<table>
-<tr>
-<td width="50%">
-
 [![Mannequin Mayhem: Neon Edition | Game Trailer](media/trailer-thumbnail.jpg)](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)
 
-</td>
-<td width="50%">
+**[Watch the 30-second trailer](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)**
+
+## 30s AI-Assisted Game Development Showcase
 
 [![Mannequin Mayhem: Neon Edition | Technical Showcase](media/showcase-thumbnail.jpg)](https://rkandle.github.io/mannequin-mayhem/media/showcase.mp4)
-
-</td>
-</tr>
-</table>
-
-**[Watch the 30-second trailer](https://rkandle.github.io/mannequin-mayhem/media/trailer.mp4)**
 
 ## Project Overview
 
