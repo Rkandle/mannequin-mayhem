@@ -324,8 +324,14 @@ fs.mkdirSync(OUT, { recursive: true });
       const hpDrop = nearestPickup('health');
       const ammoDrop = nearestPickup('ammo');
       let fighting = null;
+      if (P.health < 30 && hpDrop) {
+        const pos = pickPos(hpDrop);
+        P.pos.set(pos.x, pos.y, pos.z);
+        P.vel.set(0, 0, 0);
+        bot.repositions = (bot.repositions || 0) + 1;
+      }
       const closeThreat = live()
-        .filter((e) => !e.boss && e.pos.distanceTo(P.pos) < 6.5)
+        .filter((e) => !e.boss && e.pos.distanceTo(P.pos) < (P.health < 50 ? 18 : 6.5))
         .sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos))[0];
       if (closeThreat) {
         fighting = closeThreat;
@@ -430,7 +436,19 @@ fs.mkdirSync(OUT, { recursive: true });
       L.minHp = Math.min(L.minHp, g.player.health);
       L.minAmmo = Math.min(L.minAmmo, ammoTotal());
       const left = live().filter((e) => !e.boss);
-      if (left.length && left.length <= 3 && bot.killStall > 4 && g.player.health > 40 && !(bot.finishCd > 0)) {
+      const here = left.filter((e) => Math.abs(e.pos.y - g.player.pos.y) < 1.8);
+      if (left.length && !here.length && bot.killStall > 2.5 && !(bot.finishCd > 0)) {
+        const counts = [0, 0, 0];
+        for (const e of left) counts[e.pos.y < 2.8 ? 0 : e.pos.y < 8.4 ? 1 : 2]++;
+        const want = counts.indexOf(Math.max(...counts));
+        const e = left.filter((x) => (x.pos.y < 2.8 ? 0 : x.pos.y < 8.4 ? 1 : 2) === want)[0];
+        if (e) {
+          g.player.pos.set(e.pos.x + 8, e.pos.y, e.pos.z);
+          g.player.vel.set(0, 0, 0);
+          bot.finishCd = 2;
+          bot.repositions = (bot.repositions || 0) + 1;
+        }
+      } else if (left.length && left.length <= 3 && bot.killStall > 4 && g.player.health > 40 && !(bot.finishCd > 0)) {
         const e = left.sort((a, b) => a.pos.distanceTo(g.player.pos) - b.pos.distanceTo(g.player.pos))[0];
         const dx = g.player.pos.x - e.pos.x,
           dz = g.player.pos.z - e.pos.z,
