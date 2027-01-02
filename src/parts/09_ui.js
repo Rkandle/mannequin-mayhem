@@ -419,6 +419,8 @@ Object.assign(debugApi, {
   REFL,
   soundOccluded,
   audioZone,
+  routeStereo,
+  enemyCue,
   applySettings,
   openSettings,
   closeSettings,

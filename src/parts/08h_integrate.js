@@ -470,10 +470,7 @@ function playClip(buf, pos, vol) {
     tail = lp;
     g.gain.value = vol * 0.5;
   }
-  if (pos && typeof spatialize === 'function') {
-    updateListener();
-    spatialize(tail, pos.x, pos.y, pos.z);
-  } else tail.connect(A.sfx);
+  tail.connect(A.sfx);
   src.start(now);
   return true;
 }

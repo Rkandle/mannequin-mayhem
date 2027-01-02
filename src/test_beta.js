@@ -348,6 +348,41 @@ const ok = (c, m) => {
     occ: typeof __game.soundOccluded === 'function',
   }));
   ok(fx.zone === 'atrium' && fx.occ, 'zone reverb and occlusion helpers are available');
+  const stereo = await p.evaluate(() => {
+    const g = __game;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const proto = AC.prototype;
+    const orig = proto.createPanner;
+    let pans = 0;
+    proto.createPanner = function () {
+      pans++;
+      return orig.apply(this, arguments);
+    };
+    g.startGame(true);
+    g.G.startDelay = 1e9;
+    const e = g.enemies.find((x) => !x.dead) || null;
+    if (e && typeof g.enemyCue === 'function') {
+      g.enemyCue(e, 'creak', 0.8);
+      g.enemyCue(e, 'swing', 1);
+      g.enemyCue(e, 'step', 0.6);
+    }
+    if (typeof g.playClip === 'function' && g.BETA_AUDIO) {
+      /* clips route through playClip; enemy cues above already exercise the stereo path */
+    }
+    proto.createPanner = orig;
+    const src = String(g.routeStereo || '');
+    return {
+      pans,
+      hrtf: /HRTF|panningModel|createPanner/.test(src),
+      route: typeof g.routeStereo === 'function',
+      zone: typeof g.updateZoneReverb === 'function' || typeof g.audioZone === 'function',
+      occ: typeof g.soundOccluded === 'function',
+    };
+  });
+  ok(
+    stereo.pans === 0 && !stereo.hrtf && stereo.route && stereo.zone && stereo.occ,
+    'enemy and effect sounds stay stereo with no PannerNode or HRTF: ' + JSON.stringify(stereo),
+  );
   await p.evaluate(() => {
     __game.G.cine = null;
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });

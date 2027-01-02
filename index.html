@@ -27322,90 +27322,29 @@ function scatterNearBig(src) {
   }
 }
 
-function spatialize(node, x, y, z) {
-  if (!A.ctx || !A.ctx.createPanner) {
-    node.connect(A.sfx);
-    return;
-  }
-  const p = A.ctx.createPanner();
-  p.panningModel = 'HRTF';
-  p.distanceModel = 'inverse';
-  p.refDistance = 2.2;
-  p.maxDistance = 42;
-  p.rolloffFactor = 1.15;
-  p.coneInnerAngle = 360;
-  if (p.positionX) {
-    p.positionX.value = x;
-    p.positionY.value = y;
-    p.positionZ.value = z;
-  } else p.setPosition(x, y, z);
-  node.connect(p);
-  let dest = A.sfx;
+// Stereo routing for enemy and effect sounds. Wall muffling stays a lowpass and a quieter gain.
+function routeStereo(node, x, y, z) {
+  if (!A.ctx) return;
   if (typeof soundOccluded === 'function' && soundOccluded(new V3(x, y, z))) {
     const lp = A.ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = 680;
     const og = A.ctx.createGain();
     og.gain.value = 0.42;
-    p.connect(lp);
+    node.connect(lp);
     lp.connect(og);
     og.connect(A.sfx);
     return;
   }
-  p.connect(dest);
-}
-function updateListener() {
-  if (!A.ctx || !A.ctx.listener) return;
-  const L = A.ctx.listener,
-    c = camera,
-    f = new V3(0, 0, -1).applyQuaternion(c.quaternion),
-    u = new V3(0, 1, 0).applyQuaternion(c.quaternion);
-  if (L.positionX) {
-    L.positionX.value = c.position.x;
-    L.positionY.value = c.position.y;
-    L.positionZ.value = c.position.z;
-    L.forwardX.value = f.x;
-    L.forwardY.value = f.y;
-    L.forwardZ.value = f.z;
-    L.upX.value = u.x;
-    L.upY.value = u.y;
-    L.upZ.value = u.z;
-  } else {
-    L.setPosition(c.position.x, c.position.y, c.position.z);
-    L.setOrientation(f.x, f.y, f.z, u.x, u.y, u.z);
-  }
-}
-function nearestThreats(n) {
-  return enemies
-    .filter((e) => !e.dead && !e.boss)
-    .map((e) => ({ e, d: e.pos.distanceTo(player.pos) }))
-    .sort((a, b) => a.d - b.d)
-    .slice(0, n)
-    .map((x) => x.e);
+  node.connect(A.sfx);
 }
 function enemyCue(e, kind, vol) {
   if (!SFX.ok || !SFX.ok()) return;
-  const near = nearestThreats(4);
-  if (near.indexOf(e) < 0) return;
-  updateListener();
-  const t = A.ctx.currentTime,
-    g = A.ctx.createGain();
-  g.gain.value = 1;
-  spatialize(g, e.pos.x, e.pos.y + 0.4 * e.scale, e.pos.z);
-  const fast = e.type === 'fast',
-    big = e.type === 'big' || e.type === 'elite';
-  if (kind === 'step') {
-    const f0 = fast ? 820 : big ? 210 : 520;
-    tone('triangle', f0, f0 * 0.55, t, big ? 0.06 : 0.03, (big ? 0.16 : 0.1) * vol, g);
-  } else if (kind === 'creak') {
-    tone('sawtooth', big ? 70 : fast ? 130 : 92, big ? 40 : 54, t, 0.4, 0.12 * vol, g, 0.05, 520);
-  } else if (kind === 'swing') {
-    noise(t, 0.15, 0.18 * vol, 'bandpass', fast ? 900 : big ? 280 : 520, 1800, g, 1.1);
-  }
+  if (kind === 'creak') SFX.creak(vol);
+  else if (kind === 'swing') SFX.swing(vol);
+  else if (kind === 'step') SFX.clack(vol);
 }
-function updateEnemyAudio() {
-  if (state === 'playing') updateListener();
-}
+function updateEnemyAudio() {}
 
 const KILLW = { last: null };
 function noteWeaponKill(id) {
@@ -28120,10 +28059,7 @@ function playClip(buf, pos, vol) {
     tail = lp;
     g.gain.value = vol * 0.5;
   }
-  if (pos && typeof spatialize === 'function') {
-    updateListener();
-    spatialize(tail, pos.x, pos.y, pos.z);
-  } else tail.connect(A.sfx);
+  tail.connect(A.sfx);
   src.start(now);
   return true;
 }
@@ -28652,6 +28588,8 @@ Object.assign(debugApi, {
   REFL,
   soundOccluded,
   audioZone,
+  routeStereo,
+  enemyCue,
   applySettings,
   openSettings,
   closeSettings,

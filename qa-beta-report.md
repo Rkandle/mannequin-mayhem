@@ -68,7 +68,7 @@ Other checklist photos from earlier captures remain in `/opt/cursor/artifacts/qa
 | #15 Difficulty presets | Easy, Normal, Hard, and Mayhem. |
 | #18 Raw mouse input | Covered by the beta tests. |
 | #19 Tab-hidden pause | Covered by the beta tests. |
-| #20 3D audio | Present in the beta build. |
+| #20 3D audio | Removed. Enemy and effect sounds use the original stereo path. Muffling and room echo stay as volume and filter effects. |
 | #21 Saved progress | Covered by the beta tests. |
 | #22 Share and daily challenge | Covered by the beta tests. |
 | #23 Batched mannequin materials | Covered by the beta tests. |
