@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mannequin Mayhem: Neon Edition</title>
+<title>Mannequin Mayhem: Neon Edition (Private Beta)</title>
 <meta name="description" content="Mannequin Mayhem: Neon Edition, a browser arcade shooter set in a 1980s shopping mall.">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -23,6 +23,7 @@ button{font-family:inherit}
 #loading .ed{position:relative;margin-top:10px;font:700 13px var(--f);letter-spacing:10px;color:var(--cyan);text-shadow:0 0 12px rgba(63,240,255,.8)}
 #loading .bar{position:relative;margin-top:34px;width:min(360px,60vw);height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
 #loading .bar i{position:absolute;top:0;bottom:0;width:38%;left:-38%;background:linear-gradient(90deg,transparent,var(--cyan),var(--pink),transparent);animation:load 1.15s ease-in-out infinite}
+#loading .bar.det i{animation:none;left:0;width:var(--p,8%);transition:width .2s ease}
 @keyframes load{to{transform:translateX(370%)}}
 #loadMsg{position:relative;margin-top:14px;font-size:11px;letter-spacing:5px;color:var(--g);text-transform:uppercase}
 /* ---------- screens ---------- */
@@ -135,7 +136,13 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 #hint.blink{animation:blink .9s steps(2) infinite}
 @keyframes blink{50%{opacity:.3}}
 #popup{position:absolute;left:50%;top:46%;transform:translate(36px,-50%);font:800 15px var(--f);letter-spacing:3px;color:var(--yel);text-shadow:0 0 10px rgba(255,216,74,.7),0 1px 3px #000;opacity:0;transition:opacity .3s}
-#dmg{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,rgba(63,240,255,.5) 100%),repeating-linear-gradient(0deg,rgba(200,250,255,.09) 0 2px,transparent 2px 4px)}
+#dmg{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,rgba(63,240,255,.22) 100%),repeating-linear-gradient(0deg,rgba(200,250,255,.05) 0 2px,transparent 2px 4px)}
+#dmgArc{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:0;border-radius:50%;pointer-events:none;opacity:0;background:conic-gradient(from -28deg,transparent 0 70%,rgba(63,240,255,.95) 78%,transparent 86%); -webkit-mask:radial-gradient(circle,transparent 34px,#000 36px);mask:radial-gradient(circle,transparent 34px,#000 36px)}
+.beta-badge{display:inline-block;margin-left:10px;padding:3px 10px;border-radius:999px;font:800 11px var(--mono);letter-spacing:3px;color:#1a0830;background:var(--yel);box-shadow:0 0 16px rgba(255,216,74,.55);vertical-align:middle}
+#shareRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+#diffOffer{display:none;margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,216,74,.45);color:var(--g);font-size:13px}
+#diffOffer .btn{min-width:0;margin-top:10px;padding:10px 18px;letter-spacing:3px}
+#glLost{z-index:40}
 #lowhp{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,transparent 50%,rgba(166,107,255,.55) 100%)}
 #toast{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);padding:7px 16px;border-radius:20px;background:rgba(16,7,36,.7);border:1px solid rgba(63,240,255,.4);font-size:12px;font-weight:700;letter-spacing:4px;color:var(--w);opacity:0;transition:opacity .3s}
 #scope{position:fixed;inset:0;display:none;z-index:9;pointer-events:none;transform-origin:center center;will-change:opacity,transform;background:radial-gradient(circle at 50% 50%,transparent 0,transparent 39.6vmin,rgba(12,2,28,.85) 40vmin,#07020f 41.2vmin)}
@@ -285,7 +292,7 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
 <div id="scope"><div class="ring"></div><div class="h"></div><div class="v"></div><div class="post pl"></div><div class="post pr"></div><div class="post pb"></div><div class="post pt"></div>
 <div class="dot" style="top:calc(50% + 5vmin)"></div><div class="dot" style="top:calc(50% + 10vmin)"></div><div class="dot" style="top:calc(50% + 15vmin)"></div></div>
 <div id="hud">
-  <div id="dmg"></div><div id="lowhp"></div>
+  <div id="dmg"></div><div id="lowhp"></div><div id="dmgArc"></div>
   <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
   <div class="panel" id="score"><div class="lbl">Score</div><span id="scoreVal">000000</span><div class="hbest" id="bestHud">Best 000000</div><div id="combo"><b id="comboX">&times;1</b><em id="comboN">combo</em><i><u id="comboBar"></u></i></div></div>
@@ -306,18 +313,20 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
 <div class="screen show" id="title">
   <div class="mgrid"></div><div class="mscan"></div><div class="mvig"></div>
   <div class="mlogo">
-    <div class="meyebrow">Starlight Galleria &middot; After Hours &middot; 1986</div>
+    <div class="meyebrow">Starlight Galleria &middot; After Hours &middot; 1986 <span class="beta-badge">BETA</span></div>
     <h1 class="neon" aria-label="Mannequin Mayhem"><span class="l1">MANNEQUIN</span><span class="l2">MAYHEM</span></h1>
-    <div class="tube">Neon Edition</div>
+    <div class="tube">Neon Edition · Private Beta</div>
   </div>
   <div class="gate" id="gate">Click or press any key to start</div>
   <nav class="mitems" id="mItems">
     <button class="mi" id="playBtn" data-act="start">Start Game</button>
     <button class="mi" id="ctrlBtn" data-act="controls">Controls</button>
     <button class="mi" id="settingsBtn" data-act="settings">Settings</button>
+    <button class="mi" id="dailyBtn" data-act="daily">Daily Challenge</button>
+    <button class="mi" id="contBtn" data-act="continue" hidden>Continue</button>
   </nav>
   <div class="best" id="bestTitle"></div>
-  <div class="ver">NEON EDITION &middot; v17</div>
+  <div class="ver">NEON EDITION &middot; v17 &middot; BETA</div>
 </div>
 <div class="screen center" id="controls">
   <div class="panelc wide left in">
@@ -341,10 +350,10 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
     <h4>Arsenal</h4>
     <div class="blasters">
       <kbd>1</kbd><span><i style="color:#35e6ff"></i>Photon Rifle<em>auto</em></span>
-      <kbd>2</kbd><span><i style="color:#9dff3a"></i>Arc Cannon<em>heavy auto</em></span>
+      <kbd>2</kbd><span><i style="color:#9dff3a"></i>Arc Cannon<em>chain arc</em></span>
       <kbd>3</kbd><span><i style="color:#ff7a1f"></i>Scatter Laser<em>spread</em></span>
       <kbd>4</kbd><span><i style="color:#ff3fb4"></i>Ion Sidearm<em>semi</em></span>
-      <kbd>5</kbd><span><i style="color:#9a6bff"></i>Lancer Beam Rifle<em>charged beam</em></span>
+      <kbd>5</kbd><span><i style="color:#9a6bff"></i>Lancer Beam Rifle<em>anti-armour beam</em></span>
       <kbd>6</kbd><span><i style="color:#ffd23a"></i>Plasma Mortar<em>plasma arc</em></span>
     </div>
     <div class="btns"><button class="btn" id="ctrlBack" data-act="back">Back</button></div>
@@ -367,6 +376,8 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
     <div class="stats" id="overStats"></div>
     <div class="bestline" id="bestLine"></div>
     <div class="madeby" id="overCredit">YOU SURVIVED THE NIGHT</div>
+    <div id="diffOffer">You have fallen on this level more than once. Switch to Easy? This is optional.<br><button class="btn ghost" id="easyOfferBtn">Switch to Easy</button></div>
+    <div id="shareRow"><button class="btn ghost" id="copyBtn">Copy Results</button><button class="btn ghost" id="dlBtn">Download Image</button></div>
     <div class="btns col"><button class="btn" id="againBtn">RESTART LEVEL</button><button class="btn ghost" id="menuBtn">MAIN MENU</button></div>
     <p class="tag c" id="overKeys" style="margin-top:14px;font-size:13px;letter-spacing:.08em">R or ENTER to restart  ·  M or ESC for the menu</p>
   </div>
@@ -376,13 +387,17 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
     <div class="eyebrow c">Options</div>
     <h2>Settings</h2>
     <div class="set"><label for="sSens">Mouse sensitivity <output id="oSens"></output></label><input type="range" id="sSens" min="0.2" max="3" step="0.05"></div>
+    <div class="set"><label for="sPadSens">Gamepad sensitivity <output id="oPadSens"></output></label><input type="range" id="sPadSens" min="0.2" max="3" step="0.05"></div>
+    <div class="set"><label>Raw mouse input</label><div class="tog" id="tRaw"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="set"><label for="sVol">Master volume <output id="oVol"></output></label><input type="range" id="sVol" min="0" max="1" step="0.01"></div>
     <div class="set"><label for="sMus">Music volume <output id="oMus"></output></label><input type="range" id="sMus" min="0" max="1" step="0.01"></div>
     <div class="set"><label for="sSfx">Sound effects volume <output id="oSfx"></output></label><input type="range" id="sSfx" min="0" max="1" step="0.01"></div>
     <div class="set"><label>Graphics quality <output id="oQual"></output></label><div class="seg" id="sQual"><button data-q="auto">Auto</button><button data-q="0">High</button><button data-q="1">Medium</button><button data-q="2">Low</button></div><div class="hintq">Auto starts on High and steps down if the frame rate drops.</div></div>
+    <div class="set"><label>Difficulty</label><div class="seg" id="tDiff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div></div>
     <div class="set"><label>Invert Y axis</label><div class="tog" id="tInvert"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="set"><label>Always skip intro</label><div class="tog" id="tSkip"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="set"><label>Retro VHS / CRT filter</label><div class="tog" id="tRetro"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <div class="set"><label>Controller vibration</label><div class="tog" id="tHaptics"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="btns"><button class="btn" id="setBack">Done</button></div>
   </div>
 </div>
@@ -393,6 +408,6 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
 <div id="iFlash"></div><div id="iFade"></div></div>
 <script>/*THREE*/</script>
 <script>/*GAME*/</script>
-<script>requestAnimationFrame(function(){setTimeout(function(){try{window.__boot();}catch(e){console.error(e);var m=document.getElementById('loadMsg');if(m)m.textContent='Could not start: '+e.message;}},40);});</script>
+<script>requestAnimationFrame(function(){setTimeout(function(){try{var r=window.__boot();if(r&&r.catch)r.catch(function(e){console.error(e);var m=document.getElementById('loadMsg');if(m)m.textContent='Could not start: '+e.message;});}catch(e){console.error(e);var m=document.getElementById('loadMsg');if(m)m.textContent='Could not start: '+e.message;}},40);});</script>
 </body>
 </html>

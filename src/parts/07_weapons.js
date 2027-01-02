@@ -3168,10 +3168,10 @@ function attachBlenderGlove(parent, side, x, y, z, rx = 0, ry = 0, rz = 0, sc = 
   }
   for (const parts of groups.values()) {
     if (parts.length === 1) {
-      h.add(new THREE.Mesh(decodeBlenderGeo(parts[0]), getBlenderMat(parts[0].m)));
+      h.add(new THREE.Mesh(decodeBlenderGeo(parts[0], gloveUVKey(h.userData.side, parts[0])), getBlenderMat(parts[0].m)));
       continue;
     }
-    const geos = parts.map((part) => decodeBlenderGeo(part));
+    const geos = parts.map((part) => decodeBlenderGeo(part, gloveUVKey(h.userData.side, part)));
     let nv = 0,
       ni = 0;
     for (const geo of geos) {
@@ -3239,18 +3239,36 @@ function addDigitalReflexSight(g) {
   // Side cross-bolt clamp lugs & hex tension bolts
   for (const sx of [-1, 1]) {
     add(new THREE.BoxGeometry(0.0045, 0.0085, 0.022), steel, sx * 0.0235, 0.0625, zc + 0.004);
-    const bolt = add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.005, 6), steel, sx * 0.0255, 0.0625, zc + 0.004);
+    const bolt = add(
+      new THREE.CylinderGeometry(0.0032, 0.0032, 0.005, 6),
+      steel,
+      sx * 0.0255,
+      0.0625,
+      zc + 0.004,
+    );
     bolt.rotation.z = Math.PI / 2;
   }
   // Windage & elevation micro-turret screws
-  const windage = add(new THREE.CylinderGeometry(0.0028, 0.0028, 0.003, 12), steel, 0.0245, 0.0695, zc + 0.016);
+  const windage = add(
+    new THREE.CylinderGeometry(0.0028, 0.0028, 0.003, 12),
+    steel,
+    0.0245,
+    0.0695,
+    zc + 0.016,
+  );
   windage.rotation.z = Math.PI / 2;
   add(new THREE.CylinderGeometry(0.0032, 0.0032, 0.003, 12), steel, 0.012, 0.073, zc + 0.022);
   // Compact rear LED emitter housing tucked below the window sill
   add(new THREE.BoxGeometry(0.024, 0.0055, 0.014), black, 0, 0.0725, zc + 0.024);
   // Wide, low-profile angular/chamfered open-frame protective shroud (single sleek hood, NOT a deep round tunnel)
-  const hwBot = 0.0275, hwTop = 0.0245, iwBot = 0.023, iwTop = 0.0205;
-  const yb = 0.0725, yCham = 0.0995, topOut = 0.1075, topIn = 0.1025;
+  const hwBot = 0.0275,
+    hwTop = 0.0245,
+    iwBot = 0.023,
+    iwTop = 0.0205;
+  const yb = 0.0725,
+    yCham = 0.0995,
+    topOut = 0.1075,
+    topIn = 0.1025;
   const sh = new THREE.Shape();
   sh.moveTo(-hwBot, yb);
   sh.lineTo(-hwTop, yCham);
@@ -3277,7 +3295,13 @@ function addDigitalReflexSight(g) {
   // Sleek subtle neon-cyan digital trim accents on outer frame sides and base
   for (const sx of [-1, 1]) {
     add(new THREE.BoxGeometry(0.0012, 0.0016, 0.056), trim, sx * 0.0246, 0.0695, zc);
-    add(new THREE.BoxGeometry(0.0012, 0.015, 0.0016), trim, sx * (hwBot - 0.0005), yb + 0.011, zc + 0.0102);
+    add(
+      new THREE.BoxGeometry(0.0012, 0.015, 0.0016),
+      trim,
+      sx * (hwBot - 0.0005),
+      yb + 0.011,
+      zc + 0.0102,
+    );
   }
   add(new THREE.BoxGeometry(0.018, 0.0014, 0.0014), trim, 0, topOut + 0.0008, zc + 0.0095);
   // 100% crystal-clear open viewing window (NO tinted/hazy glass pane)
@@ -3403,7 +3427,13 @@ function addArcNeonIronSights(g) {
   mk(sidearmBevelBox(0.04, 0.012, 0.014, 0.0012), dark, 0, 0.0755, rz); // base plate sunk into the top spine (spine top about 0.073)
   for (const sx of [-1, 1]) {
     mk(sidearmBevelBox(0.0155, 0.016, 0.007, 0.0014), black, sx * 0.01125, 0.084, rz); // shoulders flanking the notch
-    mk(sidearmBevelBox(0.006, 0.0022, 0.0016, 0.0005), neon, sx * 0.0085, sightY - 0.0026, rz + 0.0038); // neon shoulder bars
+    mk(
+      sidearmBevelBox(0.006, 0.0022, 0.0016, 0.0005),
+      neon,
+      sx * 0.0085,
+      sightY - 0.0026,
+      rz + 0.0038,
+    ); // neon shoulder bars
   }
   // slim front post near the front of the barrel
   const fz = -0.62;
@@ -3437,7 +3467,13 @@ function addScatterNeonIronSights(g) {
   mk(sidearmBevelBox(0.038, 0.0125, 0.014, 0.0012), dark, 0, 0.05325, rz); // sunk into the receiver top
   for (const sx of [-1, 1]) {
     mk(sidearmBevelBox(0.0145, 0.02, 0.007, 0.0014), black, sx * 0.01075, 0.064, rz);
-    mk(sidearmBevelBox(0.0056, 0.0022, 0.0016, 0.0005), neon, sx * 0.008, sightY - 0.0026, rz + 0.0038);
+    mk(
+      sidearmBevelBox(0.0056, 0.0022, 0.0016, 0.0005),
+      neon,
+      sx * 0.008,
+      sightY - 0.0026,
+      rz + 0.0038,
+    );
   }
   // slim front post at the barrel tip, rising from the existing front sight base
   const fz = -0.71;
@@ -3509,7 +3545,7 @@ function wdTex(kind) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     let s = 777;
-    const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
     for (let i = 0; i < 16; i++) {
       const y0 = 10 + rnd() * (h - 20);
       let x = rnd() * 60;
@@ -3599,7 +3635,8 @@ function addWeaponDetailV5(id, g, P) {
   // machined bevelled panel (rounded corners), thin along X when side=true
   const panel = (w, h, d, r = 0.002) => {
     const sh = new THREE.Shape();
-    const hw = w / 2, hh = h / 2;
+    const hw = w / 2,
+      hh = h / 2;
     r = Math.min(r, hw * 0.9, hh * 0.9);
     sh.moveTo(-hw + r, -hh);
     sh.lineTo(hw - r, -hh);
@@ -3610,7 +3647,14 @@ function addWeaponDetailV5(id, g, P) {
     sh.quadraticCurveTo(-hw, hh, -hw, hh - r);
     sh.lineTo(-hw, -hh + r);
     sh.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: true, bevelThickness: Math.min(0.0008, d * 0.3), bevelSize: Math.min(0.0008, r * 0.5), bevelSegments: 2, curveSegments: 6 });
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth: d,
+      bevelEnabled: true,
+      bevelThickness: Math.min(0.0008, d * 0.3),
+      bevelSize: Math.min(0.0008, r * 0.5),
+      bevelSegments: 2,
+      curveSegments: 6,
+    });
     geo.translate(0, 0, -d / 2);
     return geo;
   };
@@ -3638,12 +3682,34 @@ function addWeaponDetailV5(id, g, P) {
 
   // helper: a recessed glowing plasma channel on a flank: dark inset frame + segmented glowing core + cooling ribs
   const plasmaChannel = (o) => {
-    const { sx, x, y, z0, z1, h = 0.012, core, rib = dark, n = 7, parent = root, frame = black, sweep } = o;
-    const len = Math.abs(z1 - z0), zc = (z0 + z1) / 2;
+    const {
+      sx,
+      x,
+      y,
+      z0,
+      z1,
+      h = 0.012,
+      core,
+      rib = dark,
+      n = 7,
+      parent = root,
+      frame = black,
+      sweep,
+    } = o;
+    const len = Math.abs(z1 - z0),
+      zc = (z0 + z1) / 2;
     // dark recessed frame plate, seated into the flank
     add(sidePanel(len + 0.012, h + 0.008, 0.0036, 0.003), frame, sx * (x - 0.0004), y, zc, parent);
     // raised dark rim lips above and below the recess so the channel reads as machined into the flank
-    for (const sy of [-1, 1]) add(capsuleZ(0.0013, len + 0.012, 10), gun, sx * (x + 0.0012), y + sy * (h / 2 + 0.0042), zc, parent);
+    for (const sy of [-1, 1])
+      add(
+        capsuleZ(0.0013, len + 0.012, 10),
+        gun,
+        sx * (x + 0.0012),
+        y + sy * (h / 2 + 0.0042),
+        zc,
+        parent,
+      );
     // glowing linear plasma tube running the length (scrolling energy)
     const tube = add(capsuleZ(h * 0.3, len - 0.004), core.tube, sx * (x + 0.002), y, zc, parent);
     // segmented core cells laid over the tube, each with its own phase-shifted pulse
@@ -3654,11 +3720,25 @@ function addWeaponDetailV5(id, g, P) {
       add(sidePanel(segLen * 0.66, h * 0.74, 0.0026, 0.0012), m, sx * (x + 0.0028), y, z, parent);
       if (i < n - 1) {
         // dark cooling rib between segments, seated across the channel
-        add(sidePanel(segLen * 0.24, h + 0.006, 0.0052, 0.0008), rib, sx * (x + 0.0016), y, z - segLen / 2, parent);
+        add(
+          sidePanel(segLen * 0.24, h + 0.006, 0.0052, 0.0008),
+          rib,
+          sx * (x + 0.0016),
+          y,
+          z - segLen / 2,
+          parent,
+        );
       }
     }
     if (sweep) {
-      const sw = add(sidePanel(len - 0.002, h * 0.8, 0.0006, 0.001), sweep, sx * (x + 0.0036), y, zc, parent);
+      const sw = add(
+        sidePanel(len - 0.002, h * 0.8, 0.0006, 0.001),
+        sweep,
+        sx * (x + 0.0036),
+        y,
+        zc,
+        parent,
+      );
       sw.renderOrder = 2;
     }
     return tube;
@@ -3670,14 +3750,40 @@ function addWeaponDetailV5(id, g, P) {
   const ledRow = (cols, sx, x, y, z0, dz, n, mode = 'chase', r = 0.0016, parent = root) => {
     for (let i = 0; i < n; i++) {
       const m = mkLed(cols[i % cols.length], 2.6, i, mode);
-      const led = add(xc(new THREE.CylinderGeometry(r, r, 0.0016, 14)), m, sx * x, y, z0 + dz * i, parent);
+      const led = add(
+        xc(new THREE.CylinderGeometry(r, r, 0.0016, 14)),
+        m,
+        sx * x,
+        y,
+        z0 + dz * i,
+        parent,
+      );
       // tiny dark bezel ring seating the LED
-      add(xc(new THREE.CylinderGeometry(r * 1.55, r * 1.7, 0.001, 14)), dark, sx * (x - 0.0005), y, z0 + dz * i, parent);
+      add(
+        xc(new THREE.CylinderGeometry(r * 1.55, r * 1.7, 0.001, 14)),
+        dark,
+        sx * (x - 0.0005),
+        y,
+        z0 + dz * i,
+        parent,
+      );
       led.renderOrder = 1;
     }
   };
   // helper: angled machined cooling vent slats
-  const vents = (sx, x, y, z0, n, dz, len = 0.012, h = 0.0022, tilt = 0.5, parent = root, mat = black) => {
+  const vents = (
+    sx,
+    x,
+    y,
+    z0,
+    n,
+    dz,
+    len = 0.012,
+    h = 0.0022,
+    tilt = 0.5,
+    parent = root,
+    mat = black,
+  ) => {
     for (let i = 0; i < n; i++) {
       const v = add(sidePanel(len, h, 0.0018, 0.0006), mat, sx * x, y, z0 - dz * i, parent);
       v.rotation.x = tilt;
@@ -3685,10 +3791,24 @@ function addWeaponDetailV5(id, g, P) {
   };
   // helper: segmented charge bar (rear receiver), fills with a travelling pulse
   const chargeBar = (cols, sx, x, y, z0, dz, n, vertical = false, parent = root) => {
-    add(sidePanel(Math.abs(dz) * n + 0.005, vertical ? 0.004 : 0.006, 0.002, 0.001), black, sx * (x - 0.0004), y, z0 + (dz * (n - 1)) / 2, parent);
+    add(
+      sidePanel(Math.abs(dz) * n + 0.005, vertical ? 0.004 : 0.006, 0.002, 0.001),
+      black,
+      sx * (x - 0.0004),
+      y,
+      z0 + (dz * (n - 1)) / 2,
+      parent,
+    );
     for (let i = 0; i < n; i++) {
       const m = wdRegister(wdGlowMat(cols[i % cols.length], { k: 2.2 }), 'bar', { idx: i, n });
-      add(sidePanel(Math.abs(dz) * 0.62, vertical ? 0.0024 : 0.0036, 0.0016, 0.0006), m, sx * (x + 0.0008), y, z0 + dz * i, parent);
+      add(
+        sidePanel(Math.abs(dz) * 0.62, vertical ? 0.0024 : 0.0036, 0.0016, 0.0006),
+        m,
+        sx * (x + 0.0008),
+        y,
+        z0 + dz * i,
+        parent,
+      );
     }
   };
   // helper: glowing circuit-trace decal plate on a flank
@@ -3714,15 +3834,23 @@ function addWeaponDetailV5(id, g, P) {
     return m;
   };
 
-  const CYAN = 0x27e6ff, BLUE = 0x3f6bff, VIOLET = 0x9a5cff, MAGENTA = 0xff3fd0, EMERALD = 0x3dff8a,
-    AMBER = 0xffa02a, ORANGE = 0xff7a1f;
+  const CYAN = 0x27e6ff,
+    BLUE = 0x3f6bff,
+    VIOLET = 0x9a5cff,
+    MAGENTA = 0xff3fd0,
+    EMERALD = 0x3dff8a,
+    AMBER = 0xffa02a,
+    ORANGE = 0xff7a1f;
 
   if (id === 'rifle') {
     // Photon Rifle: electric cyan + violet-blue
     const flank = 0.0242;
     for (const sx of [-1, 1]) {
       const tubeMat = mkCore(BLUE, 2.2, sx);
-      const core = { tube: tubeMat, seg: (i) => mkCore(i % 3 === 2 ? VIOLET : 0x5a8cff, 2.6, i * 0.7 + (sx > 0 ? 0.3 : 0)) };
+      const core = {
+        tube: tubeMat,
+        seg: (i) => mkCore(i % 3 === 2 ? VIOLET : 0x5a8cff, 2.6, i * 0.7 + (sx > 0 ? 0.3 : 0)),
+      };
       const sweep = wdSweepMat(CYAN);
       WD_ANIM.sweepTex.push(sweep);
       plasmaChannel({ sx, x: flank, y: 0.02, z0: -0.2, z1: -0.585, h: 0.015, n: 8, core, sweep });
@@ -3730,15 +3858,49 @@ function addWeaponDetailV5(id, g, P) {
       pipeZ(mkEdge(CYAN, 2.8, 'edgeA', sx), sx, 0.0222, 0.0405, -0.15, -0.6, 0.0013);
       // layered bevelled armour plate along the lower handguard flank with a violet neon seam
       add(sidePanel(0.34, 0.014, 0.003, 0.003), gun, sx * (flank + 0.0006), -0.014, -0.39);
-      pipeZ(mkEdge(VIOLET, 2.4, 'edgeB', sx * 1.3), sx, flank + 0.0022, -0.014, -0.24, -0.54, 0.001);
-            // machined cooling vents above the plasma channel near the front
+      pipeZ(
+        mkEdge(VIOLET, 2.4, 'edgeB', sx * 1.3),
+        sx,
+        flank + 0.0022,
+        -0.014,
+        -0.24,
+        -0.54,
+        0.001,
+      );
+      // machined cooling vents above the plasma channel near the front
       vents(sx, flank + 0.0006, 0.0355, -0.47, 4, 0.026, 0.014, 0.0022, 0.55);
       // circuit-trace diagnostic graphic on the receiver flank
-      circuitPlate(mkCircuit(CYAN, 1.5, 'edgeA', sx * 0.7), sx, flank + 0.0004, 0.012, -0.0, 0.2, 0.026);
+      circuitPlate(
+        mkCircuit(CYAN, 1.5, 'edgeA', sx * 0.7),
+        sx,
+        flank + 0.0004,
+        0.012,
+        -0.0,
+        0.2,
+        0.026,
+      );
       // micro status LEDs on the receiver side
-      ledRow([CYAN, VIOLET, CYAN, 0xff4fd8], sx, flank + 0.0008, 0.033, 0.105, -0.018, 4, 'chase', 0.0015);
+      ledRow(
+        [CYAN, VIOLET, CYAN, 0xff4fd8],
+        sx,
+        flank + 0.0008,
+        0.033,
+        0.105,
+        -0.018,
+        4,
+        'chase',
+        0.0015,
+      );
       // rear charge bar on the receiver flank
-      chargeBar([CYAN, CYAN, VIOLET, VIOLET, 0xff4fd8], sx, flank + 0.0006, -0.012, 0.11, -0.011, 5);
+      chargeBar(
+        [CYAN, CYAN, VIOLET, VIOLET, 0xff4fd8],
+        sx,
+        flank + 0.0006,
+        -0.012,
+        0.11,
+        -0.011,
+        5,
+      );
     }
     // glowing concentric muzzle emitter rings
     const mz1 = add(torusZ(0.0145, 0.0016), mkEdge(CYAN, 2.8, 'edgeA', 0.4), 0, 0.004, -0.676);
@@ -3750,12 +3912,24 @@ function addWeaponDetailV5(id, g, P) {
       const core = { tube: tubeMat, seg: (i) => mkCore(i % 2 ? EMERALD : 0x7dffb0, 2.7, i * 0.75) };
       const sweep = wdSweepMat(CYAN);
       WD_ANIM.sweepTex.push(sweep);
-      plasmaChannel({ sx, x: 0.0212, y: 0.006, z0: -0.25, z1: -0.72, h: 0.014, n: 9, core, sweep, rib: gun });
+      plasmaChannel({
+        sx,
+        x: 0.0212,
+        y: 0.006,
+        z0: -0.25,
+        z1: -0.72,
+        h: 0.014,
+        n: 9,
+        core,
+        sweep,
+        rib: gun,
+      });
       // twin side rail piping: cyan above, magenta below
       pipeZ(mkEdge(CYAN, 2.6, 'edgeA', sx), sx, 0.0205, 0.03, -0.23, -0.74, 0.0011);
       pipeZ(mkEdge(MAGENTA, 2.4, 'edgeB', sx * 1.4), sx, 0.0265, -0.017, -0.25, -0.7, 0.0009);
       // recessed heat-sink fins on the receiver flank
-      for (let i = 0; i < 5; i++) add(sidePanel(0.003, 0.02, 0.0026, 0.0006), steel, sx * 0.0286, 0.012, -0.0 - i * 0.012);
+      for (let i = 0; i < 5; i++)
+        add(sidePanel(0.003, 0.02, 0.0026, 0.0006), steel, sx * 0.0286, 0.012, -0.0 - i * 0.012);
       circuitPlate(mkCircuit(EMERALD, 1.4, 'edgeB', sx), sx, 0.0284, 0.0, -0.06, 0.1, 0.03);
       ledRow([CYAN, EMERALD, MAGENTA, CYAN, EMERALD], sx, 0.0286, 0.036, 0.1, -0.02, 5, 'level');
     }
@@ -3763,10 +3937,23 @@ function addWeaponDetailV5(id, g, P) {
     // Scattergun: hot magenta + cool cyan
     for (const sx of [-1, 1]) {
       const tubeMat = mkCore(MAGENTA, 2.6, sx);
-      const core = { tube: tubeMat, seg: (i) => mkCore(i % 3 === 0 ? 0xff7ae0 : MAGENTA, 2.8, i * 0.8) };
+      const core = {
+        tube: tubeMat,
+        seg: (i) => mkCore(i % 3 === 0 ? 0xff7ae0 : MAGENTA, 2.8, i * 0.8),
+      };
       const sweep = wdSweepMat(0xff9ae8);
       WD_ANIM.sweepTex.push(sweep);
-      plasmaChannel({ sx, x: 0.0212, y: 0.0215, z0: -0.18, z1: -0.69, h: 0.012, n: 10, core, sweep });
+      plasmaChannel({
+        sx,
+        x: 0.0212,
+        y: 0.0215,
+        z0: -0.18,
+        z1: -0.69,
+        h: 0.012,
+        n: 10,
+        core,
+        sweep,
+      });
       pipeZ(mkEdge(CYAN, 2.5, 'edgeA', sx), sx, 0.0214, 0.0345, -0.18, -0.7, 0.0009);
       // receiver diagnostic LED pips + circuit graphic
       ledRow([MAGENTA, CYAN, MAGENTA, CYAN], sx, 0.0224, 0.033, 0.06, -0.017, 4, 'chase', 0.0015);
@@ -3796,7 +3983,14 @@ function addWeaponDetailV5(id, g, P) {
       pipeZ(mkEdge(CYAN, 2.6, 'edgeA', sx * 1.1), sx, 0.0156, 0.0215, 0.05, -0.13, 0.0008, S);
       // machined slide serrations at the rear of the slide
       for (let i = 0; i < 6; i++) {
-        const v = add(sidePanel(0.0022, 0.017, 0.0012, 0.0005), black, sx * 0.0156, 0.032, 0.044 - i * 0.0062, S);
+        const v = add(
+          sidePanel(0.0022, 0.017, 0.0012, 0.0005),
+          black,
+          sx * 0.0156,
+          0.032,
+          0.044 - i * 0.0062,
+          S,
+        );
         v.rotation.x = -0.25;
       }
       // recessed micro status LEDs on the rear slide shoulder
@@ -3821,9 +4015,31 @@ function addWeaponDetailV5(id, g, P) {
       const sweep = wdSweepMat(0xc8b0ff);
       WD_ANIM.sweepTex.push(sweep);
       // twin accelerator coil rows: upper and lower
-      plasmaChannel({ sx, x: 0.0232, y: 0.025, z0: -0.25, z1: -0.47, h: 0.0105, n: 6, core, sweep });
-      const core2 = { tube: mkCore(0x6f7dff, 2.2, sx + 1), seg: (i) => mkCore(i % 2 ? CYAN : 0x6f7dff, 2.6, i * 0.65 + 0.4) };
-      plasmaChannel({ sx, x: 0.0232, y: -0.014, z0: -0.25, z1: -0.47, h: 0.0105, n: 6, core: core2 });
+      plasmaChannel({
+        sx,
+        x: 0.0232,
+        y: 0.025,
+        z0: -0.25,
+        z1: -0.47,
+        h: 0.0105,
+        n: 6,
+        core,
+        sweep,
+      });
+      const core2 = {
+        tube: mkCore(0x6f7dff, 2.2, sx + 1),
+        seg: (i) => mkCore(i % 2 ? CYAN : 0x6f7dff, 2.6, i * 0.65 + 0.4),
+      };
+      plasmaChannel({
+        sx,
+        x: 0.0232,
+        y: -0.014,
+        z0: -0.25,
+        z1: -0.47,
+        h: 0.0105,
+        n: 6,
+        core: core2,
+      });
       // cyan / violet edge piping along receiver chamfers
       pipeZ(mkEdge(CYAN, 2.6, 'edgeA', sx), sx, 0.0234, 0.0395, 0.14, -0.47, 0.001);
       pipeZ(mkEdge(VIOLET, 2.3, 'edgeB', sx * 1.2), sx, 0.0234, -0.034, -0.02, -0.45, 0.0009);
@@ -3832,7 +4048,8 @@ function addWeaponDetailV5(id, g, P) {
       // forward barrel glow now lives in recessed linear accelerator slits (addLancerV6)
     }
     // rear charge-level indicator bars on the receiver flank (left side, behind the bolt)
-    for (const sx of [-1, 1]) chargeBar([CYAN, CYAN, VIOLET, VIOLET, VIOLET], sx, 0.0236, -0.012, 0.135, -0.012, 5);
+    for (const sx of [-1, 1])
+      chargeBar([CYAN, CYAN, VIOLET, VIOLET, VIOLET], sx, 0.0236, -0.012, 0.135, -0.012, 5);
   } else if (id === 'gl') {
     // Plasma Mortar: solar amber/orange + hot magenta/cyan, barrel details ride with the barrel
     const B = P.barrel || g;
@@ -3841,7 +4058,19 @@ function addWeaponDetailV5(id, g, P) {
       const core = { tube: tubeMat, seg: (i) => mkCore(i % 2 ? ORANGE : 0xffc25a, 2.8, i * 0.8) };
       const sweep = wdSweepMat(0xffe0a0);
       WD_ANIM.sweepTex.push(sweep);
-      plasmaChannel({ sx, x: 0.0345, y: -0.002, z0: -0.05, z1: -0.4, h: 0.016, n: 8, core, sweep, parent: B, rib: gun });
+      plasmaChannel({
+        sx,
+        x: 0.0345,
+        y: -0.002,
+        z0: -0.05,
+        z1: -0.4,
+        h: 0.016,
+        n: 8,
+        core,
+        sweep,
+        parent: B,
+        rib: gun,
+      });
       // heavy industrial rail trim
       pipeZ(mkEdge(MAGENTA, 2.4, 'edgeB', sx), sx, 0.0245, 0.04, -0.04, -0.41, 0.0012, B);
       pipeZ(mkEdge(CYAN, 2.4, 'edgeA', sx * 1.3), sx, 0.03, -0.024, -0.05, -0.4, 0.001, B);
@@ -3851,7 +4080,14 @@ function addWeaponDetailV5(id, g, P) {
     // dark armoured cage ribs arching over the barrel top
     for (let i = 0; i < 6; i++) {
       const z = -0.07 - i * 0.058;
-      const rib = add(new THREE.TorusGeometry(0.0365, 0.0026, 8, 28, Math.PI), gun, 0, -0.002, z, B);
+      const rib = add(
+        new THREE.TorusGeometry(0.0365, 0.0026, 8, 28, Math.PI),
+        gun,
+        0,
+        -0.002,
+        z,
+        B,
+      );
       rib.rotation.z = 0; // upper half arch
     }
     // glowing concentric muzzle rings
@@ -3877,7 +4113,8 @@ function addLancerV6(g) {
   };
   // chamfered prism running along Z (octagonal cross-section)
   const octZ = (w, h, len, c, cx, cy, cz, mat = gun) => {
-    const hw = w / 2, hh = h / 2;
+    const hw = w / 2,
+      hh = h / 2;
     c = Math.min(c, hw * 0.9, hh * 0.9);
     const sh = new THREE.Shape();
     sh.moveTo(-hw + c, -hh);
@@ -3895,7 +4132,8 @@ function addLancerV6(g) {
   };
   // thin chamfered plate lying flat (facing up)
   const plateXZ = (w, len, t, c, cx, cy, cz, mat = gun) => {
-    const hw = w / 2, hl = len / 2;
+    const hw = w / 2,
+      hl = len / 2;
     c = Math.min(c, hw * 0.9, hl * 0.9);
     const sh = new THREE.Shape();
     sh.moveTo(-hw + c, -hl);
@@ -3912,13 +4150,16 @@ function addLancerV6(g) {
     geo.translate(0, -t / 2, 0);
     return add(geo, mat, cx, cy, cz);
   };
-  const VIOLET = 0x9a5cff, CYAN = 0x27e6ff;
+  const VIOLET = 0x9a5cff,
+    CYAN = 0x27e6ff;
   const plasmaTex = wdTex('wdPlasma');
-  const slitMat = (col, k, phase) => wdRegister(wdGlowMat(col, { k, map: plasmaTex }), 'core', { phase });
+  const slitMat = (col, k, phase) =>
+    wdRegister(wdGlowMat(col, { k, map: plasmaTex }), 'core', { phase });
 
   // ================= 1. sculpted top: stepped Picatinny spine on the upper receiver =================
   const railBase = (z0, z1, w) => {
-    const zc = (z0 + z1) / 2, len = Math.abs(z1 - z0);
+    const zc = (z0 + z1) / 2,
+      len = Math.abs(z1 - z0);
     plateXZ(w, len, 0.0035, 0.003, 0, 0.0432, zc, dark);
     octZ(w - 0.003, 0.0062, len, 0.0018, 0, 0.0478, zc, gun);
   };
@@ -3936,7 +4177,8 @@ function addLancerV6(g) {
     const sh1 = add(new THREE.BoxGeometry(0.006, 0.009, 0.2), gun, sx * 0.0205, 0.0405, -0.16);
     sh1.rotation.z = sx * 0.62;
     add(new THREE.BoxGeometry(0.0035, 0.004, 0.19), dark, sx * 0.0228, 0.0355, -0.16);
-    for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(0.0042, 0.0065, 0.009), dark, sx * 0.0232, 0.033, -0.34 + i * 0.03);
+    for (let i = 0; i < 6; i++)
+      add(new THREE.BoxGeometry(0.0042, 0.0065, 0.009), dark, sx * 0.0232, 0.033, -0.34 + i * 0.03);
   }
 
   // ================= 2. scope: rail riser clamps and chamfered mounting rings =================
@@ -3945,7 +4187,13 @@ function addLancerV6(g) {
     add(new THREE.BoxGeometry(0.034, 0.004, 0.038), gun, 0, 0.0435, zc);
     for (const sx of [-1, 1]) {
       add(new THREE.BoxGeometry(0.0055, 0.03, 0.024), gun, sx * 0.0245, 0.0915, zc);
-      const bolt = add(new THREE.CylinderGeometry(0.0028, 0.0028, 0.0035, 6), steel, sx * 0.0282, 0.083, zc);
+      const bolt = add(
+        new THREE.CylinderGeometry(0.0028, 0.0028, 0.0035, 6),
+        steel,
+        sx * 0.0282,
+        0.083,
+        zc,
+      );
       bolt.rotation.z = Math.PI / 2;
     }
     octZ(0.04, 0.008, 0.024, 0.003, 0, 0.1165, zc, gun);
@@ -3970,7 +4218,13 @@ function addLancerV6(g) {
     const z = -0.525 - i * 0.0365;
     octZ(0.026, 0.006, 0.016, 0.0022, 0, BY + 0.0245, z, grey);
   }
-  add(new THREE.BoxGeometry(0.0032, 0.0012, 0.31), slitMat(VIOLET, 2.2, 0.5), 0, BY + 0.0228, -0.675);
+  add(
+    new THREE.BoxGeometry(0.0032, 0.0012, 0.31),
+    slitMat(VIOLET, 2.2, 0.5),
+    0,
+    BY + 0.0228,
+    -0.675,
+  );
   for (const sx of [-1, 1]) {
     add(new THREE.BoxGeometry(0.0022, 0.017, 0.31), black, sx * 0.0202, BY, -0.672);
     for (let i = 0; i < 6; i++) {
@@ -3980,9 +4234,21 @@ function addLancerV6(g) {
     for (let i = 0; i < 6; i++) {
       const z = -0.535 - i * 0.052;
       const col = i % 2 ? CYAN : VIOLET;
-      add(new THREE.BoxGeometry(0.0016, 0.0042, 0.034), slitMat(col, 2.6, i * 0.7 + (sx > 0 ? 0.3 : 0)), sx * 0.0212, BY, z);
+      add(
+        new THREE.BoxGeometry(0.0016, 0.0042, 0.034),
+        slitMat(col, 2.6, i * 0.7 + (sx > 0 ? 0.3 : 0)),
+        sx * 0.0212,
+        BY,
+        z,
+      );
     }
-    const lt = add(new THREE.BoxGeometry(0.003, 0.006, 0.33), dark, sx * 0.0175, BY - 0.0185, -0.675);
+    const lt = add(
+      new THREE.BoxGeometry(0.003, 0.006, 0.33),
+      dark,
+      sx * 0.0175,
+      BY - 0.0185,
+      -0.675,
+    );
     lt.rotation.z = sx * 0.78;
   }
   octZ(0.046, 0.044, 0.018, 0.008, 0, BY, -0.5, dark);
@@ -3994,11 +4260,31 @@ function addLancerV6(g) {
     octZ(0.028, 0.0105, 0.086, 0.0032, 0, BY + sy * 0.0155, -0.897, gun);
     octZ(0.023, 0.008, 0.01, 0.003, 0, BY + sy * 0.0155, -0.942, dark);
     // recessed accelerator slit along the inner face of each prong
-    add(new THREE.BoxGeometry(0.016, 0.0012, 0.064), slitMat(sy > 0 ? CYAN : VIOLET, 2.8, sy), 0, BY + sy * 0.0098, -0.898);
+    add(
+      new THREE.BoxGeometry(0.016, 0.0012, 0.064),
+      slitMat(sy > 0 ? CYAN : VIOLET, 2.8, sy),
+      0,
+      BY + sy * 0.0098,
+      -0.898,
+    );
     // heat-sink ribs across the outer face of each prong
-    for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(0.02, 0.0018, 0.0045), dark, 0, BY + sy * 0.0212, -0.872 - i * 0.017);
+    for (let i = 0; i < 4; i++)
+      add(
+        new THREE.BoxGeometry(0.02, 0.0018, 0.0045),
+        dark,
+        0,
+        BY + sy * 0.0212,
+        -0.872 - i * 0.017,
+      );
     // recessed linear neon slit on each flank of each prong
-    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(0.0012, 0.0026, 0.05), slitMat(sy > 0 ? CYAN : VIOLET, 2.4, sx + sy), sx * 0.0142, BY + sy * 0.0155, -0.9);
+    for (const sx of [-1, 1])
+      add(
+        new THREE.BoxGeometry(0.0012, 0.0026, 0.05),
+        slitMat(sy > 0 ? CYAN : VIOLET, 2.4, sx + sy),
+        sx * 0.0142,
+        BY + sy * 0.0155,
+        -0.9,
+      );
   }
   // short side posts at the root of the emitter only, so the channel between the prongs stays open to both sides
   for (const sx of [-1, 1]) octZ(0.0045, 0.034, 0.014, 0.0018, sx * 0.0135, BY, -0.862, dark);
@@ -4017,7 +4303,9 @@ function buildBlenderWeapon(id, model = id) {
     const target = grpName === 'body' ? g : (P[grpName] = new THREE.Group());
     if (grpName !== 'body') g.add(target);
     for (const part of wData[grpName]) {
-      const m = new THREE.Mesh(decodeBlenderGeo(part), getBlenderMat(part.m));
+      const geo = decodeBlenderGeo(part, model + '_' + grpName + '_' + part.m);
+      const m = new THREE.Mesh(geo, getBlenderMat(part.m));
+      if (geo.userData.bakedUV && typeof enableDetailIfBaked === 'function') enableDetailIfBaked(m, geo.userData.bakedUV);
       target.add(m);
     }
   }
@@ -4028,9 +4316,10 @@ function buildBlenderWeapon(id, model = id) {
     g.traverse((o) => {
       if (o.isMesh) stripBlenderTris(o, inOptic);
     });
-    for (const k in P) P[k].traverse((o) => {
-      if (o.isMesh) stripBlenderTris(o, inOptic);
-    });
+    for (const k in P)
+      P[k].traverse((o) => {
+        if (o.isMesh) stripBlenderTris(o, inOptic);
+      });
     // also drop the hooded front-sight ring near the muzzle so nothing sits in the sight picture
     const inFront = (q) => q[1] > 0.0585 && q[2] > -0.552 && q[2] < -0.508;
     g.traverse((o) => {
@@ -4046,7 +4335,8 @@ function buildBlenderWeapon(id, model = id) {
     g.traverse((o) => {
       if (!o.isMesh) return;
       const mt = o.material;
-      if (mt === getBlenderMat('glow_cyan') || mt === getBlenderMat('glow_white')) stripBlenderTris(o, (q) => isCoil(q) || isTipDisc(q));
+      if (mt === getBlenderMat('glow_cyan') || mt === getBlenderMat('glow_white'))
+        stripBlenderTris(o, (q) => isCoil(q) || isTipDisc(q));
     });
   }
   if (model === 'pistol' && P.slide) addSidearmDotSights(P.slide);
@@ -4065,24 +4355,35 @@ function buildBlenderWeapon(id, model = id) {
     };
     if (id === 'rifle') {
       // Picatinny rail notches forward of the reflex sight + side cooling vents + machined muzzle collar
-      for (let z = -0.17; z >= -0.46; z -= 0.022) addD(new THREE.BoxGeometry(0.021, 0.0038, 0.009), dm, 0, 0.0565, z);
+      for (let z = -0.17; z >= -0.46; z -= 0.022)
+        addD(new THREE.BoxGeometry(0.021, 0.0038, 0.009), dm, 0, 0.0565, z);
       for (const sx of [-1, 1]) {
-        for (let z = -0.24; z >= -0.48; z -= 0.032) addD(new THREE.BoxGeometry(0.0035, 0.013, 0.014), gm, sx * 0.0265, 0.018, z);
+        for (let z = -0.24; z >= -0.48; z -= 0.032)
+          addD(new THREE.BoxGeometry(0.0035, 0.013, 0.014), gm, sx * 0.0265, 0.018, z);
       }
       const mc = addD(new THREE.CylinderGeometry(0.0155, 0.0165, 0.028, 16), sm, 0, 0.004, -0.66);
       mc.rotation.x = Math.PI / 2;
     } else if (id === 'ak') {
       // Side heat-sink fins + top rail notches on Arc Cannon
-      for (let z = -0.18; z >= -0.46; z -= 0.024) addD(new THREE.BoxGeometry(0.02, 0.0038, 0.009), dm, 0, 0.057, z);
+      for (let z = -0.18; z >= -0.46; z -= 0.024)
+        addD(new THREE.BoxGeometry(0.02, 0.0038, 0.009), dm, 0, 0.057, z);
       for (const sx of [-1, 1]) {
-        for (let z = -0.26; z >= -0.58; z -= 0.038) addD(new THREE.BoxGeometry(0.004, 0.018, 0.014), sm, sx * 0.028, 0.014, z);
+        for (let z = -0.26; z >= -0.58; z -= 0.038)
+          addD(new THREE.BoxGeometry(0.004, 0.018, 0.014), sm, sx * 0.028, 0.014, z);
       }
     } else if (id === 'shotgun') {
       // Machined barrel heat-shield ribs + side receiver bolts on Scattergun
-      for (let z = -0.16; z >= -0.58; z -= 0.034) addD(new THREE.BoxGeometry(0.024, 0.0035, 0.011), dm, 0, 0.047, z);
+      for (let z = -0.16; z >= -0.58; z -= 0.034)
+        addD(new THREE.BoxGeometry(0.024, 0.0035, 0.011), dm, 0, 0.047, z);
       for (const sx of [-1, 1]) {
         for (const z of [-0.04, 0.02, 0.08]) {
-          const b = addD(new THREE.CylinderGeometry(0.0035, 0.0035, 0.004, 8), sm, sx * 0.026, 0.008, z);
+          const b = addD(
+            new THREE.CylinderGeometry(0.0035, 0.0035, 0.004, 8),
+            sm,
+            sx * 0.026,
+            0.008,
+            z,
+          );
           b.rotation.z = Math.PI / 2;
         }
       }
@@ -4091,12 +4392,61 @@ function buildBlenderWeapon(id, model = id) {
     }
   }
   const cfg = {
-    rifle:   { mz: [0, 0.004, -0.72], ej: [0.028, 0.018, -0.02], sightY: 0.089, rearZ: -0.04, flash: 1.0,  rh: [0, -0.102, 0.118, -0.28], lh: [0, -0.058, -0.34, 0, 0, 0, g] },
-    ak:      { mz: [0, 0.014, -0.88], ej: [0.025, 0.03, -0.02], sightY: 0.092,  rearZ: 0.07, flash: 0.9,  rh: [0, -0.108, 0.108, -0.34], lh: [0, -0.056, -0.34, 0, 0, 0, g] },
-    shotgun: { mz: [0, 0.016, -0.79], ej: [0.025, 0.01, 0.0],   sightY: 0.074,  rearZ: 0.085, flash: 1.5,  rh: [0, -0.104, 0.115, -0.32], lh: [0, -0.044, -0.44, 0, 0, 0, P.pump] },
-    pistol:  { mz: [0, 0.028, -0.16], ej: [0.018, 0.035, -0.02], sightY: 0.0635, rearZ: 0.066, flash: 0.55, rh: [0, -0.07, 0.065, 0.3], lh: null },
-    sniper:  { mz: [0, 0.004, -0.92], ej: [0.025, 0.02, -0.02], sightY: 0.092,  rearZ: 0.15,  flash: 1.3,  rh: [0, -0.108, 0.112, -0.34], lh: [0, -0.056, -0.30, 0, 0, 0, g] },
-    gl:      { mz: [0, -0.002, -0.44], ej: [0, 0.03, 0.05],     sightY: 0.118,  rearZ: 0.032, flash: 1.0,  rh: [0, -0.108, 0.105, -0.30], lh: [0.025, -0.07, -0.34, 0, 0, -0.2, P.barrel], mzParent: P.barrel },
+    rifle: {
+      mz: [0, 0.004, -0.72],
+      ej: [0.028, 0.018, -0.02],
+      sightY: 0.089,
+      rearZ: -0.04,
+      flash: 1.0,
+      rh: [0, -0.102, 0.118, -0.28],
+      lh: [0, -0.058, -0.34, 0, 0, 0, g],
+    },
+    ak: {
+      mz: [0, 0.014, -0.88],
+      ej: [0.025, 0.03, -0.02],
+      sightY: 0.092,
+      rearZ: 0.07,
+      flash: 0.9,
+      rh: [0, -0.108, 0.108, -0.34],
+      lh: [0, -0.056, -0.34, 0, 0, 0, g],
+    },
+    shotgun: {
+      mz: [0, 0.016, -0.79],
+      ej: [0.025, 0.01, 0.0],
+      sightY: 0.074,
+      rearZ: 0.085,
+      flash: 1.5,
+      rh: [0, -0.104, 0.115, -0.32],
+      lh: [0, -0.044, -0.44, 0, 0, 0, P.pump],
+    },
+    pistol: {
+      mz: [0, 0.028, -0.16],
+      ej: [0.018, 0.035, -0.02],
+      sightY: 0.0635,
+      rearZ: 0.066,
+      flash: 0.55,
+      rh: [0, -0.07, 0.065, 0.3],
+      lh: null,
+    },
+    sniper: {
+      mz: [0, 0.004, -0.92],
+      ej: [0.025, 0.02, -0.02],
+      sightY: 0.092,
+      rearZ: 0.15,
+      flash: 1.3,
+      rh: [0, -0.108, 0.112, -0.34],
+      lh: [0, -0.056, -0.3, 0, 0, 0, g],
+    },
+    gl: {
+      mz: [0, -0.002, -0.44],
+      ej: [0, 0.03, 0.05],
+      sightY: 0.118,
+      rearZ: 0.032,
+      flash: 1.0,
+      rh: [0, -0.108, 0.105, -0.3],
+      lh: [0.025, -0.07, -0.34, 0, 0, -0.2, P.barrel],
+      mzParent: P.barrel,
+    },
   }[id];
   if (model === 'pistol') P.mag = null;
   if (model === 'rifle' || model === 'ak') {
@@ -4116,11 +4466,30 @@ function buildBlenderWeapon(id, model = id) {
   g.add(ej);
   attachBlenderGlove(g, 'right', cfg.rh[0], cfg.rh[1], cfg.rh[2], cfg.rh[3], 0, 0, 1.0);
   if (cfg.lh) {
-    attachBlenderGlove(cfg.lh[6], 'left', cfg.lh[0], cfg.lh[1], cfg.lh[2], cfg.lh[3], cfg.lh[4], cfg.lh[5], 1.0);
+    attachBlenderGlove(
+      cfg.lh[6],
+      'left',
+      cfg.lh[0],
+      cfg.lh[1],
+      cfg.lh[2],
+      cfg.lh[3],
+      cfg.lh[4],
+      cfg.lh[5],
+      1.0,
+    );
   }
   addWeaponDetailV5(id, g, P);
   if (id === 'sniper') addLancerV6(g);
-  return { g, P, muzzle: mz, eject: ej, sightY: cfg.sightY, rearZ: cfg.rearZ, flash: cfg.flash, isBlender: true };
+  return {
+    g,
+    P,
+    muzzle: mz,
+    eject: ej,
+    sightY: cfg.sightY,
+    rearZ: cfg.rearZ,
+    flash: cfg.flash,
+    isBlender: true,
+  };
 }
 const VM_BUILD = {
   // Models swapped: slot #1 Photon Rifle carries the charcoal circuit rifle, slot #2 Arc Cannon the triple-emitter rifle.
@@ -4172,7 +4541,7 @@ const WDEF = [
     id: 'ak',
     name: 'ARC CANNON',
     short: 'ARC',
-    mode: 'HEAVY AUTO',
+    mode: 'CHAIN ARC',
     auto: true,
     cd: 0.1,
     mag: 30,
@@ -4252,7 +4621,7 @@ const WDEF = [
     id: 'sniper',
     name: 'LANCER BEAM RIFLE',
     short: 'LANCER',
-    mode: 'CHARGED BEAM',
+    mode: 'ANTI-ARMOUR BEAM',
     auto: false,
     cd: 1.25,
     mag: 5,
@@ -4368,7 +4737,8 @@ function updateWeaponDetailV5(dt, time, surge, speed, reloading) {
   }
   // reload progress -> recharge sweep position along the tubes
   let rp = -1;
-  if (reloading && typeof gun !== 'undefined' && gun.reloadDur > 0) rp = Math.max(0, Math.min(1, gun.reloadT / gun.reloadDur));
+  if (reloading && typeof gun !== 'undefined' && gun.reloadDur > 0)
+    rp = Math.max(0, Math.min(1, gun.reloadT / gun.reloadDur));
   for (const m of A.sweepTex) {
     if (rp < 0) {
       m.opacity += (0 - m.opacity) * Math.min(1, dt * 8);
@@ -4382,7 +4752,10 @@ function updateWeaponDetailV5(dt, time, surge, speed, reloading) {
     // travelling energy pulse running forward along the segments
     const travel = 0.5 + 0.5 * Math.sin(time * (5.0 + surge * 6) - ph * 1.4);
     const fine = 0.5 + 0.5 * Math.sin(time * 11 - ph * 2.2);
-    m.emissiveIntensity = m.userData.wdBase * (0.7 + 0.45 * travel + 0.12 * fine) + surge * 1.1 + (rp >= 0 ? 0.5 * Math.max(0, Math.sin(rp * Math.PI)) : 0);
+    m.emissiveIntensity =
+      m.userData.wdBase * (0.7 + 0.45 * travel + 0.12 * fine) +
+      surge * 1.1 +
+      (rp >= 0 ? 0.5 * Math.max(0, Math.sin(rp * Math.PI)) : 0);
   }
   for (const m of A.edgeA) {
     const ph = m.userData.phase || 0;
@@ -4415,12 +4788,16 @@ function updateWeaponDetailV5(dt, time, surge, speed, reloading) {
   for (const m of A.bar) {
     const i = m.userData.idx || 0,
       n = m.userData.n || 5;
-    const fill = rp >= 0 ? rp * (n + 1) : ((time * (1.0 + surge * 1.5)) % (n + 1.5));
+    const fill = rp >= 0 ? rp * (n + 1) : (time * (1.0 + surge * 1.5)) % (n + 1.5);
     const v = i + 0.5 < fill ? 1.4 : 0.3;
-    m.emissiveIntensity += (m.userData.wdBase * v + surge * 0.4 - m.emissiveIntensity) * Math.min(1, dt * 14);
+    m.emissiveIntensity +=
+      (m.userData.wdBase * v + surge * 0.4 - m.emissiveIntensity) * Math.min(1, dt * 14);
   }
 }
 function setWd(m, v) {
-  if (m.userData.isBasic) m.color.copy(m.userData.wdCol || (m.userData.wdCol = m.color.clone())).multiplyScalar(v / m.userData.wdBase);
+  if (m.userData.isBasic)
+    m.color
+      .copy(m.userData.wdCol || (m.userData.wdCol = m.color.clone()))
+      .multiplyScalar(v / m.userData.wdBase);
   else m.emissiveIntensity = v;
 }

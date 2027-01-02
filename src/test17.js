@@ -53,18 +53,20 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
     style: __game.PREF.musicStyle,
     body: document.body.className,
     ver: document.querySelector('.ver').textContent,
-    menu: [...document.querySelectorAll('#mItems .mi')].map((e) => e.textContent.trim()),
+    menu: [...document.querySelectorAll('#mItems .mi')]
+      .filter((e) => !e.hidden && e.style.display !== 'none')
+      .map((e) => e.textContent.trim()),
     hasStyle: !!document.getElementById('tMusic'),
   }));
   ok(D.retro === false && !/retro/.test(D.body), 'retro filter is OFF by default');
   ok(!D.hasStyle && D.style == null, 'Music Style option is gone; no musicStyle pref');
   ok(/v17/.test(D.ver), 'version label reads v17');
   ok(
-    D.menu.length === 3 &&
-      /start/i.test(D.menu[0]) &&
+    /start/i.test(D.menu[0]) &&
       /controls/i.test(D.menu[1]) &&
-      /settings/i.test(D.menu[2]),
-    'main menu is still Start Game / Controls / Settings: ' + D.menu.join(' | '),
+      /settings/i.test(D.menu[2]) &&
+      D.menu.some((x) => /daily/i.test(x)),
+    'main menu is Start Game / Controls / Settings plus beta items: ' + D.menu.join(' | '),
   );
   // ---- 1b. Controls page KEYBOARD heading matches GAMEPAD and ARSENAL ----
   await p.evaluate(() => {
@@ -178,7 +180,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
     __game.doRender();
     return {
       pref: __game.PREF.retro,
-      ls: JSON.parse(localStorage.getItem('mmneon_prefs')).retro,
+      ls: JSON.parse(localStorage.getItem('mmneon_beta_prefs')).retro,
       body: document.body.className,
       u: __game.retroUniform(),
     };
@@ -230,7 +232,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
       () =>
         !__game.PREF.retro &&
         !/retro/.test(document.body.className) &&
-        !JSON.parse(localStorage.getItem('mmneon_prefs')).retro,
+        !JSON.parse(localStorage.getItem('mmneon_beta_prefs')).retro,
     ),
     'retro toggle turns back off (and saves)',
   );
@@ -342,7 +344,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
   await W(() => __game.state === 'title');
   ok(await sh('title'), 'pause > Main Menu returns to the title');
   // ---- 7. score, combo, high score ----
-  await p.evaluate(() => localStorage.removeItem('mmneon_best'));
+  await p.evaluate(() => localStorage.removeItem('mmneon_beta_best'));
   await load();
   const C1 = await p.evaluate(() => {
     const g = __game;
@@ -386,7 +388,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
     g.step(1 / 60, true);
     const hud = document.getElementById('bestHud').textContent;
     g.saveBest();
-    return { hud, ls: +localStorage.getItem('mmneon_best') };
+    return { hud, ls: +localStorage.getItem('mmneon_beta_best') };
   });
   ok(
     /012345/.test(H1.hud) && H1.ls === 12345,
@@ -429,7 +431,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
         '/' +
         document.getElementById('hud').className,
       st: g.RES.stats,
-      lb: JSON.parse(localStorage.getItem('mmneon_lvbest') || '{}'),
+      lb: JSON.parse(localStorage.getItem('mmneon_beta_lvbest') || '{}'),
     };
   });
   ok(RS.on && RS.show, 'results card appears after clearing a level');

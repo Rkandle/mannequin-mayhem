@@ -16,6 +16,7 @@ function comboKill(pts) {
     G.score += bonus;
     hud.popup.textContent += '  \u00d7' + COMBO.mult;
   }
+  if (typeof varietyBonus === 'function') varietyBonus();
   if (COMBO.n >= 2) {
     const el = $('combo');
     el.classList.remove('pop');
@@ -54,7 +55,7 @@ function levelStart(lv) {
 }
 const lvBest = () => {
   try {
-    return JSON.parse(localStorage.getItem('mmneon_lvbest') || '{}') || {};
+    return JSON.parse(localStorage.getItem('mmneon_beta_lvbest') || '{}') || {};
   } catch (e) {
     return {};
   }
@@ -73,7 +74,7 @@ function showResults(lv, sub) {
   if (lscore > prevLv) {
     lb[lv] = lscore;
     try {
-      localStorage.setItem('mmneon_lvbest', JSON.stringify(lb));
+      localStorage.setItem('mmneon_beta_lvbest', JSON.stringify(lb));
     } catch (e) {}
   }
   const fmt = (v) => Number(v).toLocaleString('en-US'),
@@ -264,7 +265,7 @@ function padUpdate(dt) {
     if (Math.hypot(lx, ly) < 0.3) PAD.sprint = false;
     if (!G.cine && !G.ending) {
       const sens =
-          (2.7 * PREF.sens * Math.tan((camera.fov * Math.PI) / 360)) /
+          (2.7 * (PREF.padSens || PREF.sens) * Math.tan((camera.fov * Math.PI) / 360)) /
           Math.tan((37.5 * Math.PI) / 180),
         cx = rx * Math.abs(rx),
         cy = ry * Math.abs(ry);

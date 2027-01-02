@@ -192,7 +192,11 @@ function wallSet(base, o = {}) {
   noiseFill(rg, S, S, 40);
   return { map: T(c), normal: T(normalMapFrom(hc, 2.2), false), rough: T(rc, false) };
 }
-const FLOOR_A = floorSet({
+let FLOOR_A, FLOOR_W, FLOOR_F, WALL_A, WALL_B, WALL_C, CONC, TEX_CEIL;
+const TEX = {};
+async function buildMallTextures() {
+  await bootYield('Drawing mall textures', 6);
+FLOOR_A = floorSet({
   size: 1024,
   tiles: 8,
   base: [126, 116, 146],
@@ -200,7 +204,7 @@ const FLOOR_A = floorSet({
   grout: '86,70,104',
   chips: false,
 });
-const FLOOR_W = floorSet({
+FLOOR_W = floorSet({
   size: 512,
   tiles: 6,
   base: [106, 128, 142],
@@ -208,7 +212,7 @@ const FLOOR_W = floorSet({
   grout: '60,80,100',
   chips: false,
 });
-const FLOOR_F = floorSet({
+FLOOR_F = floorSet({
   size: 512,
   tiles: 4,
   base: [160, 78, 120],
@@ -216,11 +220,12 @@ const FLOOR_F = floorSet({
   grout: '90,40,80',
   chips: false,
 });
-const WALL_A = wallSet('168,150,192'),
+await bootYield('Drawing floors', 12);
+WALL_A = wallSet('168,150,192'),
   WALL_B = wallSet('112,150,170'),
   WALL_C = wallSet('176,124,156');
-const CONC = wallSet('104,104,100', { peel: '130,130,125' });
-const TEX_CEIL = (() => {
+CONC = wallSet('104,104,100', { peel: '130,130,125' });
+TEX_CEIL = (() => {
   const [c, g] = mkc(256, 256);
   g.fillStyle = '#9a9689';
   g.fillRect(0, 0, 256, 256);
@@ -247,8 +252,8 @@ const TEX_CEIL = (() => {
   noiseFill(g, 256, 256, 18);
   return T(c);
 })();
-const TEX = {};
 TEX.ceil = TEX_CEIL;
+await bootYield('Drawing walls and ceilings', 22);
 TEX.sky = (() => {
   const [c, g] = mkc(1024, 512);
   const gr = g.createLinearGradient(0, 0, 0, 512);
@@ -395,6 +400,7 @@ TEX.paper = (() => {
   noiseFill(g, 32, 32, 20);
   return T(c, true, false);
 })();
+await bootYield('Drawing props and decals', 34);
 TEX.carpet = (() => {
   const [c, g] = mkc(128, 128);
   g.fillStyle = '#4a4e52';
@@ -403,6 +409,10 @@ TEX.carpet = (() => {
   stain(g, 128, 128, 5, 15, 50, '20,18,16', 0.1, 0.3);
   return T(c);
 })();
+
+  await bootYield('Textures ready', 40);
+}
+await buildMallTextures();
 
 // brushed / worn metal and wood for weapons
 function scratchTex(base, amt) {

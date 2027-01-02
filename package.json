@@ -9,7 +9,8 @@
     "build": "python3 src/build.py",
     "format": "prettier --write \"src/parts/*.js\" \"src/test*.js\"",
     "format:check": "prettier --check \"src/parts/*.js\" \"src/test*.js\"",
-    "test": "node src/test2.js && node src/test15.js && node src/test17.js && node src/test_debug_gate.js"
+    "test": "node src/test2.js && node src/test15.js && node src/test17.js && node src/test_debug_gate.js && node src/test_beta.js",
+    "test:smoke": "node src/test_smoke_xb.js firefox && node src/test_smoke_xb.js webkit"
   },
   "dependencies": {
     "three": "^0.160.0"

@@ -95,7 +95,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
   await p.keyboard.press('KeyW');
   ok((await p.evaluate(() => __game.menuSel)) === 0, 'W moves it back up');
   await p.keyboard.press('ArrowUp');
-  ok((await p.evaluate(() => __game.menuSel)) === 2, 'selection wraps across the three items');
+  ok((await p.evaluate(() => __game.menuSel)) === 3, 'selection wraps across the beta menu items');
   await p.keyboard.press('ArrowDown');
   await p.keyboard.press('ArrowDown');
   await p.keyboard.press('Enter');
@@ -123,14 +123,16 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
   await p.hover('#settingsBtn');
   ok((await p.evaluate(() => __game.menuSel)) === 2, 'mouse hover selects an item');
   const menu = await p.evaluate(() =>
-    [...document.querySelectorAll('#mItems .mi')].map((b) => b.textContent.trim()),
+    [...document.querySelectorAll('#mItems .mi')]
+      .filter((b) => !b.hidden && b.style.display !== 'none')
+      .map((b) => b.textContent.trim()),
   );
   ok(
-    menu.length === 3 &&
-      menu[0] === 'Start Game' &&
+    menu[0] === 'Start Game' &&
       menu[1] === 'Controls' &&
-      menu[2] === 'Settings',
-    'menu has three items: Start Game, Controls, Settings: ' + JSON.stringify(menu),
+      menu[2] === 'Settings' &&
+      menu.includes('Daily Challenge'),
+    'menu keeps Start Game, Controls, Settings and adds Daily Challenge: ' + JSON.stringify(menu),
   );
   ok(
     await p.evaluate(
@@ -163,7 +165,7 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
     ...__game.PREF,
     sfxGain: __game.A.sfx.gain.value,
     q: __game.POST.quality,
-    ls: JSON.parse(localStorage.getItem('mmneon_prefs')),
+    ls: JSON.parse(localStorage.getItem('mmneon_beta_prefs')),
   }));
   ok(
     P1.sens === 1.7 &&

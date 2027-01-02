@@ -772,7 +772,8 @@ class Boss extends Mannequin {
     spawnBoom(p.clone().add(new V3(0, 0.7, 0)), 7, 0.32, BOSS_PH[this.ph].col);
     const dp = player.pos.distanceTo(p);
     player.shake = Math.max(player.shake, clamp(0.75 - dp / 50, 0.1, 0.75));
-    SFX.bossSlam(dp);
+    SFX.bossSlam(dp, p);
+    if (typeof pulseHaptic === 'function') pulseHaptic('slam');
   }
   throwBlade(z, dmg) {
     this.root.updateMatrixWorld(true);
@@ -1645,14 +1646,23 @@ function skipEnding() {
   return true;
 }
 Object.assign(SFX, {
-  bossSlam(d = 20) {
+  bossSlam(d = 20, pos) {
     if (!A.ctx) return;
     const t = A.ctx.currentTime,
-      v = clamp(1.2 - d / 70, 0.25, 1);
-    tone('sine', 120, 28, t, 0.9, 1.1 * v);
-    noise(t, 0.5, 0.9 * v, 'lowpass', 900, 120, null, 0.7, 8);
+      occ = typeof soundOccluded === 'function' && pos ? soundOccluded(pos) : false,
+      v = clamp(1.2 - d / 70, 0.25, 1) * (occ ? 0.4 : 1);
+    let dest = null;
+    if (occ) {
+      const lp = A.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 540;
+      lp.connect(A.sfx);
+      dest = lp;
+    }
+    tone('sine', 120, 28, t, 0.9, 1.1 * v, dest);
+    noise(t, 0.5, 0.9 * v, 'lowpass', 900, 120, dest, 0.7, 8);
     noise(t + 0.02, 1.2, 0.35 * v, 'bandpass', 300, 90, A.revIn, 0.6);
-    tone('square', 70, 30, t, 0.35, 0.35 * v, null, 0.002, 400);
+    tone('square', 70, 30, t, 0.35, 0.35 * v, dest, 0.002, 400);
   },
   bossCrack(d = 20) {
     if (!A.ctx) return;

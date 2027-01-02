@@ -7,7 +7,7 @@ parts = sorted(
     p for p in glob.glob(str(root / 'src' / 'parts' / '*.js'))
     if not re.search(r'_v\d+\.js$', p)
 )
-game = "window.__boot = function () {\n'use strict';\n" + "\n".join(pathlib.Path(p).read_text() for p in parts) + "\n};\n"
+game = "window.__boot = async function () {\n'use strict';\n" + "\n".join(pathlib.Path(p).read_text() for p in parts) + "\n};\n"
 (root / 'src' / 'game.js').write_text(game)
 assert '</script' not in three and '</script' not in game
 html = (root / 'src' / 'template.html').read_text()

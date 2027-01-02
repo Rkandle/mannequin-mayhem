@@ -1367,6 +1367,7 @@ function finishIntro(natural) {
       f.style.opacity = '1';
     }, 560);
   }
+  if (typeof warmGameplay === 'function') warmGameplay();
   lockPointer();
 }
 function skipIntro() {

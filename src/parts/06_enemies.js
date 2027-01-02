@@ -84,6 +84,19 @@ const CLOTH = [0x1f3a5f, 0x2e2f3a, 0x0f5c63, 0x4a2a5c, 0x6a2d3a, 0x3a3f4a, 0xd9d
   PANTS = [0x1b2a44, 0x2a2d38, 0x3c3f4c, 0xcfd2dc, 0x14323a];
 const enemies = [],
   debris = [];
+const MANNE_MATS = new Map();
+function sharedManneMat(key, make) {
+  let m = MANNE_MATS.get(key);
+  if (!m) {
+    m = make();
+    m.userData.shared = true;
+    MANNE_MATS.set(key, m);
+  }
+  return m;
+}
+function disposeManneMat(m) {
+  if (m && !m.userData.shared) m.dispose();
+}
 let shootDirty = true,
   shootables = [];
 function getShootables() {
@@ -400,7 +413,24 @@ class Mannequin {
     this.lastStep = 0;
     this.knockT = 0;
     this.tilt = 0;
+    this.stunT = 0;
+    this.scatterT = 0;
+    this.searchT = 0;
+    this.lastKnown = null;
+    this.seen = false;
+    this.meleePend = false;
+    this.throwCd = 1.2 + Math.random();
+    this.eliteCd = 2.4;
+    this.shield = 0;
+    this.shielded = false;
+    this._hitMeta = null;
     this.build();
+    if (this.type === 'big' || this.type === 'elite') this.shield = this.maxHp * 0.28;
+    if (o.shielded) {
+      this.shielded = true;
+      this.shield = Math.max(this.shield, this.maxHp * 0.35);
+    }
+    if (this.shield > 0) this.addShieldRing();
     this.setEmissive(0);
     this.pose(Math.floor(Math.random() * 5));
     this.sync();
@@ -409,35 +439,44 @@ class Mannequin {
   build() {
     const big = this.type === 'big',
       fast = this.type === 'fast';
-    const skin = new THREE.MeshStandardMaterial({
-      color: big ? 0x2a2830 : fast ? pick(FAST_SKINS) : pick(SKINS),
-      roughness: big ? 0.1 : 0.15,
-      metalness: 0.0,
-      envMap: MANNE_ENV,
-      envMapIntensity: big ? 1.6 : 1.1,
-    });
-    const chrome = new THREE.MeshStandardMaterial({
-      color: big ? 0xffd27a : 0xe6eaf2,
-      roughness: 0.16,
-      metalness: 1.0,
-      envMap: MANNE_ENV,
-      envMapIntensity: 1.7,
-    });
-    const seam = new THREE.MeshStandardMaterial({
-      color: big ? 0x8a8090 : 0x6a6274,
-      roughness: 0.45,
-      envMap: MANNE_ENV,
-      envMapIntensity: 0.4,
-    });
+    const skinHex = big ? 0x2a2830 : fast ? pick(FAST_SKINS) : pick(SKINS);
+    const skin = sharedManneMat('skin:' + this.type + ':' + skinHex, () =>
+      new THREE.MeshStandardMaterial({
+        color: skinHex,
+        roughness: big ? 0.1 : 0.15,
+        metalness: 0.0,
+        envMap: MANNE_ENV,
+        envMapIntensity: big ? 1.6 : 1.1,
+      }),
+    );
+    const chrome = sharedManneMat('chrome:' + (big ? 'big' : 'n'), () =>
+      new THREE.MeshStandardMaterial({
+        color: big ? 0xffd27a : 0xe6eaf2,
+        roughness: 0.16,
+        metalness: 1.0,
+        envMap: MANNE_ENV,
+        envMapIntensity: 1.7,
+      }),
+    );
+    const seam = sharedManneMat('seam:' + (big ? 'big' : 'n'), () =>
+      new THREE.MeshStandardMaterial({
+        color: big ? 0x8a8090 : 0x6a6274,
+        roughness: 0.45,
+        envMap: MANNE_ENV,
+        envMapIntensity: 0.4,
+      }),
+    );
     this.skinHex = skin.color.getHex();
     const r0 = Math.random(),
       dressed = big || (fast ? r0 < 0.6 : r0 < 0.55),
       pantsOn = dressed && (big || Math.random() < 0.6);
+    const shirtHex = dressed ? pick(CLOTH) : 0;
+    const pantsHex = pantsOn ? pick(PANTS) : 0;
     const shirt = dressed
-      ? new THREE.MeshStandardMaterial({ color: pick(CLOTH), roughness: 0.7 })
+      ? sharedManneMat('cloth:' + shirtHex, () => new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.7 }))
       : skin;
     const pants = pantsOn
-      ? new THREE.MeshStandardMaterial({ color: pick(PANTS), roughness: 0.75 })
+      ? sharedManneMat('pants:' + pantsHex, () => new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.75 }))
       : skin;
     this.mats = [skin, chrome, seam];
     if (shirt !== skin) this.mats.push(shirt);
@@ -551,6 +590,23 @@ class Mannequin {
     this.hLegs = hv(HG.legs, 0.4, 'body');
     this.hHead = hv(HG.head, 1.8, 'head');
   }
+  addShieldRing() {
+    const m = new THREE.Mesh(
+      MG.seam,
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0x3ff0ff).multiplyScalar(1.8),
+        transparent: true,
+        opacity: 0.7,
+        toneMapped: false,
+      }),
+    );
+    m.scale.set(0.42, 0.42, 0.42);
+    m.rotation.x = Math.PI / 2;
+    m.position.y = 1.15;
+    m.userData.kind = 'shield';
+    this.root.add(m);
+    this.shieldMesh = m;
+  }
   resetJoints() {
     const P = this.P;
     for (const k of ['lSh', 'rSh', 'lEl', 'rEl', 'lHip', 'rHip', 'lKn', 'rKn', 'torso', 'head'])
@@ -603,16 +659,60 @@ class Mannequin {
   }
   setEmissive(v) {
     const b = 0.02;
-    for (const m of this.mats) m.emissive.setRGB(b + v, b + v * 0.55, b + v * 0.95);
+    if (v > 0) {
+      if (!this.flashMats) {
+        this.flashMats = this.mats.map((m) => {
+          const c = m.clone();
+          c.userData.shared = false;
+          return c;
+        });
+        const swap = new Map(this.mats.map((m, i) => [m, this.flashMats[i]]));
+        for (const mesh of this.parts) if (swap.has(mesh.material)) mesh.material = swap.get(mesh.material);
+      }
+      for (const m of this.flashMats) m.emissive.setRGB(b + v, b + v * 0.55, b + v * 0.95);
+    } else if (this.flashMats) {
+      const swap = new Map(this.flashMats.map((m, i) => [m, this.mats[i]]));
+      for (const mesh of this.parts) if (swap.has(mesh.material)) mesh.material = swap.get(mesh.material);
+      for (const m of this.flashMats) m.dispose();
+      this.flashMats = null;
+    }
   }
   wake() {
     if (this.state !== 'frozen') return;
     this.state = 'waking';
     this.wakeT = MANNEQUIN.WAKE_TIME;
-    SFX.creak(clamp(1 - this.pos.distanceTo(player.pos) / 30, 0, 1));
+    const cv = clamp(1 - this.pos.distanceTo(player.pos) / 30, 0, 1);
+    if (typeof enemyCue === 'function') enemyCue(this, 'creak', cv);
+    else SFX.creak(cv);
   }
   hit(dmg, head, dir, imp = 1) {
     if (this.dead) return;
+    const meta = this._hitMeta || {};
+    const lancer = meta.id === 'sniper';
+    if (
+      lancer &&
+      (this.type === 'big' || this.type === 'elite' || this.shield > 0 || this.shielded)
+    )
+      dmg *= 1.7;
+    if (this.shield > 0 && !lancer) {
+      this.shield -= dmg;
+      this.flash = 0.06;
+      this.setEmissive(0.4);
+      if (this.state === 'frozen') this.wake();
+      if (this.shield > 0) {
+        if (this.shieldMesh)
+          this.shieldMesh.material.opacity = 0.25 + 0.5 * (this.shield / (this.maxHp * 0.35));
+        return;
+      }
+      dmg = -this.shield;
+      this.shield = 0;
+      if (this.shieldMesh) this.shieldMesh.visible = false;
+      if (dmg <= 0) return;
+    } else if (lancer && this.shield > 0) {
+      this.shield = 0;
+      if (this.shieldMesh) this.shieldMesh.visible = false;
+    }
+    this._hpBefore = this.hp;
     this.hp -= dmg;
     this.flash = 0.06;
     this.setEmissive(0.35);
@@ -651,7 +751,16 @@ class Mannequin {
       );
       group.av.push(new V3(rand(-9, 9), rand(-9, 9), rand(-9, 9)));
     }
-    for (const m of this.mats) m.emissive.setRGB(0, 0, 0);
+    this.setEmissive(0);
+    const debrisMats = this.mats.map((m) => {
+      const c = m.userData.shared ? m.clone() : m;
+      c.userData.shared = false;
+      c.emissive.setRGB(0, 0, 0);
+      return c;
+    });
+    const swap = new Map(this.mats.map((m, i) => [m, debrisMats[i]]));
+    for (const mesh of group.meshes) if (swap.has(mesh.material)) mesh.material = swap.get(mesh.material);
+    group.mats = debrisMats;
     debris.push(group);
     scene.remove(this.root);
     const i = enemies.indexOf(this);
@@ -660,14 +769,23 @@ class Mannequin {
     const c = this.pos.clone();
     c.y += 1.1 * this.scale;
     popFx(c, this.scale);
-    SFX.breakApart();
+    SFX.breakApart(this);
     G.kills++;
     const pts = (head ? 150 : 100) * (this.type === 'big' ? 2 : 1);
     addScore(pts, head ? 'CLEAN HIT +' + pts : 'TARGET DOWN +' + pts);
     comboKill(pts);
-    const r = Math.random();
-    if (r < 0.13) spawnPickup('health', this.pos.x, this.pos.y, this.pos.z, 30);
-    else if (r < 0.3) spawnPickup('ammo', this.pos.x, this.pos.y, this.pos.z, 30);
+    if (this.type === 'big' || this.type === 'elite') scatterNearBig(this);
+    const meta = this._hitMeta || {};
+    const pick = typeof diffNow === 'function' ? diffNow().pick : 1;
+    const weakened = this._hpBefore != null && this._hpBefore / this.maxHp < 0.5;
+    const closeScatter = meta.id === 'shotgun' && meta.dist != null && meta.dist <= 6;
+    if (closeScatter || (head && weakened))
+      spawnPickup('health', this.pos.x, this.pos.y, this.pos.z, 30);
+    else {
+      const r = Math.random();
+      if (r < 0.13 * pick) spawnPickup('health', this.pos.x, this.pos.y, this.pos.z, 30);
+      else if (r < 0.3 * pick) spawnPickup('ammo', this.pos.x, this.pos.y, this.pos.z, 30);
+    }
   }
   // multi-floor routing: same floor -> the player; otherwise walk to the nearest connector (escalator / stairs) that leads toward the player's floor,
   // ride it, and re-plan on arrival. While on a connector keep climbing (or descending) according to where the player is.
@@ -807,13 +925,7 @@ class Mannequin {
           sx = Math.sin(ang),
           sz = Math.cos(ang);
         if (
-          !blocked(
-            this.pos.x + sx * 0.5,
-            this.pos.z + sz * 0.5,
-            feetY,
-            this.pos.y + this.h,
-            this.r,
-          )
+          !blocked(this.pos.x + sx * 0.5, this.pos.z + sz * 0.5, feetY, this.pos.y + this.h, this.r)
         )
           return [sx, sz];
       }
@@ -846,9 +958,14 @@ class Mannequin {
       dz = player.pos.z - this.pos.z,
       dist = Math.hypot(dx, dz),
       dy = player.pos.y - this.pos.y;
+    if (this.stunT > 0) this.stunT -= dt;
+    if (this.scatterT > 0) this.scatterT -= dt;
     if (this.knockT > 0) this.updateKnockback(dt);
     else if (this.state === 'frozen') this.updateFrozen(dt, dist, dy);
     else if (this.state === 'waking') this.updateWaking(dt, dx, dz);
+    else if (this.stunT > 0) this.standStill(dt);
+    else if (this.type === 'ranged') this.updateRanged(dt, dx, dz, dist, dy);
+    else if (this.type === 'elite') this.updateElite(dt, dx, dz, dist, dy);
     else this.updateHunt(dt, dx, dz, dist, dy);
   }
   // gravity plus collision-resolved movement
@@ -893,15 +1010,66 @@ class Mannequin {
   }
   // hit the player when close enough and the swing is off cooldown
   tryMelee(dx, dz, dist, dy) {
-    if (dist < MANNEQUIN.MELEE_RANGE && Math.abs(dy) < 1.3 && this.attackCd <= 0) {
+    if (this.meleePend && this.attackT <= 0) {
+      this.meleePend = false;
+      if (dist < MANNEQUIN.MELEE_RANGE + 0.15 && Math.abs(dy) < 1.3)
+        damagePlayer(this.dmg, dx / (dist || 1), dz / (dist || 1));
+    }
+    if (
+      dist < MANNEQUIN.MELEE_RANGE &&
+      Math.abs(dy) < 1.3 &&
+      this.attackCd <= 0 &&
+      !this.meleePend
+    ) {
       this.attackCd = MANNEQUIN.MELEE_COOLDOWN;
       this.attackT = MANNEQUIN.MELEE_WINDUP;
-      damagePlayer(this.dmg, dx / (dist || 1), dz / (dist || 1));
-      SFX.swing(1);
+      this.meleePend = true;
+      this.flash = MANNEQUIN.MELEE_WINDUP;
+      this.setEmissive(0.55);
+      if (typeof enemyCue === 'function') enemyCue(this, 'swing', 1);
+      else SFX.swing(1);
     }
   }
   updateHunt(dt, dx, dz, dist, dy) {
-    const tgt0 = this.pathTarget(),
+    if (typeof meleeHunters === 'function' && meleeHunters() > MELEE_CAP) {
+      const closer = enemies.filter(
+        (o) =>
+          o !== this &&
+          !o.dead &&
+          o.type !== 'ranged' &&
+          o.type !== 'elite' &&
+          !o.boss &&
+          o.pos.distanceTo(player.pos) < this.pos.distanceTo(player.pos),
+      ).length;
+      if (closer >= MELEE_CAP) {
+        this.standStill(dt);
+        this.facing = turnTo(this.facing, Math.atan2(dx, dz), dt * 4);
+        return;
+      }
+    }
+    if (this.scatterT > 0) {
+      dx = this.pos.x - player.pos.x;
+      dz = this.pos.z - player.pos.z;
+    } else if (typeof enemySeesPlayer === 'function' && Math.abs(dy) < 2.4 && !connAt(this.pos)) {
+      if (enemySeesPlayer(this)) {
+        this.seen = true;
+        this.lastKnown = player.pos.clone();
+        this.searchT = 0;
+      } else if (this.lastKnown) {
+        this.seen = false;
+        this.searchT += dt;
+        if (this.searchT > 4.5) {
+          this.lastKnown = null;
+          this.seen = true;
+        } else {
+          dx = this.lastKnown.x - this.pos.x;
+          dz = this.lastKnown.z - this.pos.z;
+          dist = Math.hypot(dx, dz);
+          dy = this.lastKnown.y - this.pos.y;
+        }
+      }
+    }
+    const tgt0 = this.seen === false && this.lastKnown ? this.lastKnown : this.pathTarget(),
       tgt = this.navGoal(tgt0, dt),
       c0 = connAt(this.pos),
       onFlight =
@@ -945,7 +1113,8 @@ class Mannequin {
     const same = Math.abs(dy) < 2.2;
     const charging = same && dist < MANNEQUIN.CHARGE_RANGE && Math.abs(dy) < 2.5;
     const far = !charging && dist > MANNEQUIN.FAR_RANGE,
-      lurch = charging || far || onFlight ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(this.phase * Math.PI));
+      lurch =
+        charging || far || onFlight ? 1 : 0.45 + 0.55 * Math.abs(Math.sin(this.phase * Math.PI));
     let spd =
       (charging ? this.run : far ? this.run * 0.95 : this.walk) *
       lurch *
@@ -1002,7 +1171,9 @@ class Mannequin {
     this.phase += dt * (0.6 + hs * 0.9);
     if (Math.floor(this.phase) !== this.lastStep) {
       this.lastStep = Math.floor(this.phase);
-      SFX.clack(clamp(1 - dist / 18, 0, 1) * (this.type === 'big' ? 1.6 : 1));
+      const cv = clamp(1 - dist / 18, 0, 1) * (this.type === 'big' ? 1.6 : 1);
+      if (typeof enemyCue === 'function') enemyCue(this, 'step', cv);
+      else SFX.clack(cv);
     }
     this.animate(dt, charging);
     this.sync();
@@ -1044,6 +1215,40 @@ class Mannequin {
       P.rEl.rotation.x = -0.2;
       P.torso.rotation.x = 0.06;
       P.torso.rotation.z = Math.sin(ph * 0.5) * 0.08;
+    }
+  }
+  updateRanged(dt, dx, dz, dist, dy) {
+    this.facing = turnTo(this.facing, Math.atan2(dx, dz), dt * 5);
+    this.throwCd -= dt;
+    this.standStill(dt);
+    const sees = typeof enemySeesPlayer === 'function' ? enemySeesPlayer(this) : true;
+    if (sees && dist < 28 && dist > 4 && this.throwCd <= 0 && Math.abs(dy) < 8) {
+      this.throwCd = 2.4 + Math.random() * 0.8;
+      this.attackT = 0.4;
+      this.flash = 0.4;
+      this.setEmissive(0.6);
+      const from = new V3(this.pos.x, this.pos.y + 1.45 * this.scale, this.pos.z);
+      const aim = new V3(player.pos.x, player.pos.y + 1.15, player.pos.z);
+      if (typeof spawnBolt === 'function') spawnBolt(from, aim, this.dmg * 0.7);
+      if (typeof enemyCue === 'function') enemyCue(this, 'swing', 0.8);
+    }
+    if (this.attackT > 0) this.attackT -= dt;
+    this.animate(dt, false);
+    this.sync();
+  }
+  updateElite(dt, dx, dz, dist, dy) {
+    this.updateHunt(dt, dx, dz, dist, dy);
+    this.eliteCd -= dt;
+    if (this.eliteCd <= 0 && dist < 12 && Math.abs(dy) < 2) {
+      this.eliteCd = 5.5;
+      this.flash = 1.15;
+      this.setEmissive(0.7);
+      this.eliteWind = 1.15;
+    }
+    if (this.eliteWind > 0) {
+      this.eliteWind -= dt;
+      this.setEmissive(0.35 + 0.4 * Math.sin(G.time * 18));
+      if (this.eliteWind <= 0 && typeof eliteSlam === 'function') eliteSlam(this);
     }
   }
 }
@@ -1185,7 +1390,7 @@ function updateDebris(dt) {
       }
     if (g.life <= 0) {
       for (const m of g.meshes) scene.remove(m);
-      for (const mt of g.mats) mt.dispose();
+      for (const mt of g.mats) disposeManneMat(mt);
       debris.splice(i, 1);
     }
   }

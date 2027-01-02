@@ -88,10 +88,15 @@ const PREF = Object.assign(
     invertY: false,
     skipIntro: false,
     retro: false,
+    difficulty: 'normal',
+    padSens: 1,
+    rawInput: false,
+    haptics: true,
   },
   (() => {
     try {
-      return JSON.parse(localStorage.getItem('mmneon_prefs') || '{}') || {};
+      // Private beta uses its own prefs key so a local beta file cannot overwrite the live game.
+      return JSON.parse(localStorage.getItem('mmneon_beta_prefs') || '{}') || {};
     } catch (e) {
       return {};
     }
@@ -99,8 +104,32 @@ const PREF = Object.assign(
 );
 function savePrefs() {
   try {
-    localStorage.setItem('mmneon_prefs', JSON.stringify(PREF));
+    localStorage.setItem('mmneon_beta_prefs', JSON.stringify(PREF));
+    localStorage.setItem('mmneon_beta_mouse_sens', String(PREF.sens));
+    localStorage.setItem('mmneon_beta_pad_sens', String(PREF.padSens == null ? 1 : PREF.padSens));
+    localStorage.setItem('mmneon_beta_raw_input', PREF.rawInput ? '1' : '0');
   } catch (e) {}
+}
+try {
+  const ms = localStorage.getItem('mmneon_beta_mouse_sens');
+  const ps = localStorage.getItem('mmneon_beta_pad_sens');
+  const raw = localStorage.getItem('mmneon_beta_raw_input');
+  if (ms != null && ms !== '') PREF.sens = +ms;
+  if (ps != null && ps !== '') PREF.padSens = +ps;
+  if (raw != null) PREF.rawInput = raw === '1';
+} catch (e) {}
+const BOOT = { t0: performance.now(), stages: [] };
+async function bootYield(msg, pct) {
+  const t = performance.now();
+  BOOT.stages.push({ msg, ms: +(t - BOOT.t0).toFixed(1) });
+  const load = $('loadMsg');
+  if (load && msg) load.textContent = msg;
+  const bar = document.querySelector('#loading .bar');
+  if (bar && pct != null) {
+    bar.classList.add('det');
+    bar.style.setProperty('--p', pct + '%');
+  }
+  await new Promise((r) => setTimeout(r, 0));
 }
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -138,7 +167,7 @@ wFlash.position.set(0.15, -0.05, -0.9);
 wScene.add(wFlash);
 
 // ---- post processing (HDR target -> bloom on bright sources -> grade/vignette/grain/CA -> ACES) ----
-const POST = { ok: false, on: false, bloom: true, quality: 0 };
+const POST = { ok: false, on: false, bloom: true, quality: 0, reflect: true, soft: true };
 let rtScene, rtB1, rtB2, quadScene, quad, quadCam, matBright, matBlur, matFinal;
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 // Every post pass sanitises its inputs (NaN / Inf / negative -> 0, HDR capped below the half-float max of 65504) so a single
@@ -194,6 +223,11 @@ function initPost() {
       depthBuffer: false,
     });
     rtB2 = rtB1.clone();
+    initBloomMips(w, h);
+    rtDepth = new THREE.WebGLRenderTarget(Math.max(2, w >> 2), Math.max(2, h >> 2), {
+      depthBuffer: true,
+      depthTexture: new THREE.DepthTexture(Math.max(2, w >> 2), Math.max(2, h >> 2)),
+    });
     quadScene = new THREE.Scene();
     quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
@@ -207,7 +241,7 @@ function initPost() {
       uniforms: {
         tIn: { value: null },
         uTexel: { value: new THREE.Vector2(1 / w, 1 / h) },
-        uThr: { value: 1.15 },
+        uThr: { value: 0.82 },
       },
     });
     matBlur = new THREE.ShaderMaterial({
@@ -241,6 +275,39 @@ function initPost() {
     POST.ok = POST.on = false;
   }
 }
+let rtDepth = null,
+  bloomMips = [];
+function initBloomMips(w, h) {
+  for (const rt of bloomMips) {
+    rt.a.dispose();
+    rt.b.dispose();
+  }
+  bloomMips = [];
+  for (let i = 1; i <= 4; i++) {
+    const mw = Math.max(2, w >> i),
+      mh = Math.max(2, h >> i);
+    const opt = { type: THREE.HalfFloatType, depthBuffer: false };
+    bloomMips.push({
+      a: new THREE.WebGLRenderTarget(mw, mh, opt),
+      b: new THREE.WebGLRenderTarget(mw, mh, opt),
+    });
+  }
+}
+function bloomLevelCount() {
+  if (!POST.bloom) return 0;
+  return POST.quality === 0 ? 4 : 2;
+}
+function blurTarget(src, dstA, dstB) {
+  quad.material = matBlur;
+  matBlur.uniforms.tIn.value = src.texture;
+  matBlur.uniforms.uDir.value.set(1.4 / dstA.width, 0);
+  renderer.setRenderTarget(dstB);
+  renderer.render(quadScene, quadCam);
+  matBlur.uniforms.tIn.value = dstB.texture;
+  matBlur.uniforms.uDir.value.set(0, 1.4 / dstA.height);
+  renderer.setRenderTarget(dstA);
+  renderer.render(quadScene, quadCam);
+}
 function resizePost() {
   if (!POST.ok) return;
   const w = renderer.domElement.width,
@@ -248,6 +315,11 @@ function resizePost() {
   rtScene.setSize(w, h);
   rtB1.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
   rtB2.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+  initBloomMips(w, h);
+  if (rtDepth) {
+    rtDepth.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2));
+    if (rtDepth.depthTexture) rtDepth.depthTexture.needsUpdate = true;
+  }
   matBright.uniforms.uTexel.value.set(1 / w, 1 / h);
   matFinal.uniforms.uRes.value.set(w, h);
 }
@@ -256,6 +328,14 @@ let drawWeapon = false,
 function renderFrame(time) {
   if (typeof distCull === 'function') distCull();
   if (POST.on) {
+    if (POST.soft && POST.quality === 0 && rtDepth && typeof FXPLUS_READY !== 'undefined' && FXPLUS_READY) {
+      updateSoftFx(true);
+      renderer.setRenderTarget(rtDepth);
+      renderer.clear();
+      renderer.render(scene, camera);
+    } else if (typeof FXPLUS_READY !== 'undefined' && FXPLUS_READY) updateSoftFx(false);
+    if (typeof FXPLUS_READY !== 'undefined' && FXPLUS_READY && typeof renderFloorReflection === 'function')
+      renderFloorReflection();
     renderer.setRenderTarget(rtScene);
     renderer.clear();
     if (!showcase) renderer.render(scene, camera);
@@ -264,19 +344,34 @@ function renderFrame(time) {
       renderer.render(wScene, wCamera);
     }
     if (POST.bloom) {
+      const levels = bloomLevelCount();
       quad.material = matBright;
       matBright.uniforms.tIn.value = rtScene.texture;
-      renderer.setRenderTarget(rtB1);
+      renderer.setRenderTarget(bloomMips[0].a);
       renderer.render(quadScene, quadCam);
-      const bw = rtB1.width,
-        bh = rtB1.height;
+      blurTarget(bloomMips[0].a, bloomMips[0].a, bloomMips[0].b);
+      for (let i = 1; i < levels; i++) {
+        quad.material = matBlur;
+        matBlur.uniforms.tIn.value = bloomMips[i - 1].a.texture;
+        matBlur.uniforms.uDir.value.set(1 / bloomMips[i].a.width, 0);
+        renderer.setRenderTarget(bloomMips[i].a);
+        renderer.render(quadScene, quadCam);
+        blurTarget(bloomMips[i].a, bloomMips[i].a, bloomMips[i].b);
+      }
+      // Upsample coarser mips back onto the finest bloom target.
+      for (let i = levels - 1; i > 0; i--) {
+        quad.material = matBlur;
+        matBlur.uniforms.tIn.value = bloomMips[i].a.texture;
+        matBlur.uniforms.uDir.value.set(1.2 / bloomMips[i - 1].a.width, 0);
+        renderer.setRenderTarget(bloomMips[i - 1].b);
+        renderer.render(quadScene, quadCam);
+        matBlur.uniforms.tIn.value = bloomMips[i - 1].b.texture;
+        matBlur.uniforms.uDir.value.set(0, 1.2 / bloomMips[i - 1].a.height);
+        renderer.setRenderTarget(bloomMips[i - 1].a);
+        renderer.render(quadScene, quadCam);
+      }
       quad.material = matBlur;
-      matBlur.uniforms.tIn.value = rtB1.texture;
-      matBlur.uniforms.uDir.value.set(1.6 / bw, 0);
-      renderer.setRenderTarget(rtB2);
-      renderer.render(quadScene, quadCam);
-      matBlur.uniforms.tIn.value = rtB2.texture;
-      matBlur.uniforms.uDir.value.set(0, 1.6 / bh);
+      matBlur.uniforms.tIn.value = bloomMips[0].a.texture;
       renderer.setRenderTarget(rtB1);
       renderer.render(quadScene, quadCam);
     }

@@ -11,6 +11,7 @@ function applySettings(save) {
     if (save) applyQuality(0);
   } else applyQuality(+PREF.quality);
   $('oSens').textContent = Number(PREF.sens).toFixed(2) + '×';
+  if ($('oPadSens')) $('oPadSens').textContent = Number(PREF.padSens || 1).toFixed(2) + '×';
   $('oVol').textContent = Math.round(PREF.vol * 100) + '%';
   $('oMus').textContent = Math.round(PREF.music * 100) + '%';
   $('oSfx').textContent = Math.round(PREF.sfx * 100) + '%';
@@ -19,6 +20,13 @@ function applySettings(save) {
       ? 'Auto · ' + ['High', 'Medium', 'Low', 'Lowest'][POST.quality]
       : ['High', 'Medium', 'Low'][+PREF.quality];
   $('sSens').value = PREF.sens;
+  if ($('sPadSens')) $('sPadSens').value = PREF.padSens || 1;
+  document
+    .querySelectorAll('#tRaw button')
+    .forEach((b) => b.classList.toggle('on', (b.dataset.v === '1') === !!PREF.rawInput));
+  document
+    .querySelectorAll('#tHaptics button')
+    .forEach((b) => b.classList.toggle('on', (b.dataset.v === '1') === !!PREF.haptics));
   $('sVol').value = PREF.vol;
   $('sMus').value = PREF.music;
   $('sSfx').value = PREF.sfx;
@@ -33,6 +41,9 @@ function applySettings(save) {
   document
     .querySelectorAll('#sQual button')
     .forEach((b) => b.classList.toggle('on', b.dataset.q === String(PREF.quality)));
+  document
+    .querySelectorAll('#tDiff button')
+    .forEach((b) => b.classList.toggle('on', b.dataset.v === (PREF.difficulty || loadDiffId())));
   applyRetroClass();
   if (save) savePrefs();
 }
@@ -109,12 +120,23 @@ function quitToTitle() {
     A.music.gain.value = musicLevel();
   }
   polishReset();
+  if (typeof DAILY !== 'undefined') {
+    DAILY.on = false;
+    DAILY.keep = false;
+  }
+  if (typeof clearDailySeed === 'function') clearDailySeed();
+  if (typeof refreshContinue === 'function') refreshContinue();
   if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
 }
 $('sSens').addEventListener('input', (e) => {
   PREF.sens = +e.target.value;
   applySettings(true);
 });
+if ($('sPadSens'))
+  $('sPadSens').addEventListener('input', (e) => {
+    PREF.padSens = +e.target.value;
+    applySettings(true);
+  });
 $('sVol').addEventListener('input', (e) => {
   PREF.vol = +e.target.value;
   applySettings(true);
@@ -175,6 +197,12 @@ function menuAct(act) {
   if (!menuReady || menuBusy) return;
   if (act === 'start') {
     startFromMenu();
+  } else if (act === 'continue') {
+    SFX.menuStart();
+    continueGame();
+  } else if (act === 'daily') {
+    SFX.menuStart();
+    startDaily();
   } else if (act === 'controls') {
     SFX.select();
     showScreen('controls');
@@ -298,6 +326,28 @@ Object.assign(debugApi, {
   LIVED,
   padUpdate,
   PREF,
+  BETA,
+  LS,
+  DIFFS,
+  DAILY,
+  bolts,
+  DIR,
+  diffNow,
+  saveDiff,
+  continueGame,
+  startDaily,
+  copyResults,
+  resultText,
+  persistSave,
+  readSave,
+  MELEE_CAP,
+  BOOT,
+  WARM,
+  pulseHaptic,
+  warmGameplay,
+  REFL,
+  soundOccluded,
+  audioZone,
   applySettings,
   openSettings,
   closeSettings,
@@ -325,9 +375,26 @@ Object.assign(debugApi, {
 Object.defineProperty(debugApi, 'menuReady', { get: () => menuReady });
 Object.defineProperty(debugApi, 'menuSel', { get: () => menuSel });
 Object.defineProperty(debugApi, 'menuBusy', { get: () => menuBusy });
+if (typeof wireBetaUi === 'function') wireBetaUi();
+if (typeof refreshContinue === 'function') refreshContinue();
 debugApi.normalFixes = fixSceneNormals(scene, wScene);
 debugApi.fixSceneNormals = () => fixSceneNormals(scene, wScene);
 if (DEBUG_MODE) window.__game = debugApi;
+if (DEBUG_MODE) {
+  debugApi.betaAssets = () => {
+    let light = 0,
+      uv2 = 0,
+      interior = 0,
+      kit = 0;
+    scene.traverse((o) => {
+      if (o.material && o.material.lightMap) light++;
+      if (o.geometry && o.geometry.attributes && o.geometry.attributes.uv2) uv2++;
+      if (o.userData && o.userData.interior) interior++;
+      if (o.isInstancedMesh && o.userData && o.userData.dynamic) kit++;
+    });
+    return { light, uv2, interior, kit, env: !!window.__betaEnv, audio: typeof BETA_AUDIO !== 'undefined' && BETA_AUDIO.ready };
+  };
+}
 $('loadMsg').textContent = 'Ready';
 requestAnimationFrame(() =>
   requestAnimationFrame(() => {

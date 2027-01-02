@@ -227,7 +227,8 @@ function initAudio() {
 
 function musicLevel() {
   if (state === 'intro' && !INTRO.music) return 0;
-  return (state === 'paused' || state === 'over' ? 0.1 : 0.27) * PREF.music;
+  const duck = typeof LOW_HEALTH_DUCK === 'number' ? LOW_HEALTH_DUCK : 1;
+  return (state === 'paused' || state === 'over' ? 0.1 : 0.27) * PREF.music * duck;
 }
 
 function applyMusicGain(rampSec) {
@@ -864,12 +865,23 @@ const __up_SFX = {
     tone('triangle', 260 * pv, 118 * pv, t + 0.005, 0.16, 0.26, bus, 0.003, 900);
     duckMusic(0.38);
   },
-  explosion(dist) {
+  explosion(dist, pos) {
     if (!this.ok()) return;
     initBlasters();
     const t = A.ctx.currentTime + 0.01,
-      vol = clamp(1.15 - dist / 100, 0.4, 1.15),
-      bus = shotBus({ rev: 1.35, slap: 0.34 }, vol);
+      occ = typeof soundOccluded === 'function' && pos ? soundOccluded(pos) : false,
+      vol = clamp(1.15 - dist / 100, 0.4, 1.15) * (occ ? 0.42 : 1),
+      rawBus = shotBus({ rev: 1.35, slap: 0.34 }, vol);
+    let bus = rawBus;
+    if (occ) {
+      const lp = A.ctx.createBiquadFilter(),
+        pre = A.ctx.createGain();
+      lp.type = 'lowpass';
+      lp.frequency.value = 620;
+      pre.connect(lp);
+      lp.connect(rawBus);
+      bus = pre;
+    }
     // Colossal plasma detonation: double shockwave, dual folded booms, wide stereo blast, neon-spark debris, seismic sub
     crack(bus, t, 0.004, 1.0, 200);
     crack(bus, t + 0.018, 0.003, 0.74, 300);
@@ -1643,6 +1655,7 @@ const DW = {
   buffers: {},
   loops: {},
   failedKeys: {},
+  decoding: {},
   current: null,
   key: null,
   voices: [],
@@ -1670,6 +1683,50 @@ function dwBytes(b64) {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
 }
+function dwNextKey(key) {
+  const order = ['a', 'l3', 'b', 'l5', 'boss'];
+  const i = order.indexOf(key);
+  return i >= 0 && i < order.length - 1 ? order[i + 1] : null;
+}
+function dwDecodeKey(key) {
+  const ctx = A.ctx;
+  if (!ctx || !key || DW.buffers[key] || DW.failedKeys[key] || DW.decoding[key]) return;
+  DW.decoding[key] = true;
+  let bytes;
+  try {
+    bytes = dwBytes(DW_LOOPS[key].b64);
+  } catch (e) {
+    DW.failedKeys[key] = true;
+    DW.decoding[key] = false;
+    return;
+  }
+  edmDecode(ctx, bytes).then(
+    (buf) => {
+      DW.decoding[key] = false;
+      if (buf && buf.length) {
+        DW.buffers[key] = buf;
+        DW.loops[key] = Math.min(buf.duration, DW_LOOPS[key].samples / 48000);
+        DW.decoded++;
+        DW.ready = true;
+        dwSync();
+      } else DW.failedKeys[key] = true;
+    },
+    () => {
+      DW.decoding[key] = false;
+      DW.failedKeys[key] = true;
+    },
+  );
+}
+function dwKeepAround(key) {
+  const keep = {};
+  if (key) keep[key] = true;
+  const nxt = dwNextKey(key);
+  if (nxt) keep[nxt] = true;
+  if (DW.key) keep[DW.key] = true;
+  for (const k of Object.keys(DW.buffers)) {
+    if (!keep[k]) delete DW.buffers[k];
+  }
+}
 function edmStart() {
   const ctx = A.ctx;
   if (!ctx || DW.started || DW.failed) return;
@@ -1678,6 +1735,11 @@ function edmStart() {
     return;
   }
   DW.started = true;
+  DW.ready = true;
+  const want = dwWantedKey();
+  dwDecodeKey(want);
+  dwDecodeKey(dwNextKey(want));
+  return;
   const keys = Object.keys(DW_LOOPS);
   let pending = keys.length;
   const finish = () => {
@@ -1769,11 +1831,15 @@ function dwSync() {
     return;
   }
   if (!DW.buffers[key]) {
-    // this loop failed to decode: let the procedural score play for this state
-    if (DW.current) dwStopAll(0.6);
-    DW.active = false;
+    dwDecodeKey(key);
+    dwDecodeKey(dwNextKey(key));
+    // this loop is still decoding, or failed: let the procedural score play until it is ready
+    if (DW.failedKeys[key] && DW.current) dwStopAll(0.6);
+    if (DW.failedKeys[key]) DW.active = false;
     return;
   }
+  dwDecodeKey(dwNextKey(key));
+  dwKeepAround(key);
   const t = A.ctx.currentTime,
     fade = DW.current ? 2.0 : 1.6;
   try {

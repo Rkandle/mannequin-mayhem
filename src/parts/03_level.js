@@ -927,7 +927,8 @@ function buildWing(W, ci0) {
         shopX(name, t, idx, Z(36 + i * 11), fy, fh, sx, c + sx * WHW);
       }
   // fixtures
-  for (const z of [48, 74, 100]) palmPlanter(c + (W.ax < 0 ? 4 : -4), Z(z), 0);
+  // ground wing palms stand under the level-2 floor slab (y0 = 5.1): 4 trunk segments keep crowns <= 4.02 m
+  for (const z of [48, 74, 100]) palmPlanter(c + (W.ax < 0 ? 4 : -4), Z(z), 0, 4);
   // ground-floor wing benches: all on the palm tree row line (dx = 4), spaced between the planters at z 48 / 74 / 100,
   // long axis along the wing, seat facing the open concourse side of the row. The escalator landing (dx -9, z 34) stays clear.
   const benchRy = W.ax < 0 ? 1.57 : -1.57; // long axis along the wing, seat toward the wing centre line, backrest toward the outer strip
@@ -996,7 +997,8 @@ function buildWing(W, ci0) {
     PICK_SPOTS.push([c + dx, F, Z(z)]);
   return ci;
 }
-function buildLevel() {
+async function buildLevel() {
+  await bootYield('Building the mall floors', 46);
   // ---- ground floors ----
   planeAt(36, 60, M.floorW, -94, 0, 0, 0, -Math.PI / 2, true, 36 / 4.8, 60 / 4.8);
   planeAt(120, 60, M.floorA, -16, 0, 0, 0, -Math.PI / 2, true, 120 / 4.8, 60 / 4.8);
@@ -1019,6 +1021,7 @@ function buildLevel() {
     }
   }
   for (const F of [1, 2]) for (const bx of BRIDGES[F]) bridge(bx[0], FLOORS[F]);
+  await bootYield('Building stairs and rails', 58);
   // ---- stair/escalator banks (each: F0->F1, landing, F1->F2, landing along a void edge) ----
   const bA = bank('esc', 20, 4, -64, 1, 'ESC-N'),
     bB = bank('esc', -20, 4, 16, -1, 'ESC-S'),
@@ -1329,6 +1332,7 @@ function buildLevel() {
         if (o.isMesh && !o.visible && isChrome(o.material)) o.material = carChrome;
       });
   }
+  await bootYield('Placing displays and pickups', 70);
   // ---- spawn / display / pickup candidate tables (validated against the collision grid in finishLevel) ----
   for (let x = -100; x <= 140; x += 8)
     for (const s of [1, -1]) {
@@ -3559,6 +3563,14 @@ function mergeStatic() {
         U[(vo + i) * 2] = ua.getX(i);
         U[(vo + i) * 2 + 1] = ua.getY(i);
       }
+      const u2a = g.attributes.uv2;
+      if (u2a) {
+        if (!list._uv2) list._uv2 = new Float32Array(nv * 2);
+        for (let i = 0; i < pa.count; i++) {
+          list._uv2[(vo + i) * 2] = u2a.getX(i);
+          list._uv2[(vo + i) * 2 + 1] = u2a.getY(i);
+        }
+      }
       if (g.index) for (let i = 0; i < g.index.count; i++) I[io++] = g.index.getX(i) + vo;
       else for (let i = 0; i < pa.count; i++) I[io++] = vo + i;
       vo += pa.count;
@@ -3567,6 +3579,7 @@ function mergeStatic() {
     geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
     geo.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    if (list._uv2) geo.setAttribute('uv2', new THREE.BufferAttribute(list._uv2, 2));
     geo.setIndex(new THREE.BufferAttribute(I, 1));
     geo.computeBoundingSphere();
     geo.computeBoundingBox();
@@ -3970,7 +3983,8 @@ function updateLivedIn(dt, time) {
   }
 }
 
-function finishLevel() {
+async function finishLevel() {
+  await bootYield('Lighting the concourse', 82);
   buildFixtures();
   buildLights();
   const bgeo = new THREE.BoxGeometry(1, 1, 1),
@@ -3994,6 +4008,7 @@ function finishLevel() {
   buildLivedIn();
   buildGrid();
   validateTables();
+  if (typeof prepareBetaAssets === 'function') await prepareBetaAssets();
   MERGE_STATS = mergeStatic();
   scene.updateMatrixWorld(true);
   {
@@ -4961,8 +4976,9 @@ const PHOTO_BOOTH_SPOTS = [
   [55, 26, F1, 0],
   [-88, -26, F2, Math.PI],
 ];
-buildLevel();
-finishLevel();
+await buildLevel();
+await finishLevel();
+await bootYield('Mall ready', 92);
 
 // ================= VOLUMETRIC LIGHTING =================
 // Extra atmosphere on top of the skylight shafts: soft overhead haze, downward light cones from the lit ceiling fluorescents
@@ -5012,10 +5028,18 @@ function buildVolumetrics() {
   const VS =
     'varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vD; void main(){ vUv = uv; vN = normalMatrix * normal; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; vD = -mv.z; gl_Position = projectionMatrix * mv; }';
   const FS =
-    'uniform vec3 col; uniform float op; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vD; void main(){ vec3 n = vN / max(length(vN), 1e-5); vec3 e = vV / max(length(vV), 1e-5); float c = clamp(abs(dot(n, e)), 1e-4, 1.0); float f = pow(c, 2.2); float y = clamp(vUv.y, 1e-4, 1.0); float v = pow(y, 1.6) * smoothstep(0.0, 0.08, 1.02 - y); float d = smoothstep(1.5, 6.0, max(vD, 0.0)) * (1.0 - smoothstep(38.0, 85.0, max(vD, 0.0))); gl_FragColor = vec4(clamp(col * (op * f * v * d), 0.0, 4.0), 1.0); }';
+    'uniform vec3 col; uniform float op; uniform float uSoft; uniform sampler2D tDepth; uniform vec2 uRes; uniform float uNear; uniform float uFar; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vD; float lin(float z){ float n=uNear, f=uFar; return (2.0*n*f)/(f+n-z*(f-n)); } void main(){ vec3 n = vN / max(length(vN), 1e-5); vec3 e = vV / max(length(vV), 1e-5); float c = clamp(abs(dot(n, e)), 1e-4, 1.0); float f = pow(c, 2.2); float y = clamp(vUv.y, 1e-4, 1.0); float v = pow(y, 1.6) * smoothstep(0.0, 0.08, 1.02 - y); float d = smoothstep(1.5, 6.0, max(vD, 0.0)) * (1.0 - smoothstep(38.0, 85.0, max(vD, 0.0))); float soft = 1.0; if(uSoft>0.5){ float sceneZ = lin(texture2D(tDepth, gl_FragCoord.xy/uRes).x); float partZ = lin(gl_FragCoord.z); soft = clamp((sceneZ - partZ) / 1.4, 0.0, 1.0); } gl_FragColor = vec4(clamp(col * (op * f * v * d * soft), 0.0, 4.0), 1.0); }';
   const mkCone = (colr, op) => {
     const m = new THREE.ShaderMaterial({
-      uniforms: { col: { value: new THREE.Color(colr) }, op: { value: op } },
+      uniforms: {
+        col: { value: new THREE.Color(colr) },
+        op: { value: op },
+        uSoft: { value: 0 },
+        tDepth: { value: null },
+        uRes: { value: new THREE.Vector2(1, 1) },
+        uNear: { value: 0.05 },
+        uFar: { value: 450 },
+      },
       vertexShader: VS,
       fragmentShader: FS,
       transparent: true,
@@ -5141,6 +5165,14 @@ function updateVolumetrics(dt, time) {
   VOL.coneMats.forEach((m, i) => {
     m.uniforms.op.value =
       m.userData.base * (0.9 + 0.1 * Math.sin(time * 0.7 + i)) * Math.min(1, pw + 0.2);
+    if (m.uniforms.uSoft) {
+      const high = typeof POST !== 'undefined' && POST.quality === 0 && POST.on;
+      m.uniforms.uSoft.value = high ? 1 : 0;
+      m.uniforms.tDepth.value = high && typeof rtDepth !== 'undefined' && rtDepth ? rtDepth.depthTexture : null;
+      m.uniforms.uNear.value = camera.near;
+      m.uniforms.uFar.value = camera.far;
+      m.uniforms.uRes.value.set(renderer.domElement.width, renderer.domElement.height);
+    }
   });
   const D = VOL.dust;
   if (D) {

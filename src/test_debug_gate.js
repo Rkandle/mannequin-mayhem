@@ -67,10 +67,15 @@ const ok = (c, m) => {
     );
     if (query === '') {
       const items = await p.evaluate(() =>
-        [...document.querySelectorAll('#mItems .mi')].map((e) => e.textContent.trim()),
+        [...document.querySelectorAll('#mItems .mi')]
+          .filter((e) => !e.hidden && e.style.display !== 'none')
+          .map((e) => e.textContent.trim()),
       );
       ok(
-        items.join('|') === 'Start Game|Controls|Settings',
+        items[0] === 'Start Game' &&
+          items[1] === 'Controls' &&
+          items[2] === 'Settings' &&
+          items.includes('Daily Challenge'),
         'main menu renders: ' + items.join(' / '),
       );
       await p.keyboard.press('Enter');

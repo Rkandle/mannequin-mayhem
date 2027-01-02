@@ -158,6 +158,7 @@ function fire(w, st) {
   gun.heat = Math.min(gun.heat + 1, 6);
   if (w.launcher) SFX.thoomp();
   else SFX.shot(w.sound);
+  if (typeof pulseHaptic === 'function') pulseHaptic(w.id === 'shotgun' ? 'scatter' : 'rifle');
   // Firing out of a sprint: level the muzzle before reading it, so the shot never leaves the lowered, tilted sprint pose
   if (gun.sprint > 0) {
     gun.sprint = 0;
@@ -226,18 +227,23 @@ function fire(w, st) {
       let dm = head ? w.hdmg : w.dmg;
       if (w.id === 'shotgun') dm *= shotgunFalloff(h.distance);
       else if (w.range) dm *= clamp(1 - h.distance / w.range, 0.15, 1);
+      e._hitMeta = { id: w.id, dist: h.distance, hp: e.hp };
       e.hit(dm, head, dir, 1, h.object);
+      if (w.id === 'ak') chainArc(e, dm, dir, h.point);
       impactFx(h.point, dir.clone().negate(), true, PAL[w.id].glow);
       hitAny = true;
       if (head) headShot = true;
-      if (e.dead) killed = true;
-      else addScore(w.pellets ? 3 : 10);
+      if (e.dead) {
+        killed = true;
+        noteWeaponKill(w.id);
+      } else addScore(w.pellets ? 3 : 10);
     } else {
       const nrm = h.face
         ? h.face.normal.clone().transformDirection(h.object.matrixWorld)
         : dir.clone().negate();
       if (nrm.dot(dir) > 0) nrm.negate();
       impactFx(h.point, nrm, false, PAL[w.id].glow);
+      if (typeof playSurfaceImpact === 'function') playSurfaceImpact(h.point);
     }
   }
   applyKick();
@@ -327,7 +333,7 @@ const BLAST_R = 8.5;
 function explode(p) {
   explosionFx(p);
   const dp = p.distanceTo(player.pos);
-  SFX.explosion(dp);
+  SFX.explosion(dp, p);
   player.shake = Math.max(player.shake, clamp(1.1 - dp / 40, 0, 1) * 0.9);
   for (const e of enemies.slice()) {
     const c = new V3(e.pos.x, e.pos.y + 0.95 * e.scale, e.pos.z),
@@ -396,22 +402,24 @@ function updateNades(dt) {
     }
   }
 }
-// TEST BUILD (faster mannequins): the player can take 25% more damage before dying.
-// Every source of player damage (mannequin hits, boss attacks, own grenades) goes through damagePlayer,
-// so scaling it by 0.8 means 100 HP absorbs 125 damage. HP, the HUD bar and health pickups stay on the 0-100 scale.
-const PLAYER_DAMAGE_SCALE = 0.8;
+// Private-beta Normal baseline: full incoming damage (scale 1.0). Difficulty presets multiply this.
+// The previous 0.8 scale was a test-build cushion and is no longer the default.
+const PLAYER_DAMAGE_SCALE = 1.0;
 function damagePlayer(d, dx, dz) {
   if (state !== 'playing' || G.cine || G.ending) return;
-  player.health -= d * PLAYER_DAMAGE_SCALE;
+  const scale = PLAYER_DAMAGE_SCALE * (typeof diffNow === 'function' ? diffNow().dmg : 1);
+  player.health -= d * scale;
+  if (typeof noteDamageBurst === 'function') noteDamageBurst(d * scale);
   player.shake = Math.max(player.shake, 0.3);
   player.vel.x += dx * 5;
   player.vel.z += dz * 5;
   hud.dmg.style.transition = 'none';
-  hud.dmg.style.opacity = '1';
+  hud.dmg.style.opacity = '0.28';
   requestAnimationFrame(() => {
     hud.dmg.style.transition = 'opacity .7s';
     hud.dmg.style.opacity = '0';
   });
+  if (typeof showDamageArc === 'function') showDamageArc(dx, dz);
   SFX.hurt();
   if (player.health <= 0) {
     player.health = 0;
@@ -919,28 +927,35 @@ const zoneList = (lv) => {
     ZONES[lv] = LEVELS[lv] && LEVELS[lv].zone ? SPAWNS.filter(LEVELS[lv].zone) : null;
   return ZONES[lv];
 };
-// TEST BUILD (faster mannequins): pursuit is 35% faster on level 1 and the boost grows 3% per level after that.
-// The existing per-wave ramp still applies on top, so every level is faster than the one before.
-// Chase (run) speed is capped at 7.9 m/s, just under the player's 8.2 m/s sprint, so sprinting always escapes.
-const CHASE_BOOST_L1 = 1.35,
+// Private-beta Normal chase boost is 1.15 on level 1, growing 3% per level. Difficulty scales speed on top.
+// The previous 1.35 boost was a faster test-build setting. Chase is still capped under the player's sprint.
+const CHASE_BOOST_L1 = 1.15,
   CHASE_BOOST_PER_LEVEL = 1.03,
   CHASE_RUN_CAP = 7.9,
-  chaseBoost = (n) => CHASE_BOOST_L1 * Math.pow(CHASE_BOOST_PER_LEVEL, levelOf(n) - 1);
+  chaseBoost = (n) =>
+    CHASE_BOOST_L1 *
+    Math.pow(CHASE_BOOST_PER_LEVEL, levelOf(n) - 1) *
+    (typeof BETA_READY !== 'undefined' && BETA_READY ? diffNow().spd * (diffNow().chase / 1.15) : 1);
 function enemyStats(n, ft) {
-  const big = ft ? ft === 'big' : n >= 4 && Math.random() < Math.min(0.08 + n * 0.01, 0.2),
-    fast = ft ? ft === 'fast' : !big && n >= 2 && Math.random() < Math.min(0.06 * n, 0.35),
-    type = big ? 'big' : fast ? 'fast' : 'norm',
+  const elite = ft === 'elite',
+    ranged = ft === 'ranged',
+    big = elite || (ft ? ft === 'big' : n >= 4 && Math.random() < Math.min(0.08 + n * 0.01, 0.2)),
+    fast = ft
+      ? ft === 'fast'
+      : !big && !ranged && n >= 2 && Math.random() < Math.min(0.06 * n, 0.35),
+    type = elite ? 'elite' : ranged ? 'ranged' : big ? 'big' : fast ? 'fast' : 'norm',
     boost = chaseBoost(n);
   return {
     type,
-    hp: (70 + n * 14) * (big ? 2.6 : fast ? 0.8 : 1),
+    hp: (70 + n * 14) * (elite ? 4.2 : big ? 2.6 : fast ? 0.8 : ranged ? 0.9 : 1),
     walk: Math.min(1.25 + n * 0.12, 2.8) * (fast ? 1.4 : 1) * (big ? 0.8 : 1) * boost,
     run: Math.min(
       Math.min(3.3 + n * 0.25, 6.0) * (fast ? 1.25 : 1) * (big ? 0.75 : 1) * boost,
       CHASE_RUN_CAP,
     ),
-    dmg: (10 + n * 1.5) * (big ? 1.8 : 1),
-    scale: big ? 1.3 : fast ? 0.93 : 1,
+    dmg: (10 + n * 1.5) * (elite ? 1.6 : big ? 1.8 : 1),
+    scale: elite ? 1.7 : big ? 1.3 : fast ? 0.93 : 1,
+    shielded: !elite && !ranged && !big && n >= 3 && Math.random() < 0.12,
   };
 }
 function spawnEnemy(display, forcePos, forceType) {
@@ -992,6 +1007,7 @@ function spawnEnemy(display, forcePos, forceType) {
       wake: display ? rand(5, 20) : rand(0.6, 2.2),
       wakeDist: display ? 8 : 25,
       facing: display ? rand(0, 6.28) : Math.atan2(-best[0] * 0.3, -best[2]),
+      shielded: !!st.shielded,
     }),
   );
   enemies.push(e);
@@ -1013,8 +1029,12 @@ function startWave(n, opt) {
   if (n > 1 && !keepAmmo) {
     spawnPickup('health');
     if (n % 2 === 0) spawnPickup('health');
+    if (typeof diffNow === 'function' && diffNow().pick > 1.2) spawnPickup('health');
     spawnPickup('ammo');
     spawnPickup('ammo');
+    if (typeof diffNow === 'function' && diffNow().pick < 0.8) {
+      /* Hard drops fewer random pickups via die(); wave ammo stays so the run remains finishable. */
+    }
     for (const w of WDEF) w.st.res = Math.min(w.resMax, w.st.res + Math.ceil(w.resMax * 0.1));
   }
   if (newLevel) {
@@ -1029,6 +1049,10 @@ function startWave(n, opt) {
     setTimeout(() => {
       if (state === 'playing') toast('♪ NOW PLAYING  ·  ' + TRACKS[lv].name.toUpperCase());
     }, 1600);
+    if (lv === 5 && typeof carryOverBrief === 'function')
+      setTimeout(() => {
+        if (state === 'playing') carryOverBrief();
+      }, 3400);
   } else
     banner(
       'WAVE ' + n,
@@ -1068,9 +1092,22 @@ function updateWaves(dt) {
   G.spawnT -= dt;
   const maxAlive = Math.min(8 + G.wave * 2, 26);
   if (G.toSpawn > 0 && enemies.length < maxAlive && G.spawnT <= 0) {
-    if (spawnEnemy(false)) G.toSpawn--;
-    G.spawnT = Math.max(0.6, 2.4 - G.wave * 0.15);
+    const wantRanged =
+      G.wave >= 2 &&
+      typeof rangedAlive === 'function' &&
+      rangedAlive() < RANGED_CAP &&
+      (typeof meleeHunters === 'function' ? meleeHunters() >= 4 || Math.random() < 0.22 : false);
+    let spawned = null;
+    if (wantRanged) {
+      const spot = pickBalconySpot();
+      if (spot) spawned = spawnEnemy(false, spot, 'ranged');
+    }
+    if (!spawned) spawned = spawnEnemy(false);
+    if (spawned) G.toSpawn--;
+    const base = Math.max(0.6, 2.4 - G.wave * 0.15);
+    G.spawnT = base * (typeof directorSpawnMul === 'function' ? directorSpawnMul() : 1);
   }
+  if (G.eliteFight) return;
   if (G.toSpawn <= 0 && enemies.length === 0 && G.wave >= FINAL_WAVE) {
     G.bossPending = 6;
     G.score += 250 * G.wave;
@@ -1079,6 +1116,13 @@ function updateWaves(dt) {
     return;
   }
   if (G.toSpawn <= 0 && enemies.length === 0) {
+    if (G.wave === 6 && !G.eliteDone) {
+      G.eliteDone = true;
+      G.eliteFight = true;
+      G.elitePending = true;
+      spawnElite();
+      return;
+    }
     G.intermission = 7;
     const bonus = 250 * G.wave;
     G.score += bonus;
@@ -1095,18 +1139,21 @@ function updateWaves(dt) {
 function clearWorld() {
   for (const e of enemies) {
     scene.remove(e.root);
-    for (const m of e.mats) m.dispose();
+    for (const m of e.mats) if (typeof disposeManneMat === 'function') disposeManneMat(m);
+    else m.dispose();
   }
   enemies.length = 0;
   for (const g of debris) {
     for (const m of g.meshes) scene.remove(m);
-    for (const mt of g.mats) mt.dispose();
+    for (const mt of g.mats) if (typeof disposeManneMat === 'function') disposeManneMat(mt);
+    else mt.dispose();
   }
   debris.length = 0;
   for (const p of pickups) scene.remove(p.g);
   pickups.length = 0;
   for (const n of nades) scene.remove(n.m);
   nades.length = 0;
+  if (typeof clearBolts === 'function') clearBolts();
   shootDirty = true;
 }
 function resetGame() {
@@ -1159,6 +1206,9 @@ function resetGame() {
     ending: null,
     won: false,
     levelSnap: null,
+    eliteDone: false,
+    eliteFight: false,
+    elitePending: false,
   });
   paReset();
   boss = null;
@@ -1195,6 +1245,7 @@ function snapshotLevel(bossFight) {
     heads: G.heads,
     played: G.played,
   };
+  if (typeof persistSave === 'function') persistSave();
 }
 function restoreSnap(s) {
   player.health = s.health;
@@ -1299,14 +1350,14 @@ function restartLevel(noLock) {
 }
 const getBest = () => {
     try {
-      return +localStorage.getItem('mmneon_best') || 0;
+      return +localStorage.getItem('mmneon_beta_best') || 0;
     } catch (e) {
       return 0;
     }
   },
   setBest = (v) => {
     try {
-      localStorage.setItem('mmneon_best', v);
+      localStorage.setItem('mmneon_beta_best', v);
     } catch (e) {}
   };
 let pausedAt = 0;
@@ -1318,20 +1369,39 @@ function showScreen(id) {
 function lockPointer() {
   const el = renderer.domElement;
   if (!el.requestPointerLock) return;
-  try {
-    const p = el.requestPointerLock();
-    if (p && p.catch)
-      p.catch(() => {
-        if (!PAD.on) toast('CLICK THE SCREEN TO CAPTURE THE MOUSE');
-      });
-  } catch (e) {}
+  const fallback = () => {
+    try {
+      const p = el.requestPointerLock();
+      if (p && p.catch)
+        p.catch(() => {
+          if (!PAD.on) toast('CLICK THE SCREEN TO CAPTURE THE MOUSE');
+        });
+    } catch (e) {}
+  };
+  if (PREF.rawInput) {
+    try {
+      const p = el.requestPointerLock({ unadjustedMovement: true });
+      if (p && p.catch) p.catch(() => fallback());
+      return;
+    } catch (e) {
+      fallback();
+      return;
+    }
+  }
+  fallback();
 }
 function startGame(noLock) {
+  if (typeof DAILY !== 'undefined' && !DAILY.keep) {
+    DAILY.on = false;
+    if (typeof clearDailySeed === 'function') clearDailySeed();
+  }
+  if (typeof DAILY !== 'undefined') DAILY.keep = false;
   initAudio();
   playTrack(1);
   resetGame();
   state = 'playing';
   showScreen(null);
+  if (typeof warmGameplay === 'function') warmGameplay();
   if (!noLock) lockPointer();
 }
 function pauseGame() {
@@ -1402,7 +1472,15 @@ function victory() {
   gameOver(true);
 }
 function gameOver(win) {
+  if (!win && typeof noteDeath === 'function') noteDeath();
+  if (!win && typeof clearSave === 'function' && !DAILY.on) {
+    /* keep the level snapshot so Continue can resume the current level */
+  }
   setOverText(!!win);
+  if (win && typeof clearSave === 'function') clearSave();
+  if (typeof clearDailySeed === 'function' && DAILY.on) {
+    /* keep seed until results are shown */
+  }
   state = 'over';
   mouseDown = false;
   adsHeld = false;
@@ -1432,6 +1510,7 @@ function gameOver(win) {
   $('bestLine').textContent = 'Wave ' + Math.max(G.wave, 1) + '  ·  Best score ' + fmt(best);
   $('newBest').classList.toggle('on', G.score > prevBest && G.score > 0);
   showScreen('over');
+  if (typeof refreshOverShare === 'function') refreshOverShare();
   if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
 }
 $('againBtn').addEventListener('click', () => {
@@ -1450,7 +1529,12 @@ renderer.domElement.addEventListener('pointerdown', () => {
   if (typeof ensureAudioRunning === 'function') ensureAudioRunning(true);
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && typeof ensureAudioRunning === 'function') ensureAudioRunning(true);
+  if (document.hidden) {
+    const resultsOn = typeof RES !== 'undefined' && RES.on;
+    if (state === 'playing' && !G.cine && !G.ending && !resultsOn) pauseGame();
+    return;
+  }
+  if (typeof ensureAudioRunning === 'function') ensureAudioRunning(true);
 });
 addEventListener('focus', () => {
   if (typeof ensureAudioRunning === 'function') ensureAudioRunning(true);
@@ -1641,6 +1725,7 @@ function updateHUD(dt) {
           : 'linear-gradient(90deg,#ff3fb4,#a66bff)';
   }
   hud.low.style.opacity = player.health < 35 ? String(0.5 + 0.4 * Math.sin(G.time * 6)) : '0';
+  if (typeof updateLowHealthAudio === 'function') updateLowHealthAudio();
   setText(hud.mag, 'mag', String(st.mag));
   setText(hud.res, 'res', String(st.res));
   setText(hud.name, 'wn', w.name);
@@ -1925,6 +2010,7 @@ function step(dt, noRender) {
     updateWaves(dt);
     updatePickups(dt);
     updateNades(dt);
+    if (typeof updateBeta === 'function') updateBeta(dt);
     updateHUD(dt);
     drawMinimap();
     updateLights(dt, G.time, player.pos);
@@ -2010,6 +2096,9 @@ const debugApi = {
   resumeGame,
   restartLevel,
   snapshotLevel,
+  lockPointer,
+  damagePlayer,
+  PLAYER_DAMAGE_SCALE,
   get levelSnap() {
     return G.levelSnap;
   },
@@ -2083,6 +2172,13 @@ const debugApi = {
       e.wakeTimer = 1e9;
       e.wakeDist = 0;
       if (o && o.hp) e.hp = e.maxHp = o.hp;
+      if (o && o.shielded) e.shielded = true;
+      if (e.type === 'big' || e.type === 'elite' || e.shielded) {
+        e.shield = e.maxHp * (e.type === 'big' || e.type === 'elite' ? 0.28 : 0.35);
+        if (e.shielded) e.shield = Math.max(e.shield, e.maxHp * 0.35);
+        if (!e.shieldMesh) e.addShieldRing();
+        if (e.shieldMesh) e.shieldMesh.visible = true;
+      }
     }
     return e;
   },
