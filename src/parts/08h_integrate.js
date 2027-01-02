@@ -40,6 +40,17 @@ async function applyLightmaps() {
     if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || Array.isArray(o.material)) return;
     if (o.userData.dynamic || o.userData.kit || o === carousel) return;
     if (!o.geometry.attributes.uv || o.isInstancedMesh) return;
+    // Unlit neon, glass, water and shop art must keep the live-game look. MeshBasic neon is multiplied by light maps.
+    if (o.material.isMeshBasicMaterial || o.material.transparent) return;
+    if (o.userData.blenderFountain || o.userData.fountainWater || o.userData.fountainNeon) return;
+    if (
+      o.geometry.type === 'PlaneGeometry' &&
+      o.geometry.parameters &&
+      Math.abs((o.geometry.parameters.width || 0) - 9.6) < 0.05
+    )
+      return;
+    if (o.material.emissive && o.material.emissiveIntensity >= 1 && o.material.toneMapped === false)
+      return;
     o.updateMatrixWorld(true);
     const pa = o.geometry.attributes.position;
     const uv2 = new Float32Array(pa.count * 2);
@@ -113,9 +124,15 @@ function applyPropAO() {
   if (fountain && verts.fountain) {
     fountain.traverse((o) => {
       if (!o.isMesh || !o.parent) return;
-      const key = o.parent.name + ':' + (o.material && o.material.name ? o.material.name : '');
-      const byCount = Object.keys(verts.fountain).find((k) => verts.fountain[k].v === o.geometry.attributes.position.count && k.startsWith(o.parent.name + ':'));
-      applyAORecord(o, verts.fountain[key] || (byCount ? verts.fountain[byCount] : null));
+      if (o.parent.name !== 'structure') return;
+      const matName = o.material && o.material.name ? o.material.name : '';
+      if (
+        /water|foam|neon/i.test(matName) ||
+        (o.material && o.material.userData && o.material.userData.fountainWater)
+      )
+        return;
+      const key = o.parent.name + ':' + matName;
+      applyAORecord(o, verts.fountain[key] || null);
     });
   }
 }
