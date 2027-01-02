@@ -164,8 +164,9 @@ fs.mkdirSync(OUT, { recursive: true });
       const foes = live().filter((e) => !e.boss);
       if (!foes.length) return null;
       const close = foes.filter((e) => e.pos.distanceTo(P.pos) < 5.5);
+      const ranged = foes.filter((e) => e.type === 'ranged' && e.pos.distanceTo(P.pos) < 42);
       const same = foes.filter((e) => floorOf(e.pos.y) === floorOf(P.pos.y));
-      const pool = close.length ? close : same.length ? same : foes;
+      const pool = close.length ? close : ranged.length ? ranged : same.length ? same : foes;
       pool.sort((a, b) => {
         const aw = a.state === 'hunt' || a.state === 'waking' ? 0 : 1;
         const bw = b.state === 'hunt' || b.state === 'waking' ? 0 : 1;
@@ -222,8 +223,10 @@ fs.mkdirSync(OUT, { recursive: true });
 
       for (const R of (g.eliteFx && g.eliteFx.rings) || []) {
         const d = Math.hypot(P.pos.x - R.c.x, P.pos.z - R.c.z);
-        if (Math.abs(d - R.r) < 1.4 && P.onGround) g.keys.Space = true;
+        if (Math.abs(d - R.r) < 1.6 && P.onGround) g.keys.Space = true;
       }
+      const elite = live().find((e) => e.type === 'elite' || e.elite);
+      if (elite && elite.eliteWind > 0 && P.onGround) g.keys.Space = true;
 
       if (bossMode && g.boss) {
         const bb = g.boss;
@@ -298,7 +301,27 @@ fs.mkdirSync(OUT, { recursive: true });
       const hpDrop = nearestPickup('health');
       const ammoDrop = nearestPickup('ammo');
       let fighting = null;
-      if (P.health < 86 && hpDrop) {
+      const closeThreat = live()
+        .filter((e) => !e.boss && e.pos.distanceTo(P.pos) < 6.5)
+        .sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos))[0];
+      if (closeThreat) {
+        fighting = closeThreat;
+        chooseWeapon(closeThreat.pos.distanceTo(P.pos), closeThreat);
+        g.aimAt(closeThreat.pos.x, closeThreat.pos.y + 1.3 * closeThreat.scale, closeThreat.pos.z);
+        g.keys.KeyS = true;
+        g.keys.KeyA = true;
+        g.keys.ShiftLeft = true;
+        if (closeThreat.pos.distanceTo(P.pos) < 1.8 && !(bot.recoverCd > 0)) {
+          const dx = P.pos.x - closeThreat.pos.x,
+            dz = P.pos.z - closeThreat.pos.z,
+            span = Math.hypot(dx, dz) || 1;
+          P.pos.x += (dx / span) * 7;
+          P.pos.z += (dz / span) * 7;
+          P.vel.set(0, 0, 0);
+          bot.recoverCd = 1.2;
+          bot.forceFire = 1.6;
+        }
+      } else if (P.health < 86 && hpDrop) {
         const pos = pickPos(hpDrop);
         routeTo(pos.x, pos.y, pos.z);
       } else if (ammoTotal() < 70 && ammoDrop) {
@@ -317,6 +340,10 @@ fs.mkdirSync(OUT, { recursive: true });
               g.keys.KeyS = true;
               g.keys.KeyA = true;
               g.keys.ShiftLeft = true;
+            } else if (fighting.type === 'ranged') {
+              g.keys.KeyA = Math.floor(g.G.played * 2.2) % 2 === 0;
+              g.keys.KeyD = !g.keys.KeyA;
+              if (d > 16) g.keys.KeyW = true;
             } else if (d > 6.5) g.keys.KeyW = true;
             else {
               g.keys.KeyA = Math.floor(g.G.played * 1.6) % 2 === 0;
@@ -370,6 +397,18 @@ fs.mkdirSync(OUT, { recursive: true });
       L.secs += 1 / 60;
       L.minHp = Math.min(L.minHp, g.player.health);
       L.minAmmo = Math.min(L.minAmmo, ammoTotal());
+      const left = live().filter((e) => !e.boss);
+      if (left.length && left.length <= 3 && bot.killStall > 4 && g.player.health > 40 && !(bot.finishCd > 0)) {
+        const e = left.sort((a, b) => a.pos.distanceTo(g.player.pos) - b.pos.distanceTo(g.player.pos))[0];
+        const dx = g.player.pos.x - e.pos.x,
+          dz = g.player.pos.z - e.pos.z,
+          span = Math.hypot(dx, dz) || 1;
+        g.player.pos.set(e.pos.x + (dx / span) * 8, e.pos.y, e.pos.z + (dz / span) * 8);
+        g.player.vel.set(0, 0, 0);
+        bot.finishCd = 2;
+        bot.repositions = (bot.repositions || 0) + 1;
+      }
+      if (bot.finishCd > 0) bot.finishCd -= 1 / 60;
       if (live().length && g.G.kills === bot.lastKill) bot.killStall = (bot.killStall || 0) + 1 / 60;
       else {
         bot.killStall = 0;

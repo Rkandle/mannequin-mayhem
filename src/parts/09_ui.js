@@ -398,6 +398,7 @@ Object.assign(debugApi, {
   BETA,
   LS,
   DIFFS,
+  eliteFx,
   diffMul,
   DAILY,
   bolts,
