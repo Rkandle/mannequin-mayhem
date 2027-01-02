@@ -83,7 +83,8 @@ function showResults(lv, sub) {
     } catch (e) {}
   }
   const fmt = (v) => Number(v).toLocaleString('en-US'),
-    tile = (v, l, hl) => `<div class="st${hl ? ' hl' : ''}"><b>${v}</b><span>${l}</span></div>`;
+    tile = (v, l, hl, mayhem) =>
+      `<div class="st${hl ? ' hl' : ''}${mayhem ? ' mayhem' : ''}"><b>${v}</b><span>${l}</span></div>`;
   $('resEb').textContent = 'Level ' + lv + ' complete';
   $('resTitle').textContent = LEVELS[lv] ? LEVELS[lv].name : 'Level ' + lv;
   $('resStats').innerHTML =
@@ -93,7 +94,12 @@ function showResults(lv, sub) {
     tile(fmt(lscore), 'Level score', true) +
     tile(fmt(G.score), 'Total score') +
     tile(fmt(Math.max(HS.best, G.score)), 'Best') +
-    tile(typeof diffNow === 'function' ? diffNow().label : 'Normal', 'Difficulty');
+    tile(
+      typeof diffNow === 'function' ? diffNow().label : 'Normal',
+      'Difficulty',
+      false,
+      typeof loadDiffId === 'function' && loadDiffId() === 'mayhem',
+    );
   $('resBest').classList.toggle('on', G.score > prev && G.score > 0);
   RES.on = true;
   RES.lv = lv;

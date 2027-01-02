@@ -1508,7 +1508,8 @@ function gameOver(win) {
     secs = Math.round(G.played),
     tm = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'),
     fmt = (v) => Number(v).toLocaleString('en-US');
-  const tile = (v, l, hl) => `<div class="st${hl ? ' hl' : ''}"><b>${v}</b><span>${l}</span></div>`;
+  const tile = (v, l, hl, mayhem) =>
+    `<div class="st${hl ? ' hl' : ''}${mayhem ? ' mayhem' : ''}"><b>${v}</b><span>${l}</span></div>`;
   $('overStats').innerHTML =
     tile(fmt(G.score), 'Score', true) +
     (win
@@ -1521,6 +1522,7 @@ function gameOver(win) {
     tile(
       typeof diffNow === 'function' ? diffNow().label : 'Normal',
       'Difficulty',
+      false,
       typeof loadDiffId === 'function' && loadDiffId() === 'mayhem',
     );
   $('bestLine').textContent =

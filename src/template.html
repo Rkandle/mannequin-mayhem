@@ -87,12 +87,15 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 .seg button.on{color:#0b0618;background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 16px rgba(63,240,255,.55)}
 #tDiff{grid-template-columns:repeat(4,1fr)}
 #tDiff button{letter-spacing:1px;font-size:11px;padding:9px 2px}
-#tDiff button[data-v=mayhem]{color:#ff7aa8;border-color:rgba(255,42,106,.55)}
-#tDiff button[data-v=mayhem]:hover{color:#fff;border-color:#ff2a6a}
-#tDiff button[data-v=mayhem].on{color:#fff;background:linear-gradient(90deg,#ff2a6a,#ff3fb4);border-color:#ff2a6a;box-shadow:0 0 18px rgba(255,42,106,.7)}
+#tDiff button[data-v=mayhem]{color:#ff7aa8;border-color:rgba(255,63,180,.55);text-shadow:0 0 8px rgba(255,63,180,.55);box-shadow:0 0 12px rgba(255,63,180,.38);animation:mayhemGlow 1.25s ease-in-out infinite;transition:color .15s,border-color .15s,background .15s}
+#tDiff button[data-v=mayhem]:hover{color:#fff;border-color:var(--pink)}
+#tDiff button[data-v=mayhem].on{color:#fff;background:linear-gradient(90deg,#ff3fb4,#ff2a6a);border-color:var(--pink);animation:mayhemGlow 1.25s ease-in-out infinite}
+@keyframes mayhemGlow{0%,100%{filter:brightness(1);box-shadow:0 0 10px rgba(255,63,180,.4);text-shadow:0 0 6px rgba(255,63,180,.5)}50%{filter:brightness(1.14);box-shadow:0 0 22px rgba(255,63,180,.82),0 0 8px rgba(166,107,255,.35);text-shadow:0 0 12px rgba(255,63,180,.85)}}
+@media (prefers-reduced-motion:reduce){#tDiff button[data-v=mayhem]{animation:none;filter:none;box-shadow:0 0 16px rgba(255,63,180,.62);text-shadow:0 0 10px rgba(255,63,180,.7)}}
 #diffDesc{margin-top:8px;font-size:12px;letter-spacing:.04em;color:var(--g);min-height:1.2em}
 #diffHud{display:block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:var(--cyan);text-shadow:0 0 8px rgba(63,240,255,.6)}
-#diffHud.mayhem{color:#ff4d8d;text-shadow:0 0 10px rgba(255,42,106,.85)}
+#diffHud.mayhem{color:#ff4d8d;text-shadow:0 0 10px rgba(255,63,180,.8);animation:none}
+.st.mayhem b{color:#ff4d8d;text-shadow:0 0 12px rgba(255,63,180,.7);animation:none}
 .hintq{margin-top:8px;font-size:11px;color:rgba(220,212,245,.5);letter-spacing:1px}
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}

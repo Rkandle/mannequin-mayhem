@@ -447,6 +447,32 @@ const ok = (c, m) => {
   });
   ok(keyed === 'mayhem', 'keyboard settings navigation can reach Mayhem (' + keyed + ')');
 
+  const pulse = await p.evaluate(() => {
+    const btn = document.querySelector('#tDiff button[data-v="mayhem"]');
+    const hud = document.getElementById('diffHud');
+    const cs = getComputedStyle(btn);
+    const hs = getComputedStyle(hud);
+    return {
+      name: cs.animationName,
+      dur: cs.animationDuration,
+      hudAnim: hs.animationName,
+      hudShadow: hs.textShadow,
+    };
+  });
+  const pulseSecs = parseFloat(pulse.dur);
+  ok(
+    /mayhemGlow/.test(pulse.name) && pulseSecs >= 1 && pulseSecs <= 1.5,
+    'Mayhem menu label uses a slow neon glow pulse (' + pulse.name + ' ' + pulse.dur + ')',
+  );
+  ok(
+    !pulse.hudAnim || pulse.hudAnim === 'none',
+    'Mayhem HUD label stays a steady glow (' + pulse.hudAnim + ')',
+  );
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  const reduced = await p.evaluate(() => getComputedStyle(document.querySelector('#tDiff button[data-v="mayhem"]')).animationName);
+  ok(reduced === 'none', 'Mayhem menu pulse falls back to a steady glow when reduced motion is set');
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+
   await p.evaluate(() => __game.saveDiff('normal'));
 
   ok(errs.length === 0, 'no page errors: ' + JSON.stringify(errs.slice(0, 3)));
