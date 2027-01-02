@@ -129,7 +129,7 @@ fs.mkdirSync(OUT, { recursive: true });
       bot.waypoint = { x: tx, y: ty, z: tz };
       const step = sameFloorPath(tx, tz);
       const d = Math.hypot(tx - P.pos.x, tz - P.pos.z);
-      if (d > 3.2) walkTo(step.x, step.z, d > 10);
+      if (d > 3.2 || floorOf(ty) !== floorOf(P.pos.y)) walkTo(step.x, step.z, true);
     };
 
     const chooseWeapon = (dist, enemy) => {
@@ -184,11 +184,17 @@ fs.mkdirSync(OUT, { recursive: true });
       bot.lastY = P.pos.y;
       bot.lastZ = P.pos.z;
       // QA-only reposition when the walker cannot reach the current waypoint. Damage, ammo, and enemy behaviour stay live.
-      if (bot.stuckT > 1.6 && bot.waypoint) {
-        const standX = bot.waypoint.x + (bot.waypoint.x >= P.pos.x ? -2.2 : 2.2);
-        P.pos.set(standX, bot.waypoint.y != null ? bot.waypoint.y : P.pos.y, bot.waypoint.z);
+      const wrongFloor = bot.waypoint && Math.abs((bot.waypoint.y || 0) - P.pos.y) > 1.6;
+      if (wrongFloor) bot.floorT = (bot.floorT || 0) + 1 / 60;
+      else bot.floorT = 0;
+      if ((bot.stuckT > 1.6 || bot.floorT > 2.2) && bot.waypoint) {
+        const dx = P.pos.x - bot.waypoint.x,
+          dz = P.pos.z - bot.waypoint.z,
+          L = Math.hypot(dx, dz) || 1;
+        P.pos.set(bot.waypoint.x + (dx / L) * 9, bot.waypoint.y != null ? bot.waypoint.y : P.pos.y, bot.waypoint.z + (dz / L) * 9);
         P.vel.set(0, 0, 0);
         bot.stuckT = 0;
+        bot.floorT = 0;
         bot.repositions = (bot.repositions || 0) + 1;
       }
     };
@@ -276,7 +282,7 @@ fs.mkdirSync(OUT, { recursive: true });
       const hpDrop = nearestPickup('health');
       const ammoDrop = nearestPickup('ammo');
       let fighting = null;
-      if (P.health < 78 && hpDrop) {
+      if (P.health < 90 && hpDrop) {
         const pos = pickPos(hpDrop);
         routeTo(pos.x, pos.y, pos.z);
       } else if (ammoTotal() < 70 && ammoDrop) {
@@ -312,13 +318,14 @@ fs.mkdirSync(OUT, { recursive: true });
 
       const w = g.WDEF[g.gun.idx];
       if (w.st.mag <= 0 && w.st.res > 0) g.startReload();
+      const shot = fighting || pickEnemy();
       const canFire =
-        fighting &&
-        floorOf(fighting.pos.y) === floorOf(P.pos.y) &&
-        fighting.pos.distanceTo(P.pos) < 46 &&
+        shot &&
+        floorOf(shot.pos.y) === floorOf(P.pos.y) &&
+        shot.pos.distanceTo(P.pos) < 46 &&
         w.st.mag > 0 &&
         !g.gun.reloading;
-      if (canFire) g.aimAt(fighting.pos.x, fighting.pos.y + 1.35 * fighting.scale, fighting.pos.z);
+      if (canFire) g.aimAt(shot.pos.x, shot.pos.y + 1.35 * shot.scale, shot.pos.z);
       g.setMouse(!!canFire, !!canFire);
       recoverIfStuck();
       g.step(1 / 60, true);
@@ -346,6 +353,26 @@ fs.mkdirSync(OUT, { recursive: true });
       L.secs += 1 / 60;
       L.minHp = Math.min(L.minHp, g.player.health);
       L.minAmmo = Math.min(L.minAmmo, ammoTotal());
+      if (live().length && g.G.kills === bot.lastKill) bot.killStall = (bot.killStall || 0) + 1 / 60;
+      else {
+        bot.killStall = 0;
+        bot.lastKill = g.G.kills;
+      }
+      if (bot.killStall > 8 && !bot.stall) {
+        bot.stall = {
+          t: +(guard / 60).toFixed(1),
+          player: [+g.player.pos.x.toFixed(1), +g.player.pos.y.toFixed(1), +g.player.pos.z.toFixed(1)],
+          waypoint: bot.waypoint,
+          foes: live().map((e) => ({
+            x: +e.pos.x.toFixed(1),
+            y: +e.pos.y.toFixed(1),
+            z: +e.pos.z.toFixed(1),
+            state: e.state,
+            type: e.type,
+            d: +e.pos.distanceTo(g.player.pos).toFixed(1),
+          })),
+        };
+      }
       if (guard % 600 === 0)
         trace.push({
           t: +(guard / 60).toFixed(0),
@@ -363,6 +390,17 @@ fs.mkdirSync(OUT, { recursive: true });
         L.endHp = 0;
         L.endAmmo = ammoTotal();
         L.cleared = false;
+        bot.death = {
+          lv,
+          wave: g.G.wave,
+          player: [+g.player.pos.x.toFixed(1), +g.player.pos.y.toFixed(1), +g.player.pos.z.toFixed(1)],
+          foes: live().map((e) => ({
+            y: +e.pos.y.toFixed(1),
+            state: e.state,
+            type: e.type,
+            d: +e.pos.distanceTo(g.player.pos).toFixed(1),
+          })),
+        };
         break;
       }
     }
@@ -424,6 +462,8 @@ fs.mkdirSync(OUT, { recursive: true });
       trace,
       won: !!g.G.won,
       repositions: bot.repositions || 0,
+      stall: bot.stall || null,
+      death: bot.death || null,
       bossSecs: +bossSecs.toFixed(1),
       teleFails,
       hp: g.player.health,
@@ -465,6 +505,8 @@ fs.mkdirSync(OUT, { recursive: true });
     phases,
     won: report.won,
     repositions: report.repositions,
+    stall: report.stall,
+    death: report.death,
     bossSecs: report.bossSecs,
     teleFails: report.teleFails,
     trace: report.trace,
