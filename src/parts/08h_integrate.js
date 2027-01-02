@@ -12,7 +12,7 @@ async function prepareBetaAssets() {
   applyPropAO();
   dressModularKit();
   await applyReflectionPanos();
-  applyStorefrontInteriors();
+  // Keep main's shop-window art. The interior atlas shader drew blank glass in Firefox and Chromium.
 }
 function lightmapCanvas(tex) {
   const img = tex.image;
