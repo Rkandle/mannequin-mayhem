@@ -356,7 +356,7 @@ fs.mkdirSync(OUT, { recursive: true });
       } else if (P.health < 86 && hpDrop) {
         const pos = pickPos(hpDrop);
         routeTo(pos.x, pos.y, pos.z);
-      } else if (ammoTotal() < 70 && ammoDrop) {
+      } else if (ammoTotal() < 140 && ammoDrop) {
         const pos = pickPos(ammoDrop);
         routeTo(pos.x, pos.y, pos.z);
       } else {
