@@ -967,7 +967,7 @@ function buildWing(W, ci0) {
     m.position.set(x, sc * 0.3, z);
     m.rotation.y = rand(0, 3);
     m.receiveShadow = true;
-    scene.add(m);
+    // concrete cover blocks are no longer rendered; every rand draw above stays so the level RNG sequence is unchanged
   }
   // spawn / display / pickups
   for (let z = 34; z <= 122; z += 8)
@@ -1287,7 +1287,7 @@ async function buildLevel() {
     m.receiveShadow = true;
     // skip rubble inside or right next to the display car's roped-off perimeter (all rand draws above stay, so the level RNG sequence is unchanged)
     if (Math.abs(x - (-20)) < 5.2 && Math.abs(z - (-20)) < 3.8) continue;
-    scene.add(m);
+    // concrete cover blocks are no longer rendered; every rand draw above stays so the level RNG sequence is unchanged
   }
   {
     const N = 320,
