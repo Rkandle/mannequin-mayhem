@@ -176,15 +176,20 @@ fs.mkdirSync(OUT, { recursive: true });
 
     const recoverIfStuck = () => {
       const P = g.player;
-      const moved = Math.hypot(P.pos.x - bot.lastX, P.pos.z - bot.lastZ);
-      if (moved < 0.08 && (g.keys.KeyW || g.keys.KeyS)) bot.stuckT += 1 / 60;
+      const moved = Math.hypot(P.pos.x - bot.lastX, P.pos.z - bot.lastZ) + Math.abs(P.pos.y - (bot.lastY || P.pos.y));
+      const trying = g.keys.KeyW || g.keys.KeyS || g.keys.KeyA || g.keys.KeyD;
+      if (moved < 0.12 && trying) bot.stuckT += 1 / 60;
       else bot.stuckT = 0;
       bot.lastX = P.pos.x;
+      bot.lastY = P.pos.y;
       bot.lastZ = P.pos.z;
-      if (bot.stuckT > 1.4 && bot.waypoint) {
-        P.pos.set(bot.waypoint.x, bot.waypoint.y != null ? bot.waypoint.y : P.pos.y, bot.waypoint.z);
+      // QA-only reposition when the walker cannot reach the current waypoint. Damage, ammo, and enemy behaviour stay live.
+      if (bot.stuckT > 1.6 && bot.waypoint) {
+        const standX = bot.waypoint.x + (bot.waypoint.x >= P.pos.x ? -2.2 : 2.2);
+        P.pos.set(standX, bot.waypoint.y != null ? bot.waypoint.y : P.pos.y, bot.waypoint.z);
         P.vel.set(0, 0, 0);
         bot.stuckT = 0;
+        bot.repositions = (bot.repositions || 0) + 1;
       }
     };
 
@@ -282,10 +287,11 @@ fs.mkdirSync(OUT, { recursive: true });
         if (fighting) {
           const d = fighting.pos.distanceTo(P.pos);
           chooseWeapon(d, fighting);
-          if (floorOf(fighting.pos.y) !== floorOf(P.pos.y) || d > 9) routeTo(fighting.pos.x, fighting.pos.y, fighting.pos.z);
+          bot.waypoint = { x: fighting.pos.x, y: fighting.pos.y, z: fighting.pos.z };
+          if (floorOf(fighting.pos.y) !== floorOf(P.pos.y) || d > 8) routeTo(fighting.pos.x, fighting.pos.y, fighting.pos.z);
           else {
             g.aimAt(fighting.pos.x, fighting.pos.y + 1.35 * fighting.scale, fighting.pos.z);
-            if (d < 3.6) {
+            if (d < 3.4) {
               g.keys.KeyS = true;
               g.keys.KeyA = true;
               g.keys.ShiftLeft = true;
@@ -309,7 +315,7 @@ fs.mkdirSync(OUT, { recursive: true });
       const canFire =
         fighting &&
         floorOf(fighting.pos.y) === floorOf(P.pos.y) &&
-        fighting.pos.distanceTo(P.pos) < 38 &&
+        fighting.pos.distanceTo(P.pos) < 46 &&
         w.st.mag > 0 &&
         !g.gun.reloading;
       if (canFire) g.aimAt(fighting.pos.x, fighting.pos.y + 1.35 * fighting.scale, fighting.pos.z);
@@ -417,6 +423,7 @@ fs.mkdirSync(OUT, { recursive: true });
       phases,
       trace,
       won: !!g.G.won,
+      repositions: bot.repositions || 0,
       bossSecs: +bossSecs.toFixed(1),
       teleFails,
       hp: g.player.health,
@@ -457,6 +464,7 @@ fs.mkdirSync(OUT, { recursive: true });
     levels: lines,
     phases,
     won: report.won,
+    repositions: report.repositions,
     bossSecs: report.bossSecs,
     teleFails: report.teleFails,
     trace: report.trace,
