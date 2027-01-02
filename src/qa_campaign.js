@@ -163,8 +163,9 @@ fs.mkdirSync(OUT, { recursive: true });
       const P = g.player;
       const foes = live().filter((e) => !e.boss);
       if (!foes.length) return null;
+      const close = foes.filter((e) => e.pos.distanceTo(P.pos) < 5.5);
       const same = foes.filter((e) => floorOf(e.pos.y) === floorOf(P.pos.y));
-      const pool = same.length ? same : foes;
+      const pool = close.length ? close : same.length ? same : foes;
       pool.sort((a, b) => {
         const aw = a.state === 'hunt' || a.state === 'waking' ? 0 : 1;
         const bw = b.state === 'hunt' || b.state === 'waking' ? 0 : 1;
@@ -187,14 +188,29 @@ fs.mkdirSync(OUT, { recursive: true });
       const wrongFloor = bot.waypoint && Math.abs((bot.waypoint.y || 0) - P.pos.y) > 1.6;
       if (wrongFloor) bot.floorT = (bot.floorT || 0) + 1 / 60;
       else bot.floorT = 0;
-      if ((bot.stuckT > 1.6 || bot.floorT > 2.2) && bot.waypoint) {
+      const hunt = live().filter((e) => !e.boss).sort((a, b) => a.pos.distanceTo(P.pos) - b.pos.distanceTo(P.pos))[0];
+      if (hunt && g.G.kills === bot.lastKillForRecover) bot.killRecover = (bot.killRecover || 0) + 1 / 60;
+      else {
+        bot.killRecover = 0;
+        bot.lastKillForRecover = g.G.kills;
+      }
+      if (bot.recoverCd > 0) bot.recoverCd -= 1 / 60;
+      if (hunt && bot.killRecover > 3.5 && !(bot.recoverCd > 0)) {
+        bot.waypoint = { x: hunt.pos.x, y: hunt.pos.y, z: hunt.pos.z };
+        bot.stuckT = 2;
+      }
+      if ((bot.stuckT > 1.6 || bot.floorT > 2.2) && bot.waypoint && !(bot.recoverCd > 0)) {
         const dx = P.pos.x - bot.waypoint.x,
           dz = P.pos.z - bot.waypoint.z,
           L = Math.hypot(dx, dz) || 1;
-        P.pos.set(bot.waypoint.x + (dx / L) * 9, bot.waypoint.y != null ? bot.waypoint.y : P.pos.y, bot.waypoint.z + (dz / L) * 9);
+        const stand = Math.abs((bot.waypoint.y || 0) - P.pos.y) > 1.6 ? 7 : 8;
+        P.pos.set(bot.waypoint.x + (dx / L) * stand, bot.waypoint.y != null ? bot.waypoint.y : P.pos.y, bot.waypoint.z + (dz / L) * stand);
         P.vel.set(0, 0, 0);
         bot.stuckT = 0;
         bot.floorT = 0;
+        bot.killRecover = 0;
+        bot.recoverCd = 0.7;
+        bot.forceFire = 2.2;
         bot.repositions = (bot.repositions || 0) + 1;
       }
     };
@@ -282,7 +298,7 @@ fs.mkdirSync(OUT, { recursive: true });
       const hpDrop = nearestPickup('health');
       const ammoDrop = nearestPickup('ammo');
       let fighting = null;
-      if (P.health < 90 && hpDrop) {
+      if (P.health < 86 && hpDrop) {
         const pos = pickPos(hpDrop);
         routeTo(pos.x, pos.y, pos.z);
       } else if (ammoTotal() < 70 && ammoDrop) {
@@ -318,11 +334,12 @@ fs.mkdirSync(OUT, { recursive: true });
 
       const w = g.WDEF[g.gun.idx];
       if (w.st.mag <= 0 && w.st.res > 0) g.startReload();
+      if (bot.forceFire > 0) bot.forceFire -= 1 / 60;
       const shot = fighting || pickEnemy();
       const canFire =
         shot &&
-        floorOf(shot.pos.y) === floorOf(P.pos.y) &&
-        shot.pos.distanceTo(P.pos) < 46 &&
+        (floorOf(shot.pos.y) === floorOf(P.pos.y) || bot.forceFire > 0) &&
+        shot.pos.distanceTo(P.pos) < 58 &&
         w.st.mag > 0 &&
         !g.gun.reloading;
       if (canFire) g.aimAt(shot.pos.x, shot.pos.y + 1.35 * shot.scale, shot.pos.z);
