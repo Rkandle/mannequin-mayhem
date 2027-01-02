@@ -348,6 +348,111 @@ const ok = (c, m) => {
     occ: typeof __game.soundOccluded === 'function',
   }));
   ok(fx.zone === 'atrium' && fx.occ, 'zone reverb and occlusion helpers are available');
+  const vis = await p.evaluate(() => {
+    const g = __game;
+    let interiors = 0,
+      shopMaps = 0,
+      shopPlanes = 0,
+      neonMaps = 0,
+      waterVC = 0,
+      fascia = 0,
+      escSides = 0,
+      ceilTiles = 0,
+      kit = 0,
+      kitInstances = 0,
+      refl = false;
+    g.scene.traverse((o) => {
+      if (o.userData && o.userData.interior) interiors++;
+      if (o.userData && o.userData.kit) {
+        kit++;
+        if (o.isInstancedMesh) kitInstances += o.count;
+      }
+      if (
+        o.isMesh &&
+        o.geometry &&
+        o.geometry.type === 'PlaneGeometry' &&
+        o.geometry.parameters &&
+        Math.abs(o.geometry.parameters.width - 9.6) < 0.05
+      ) {
+        shopPlanes++;
+        if (o.material && o.material.map) shopMaps++;
+      }
+      if (o.material && o.material.isMeshBasicMaterial && o.material.lightMap) neonMaps++;
+      const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      if (
+        mats.some((m) => m && m.userData && m.userData.fountainWater) &&
+        o.geometry &&
+        o.geometry.attributes.color
+      )
+        waterVC++;
+      if (
+        o.geometry &&
+        o.geometry.type === 'PlaneGeometry' &&
+        o.material &&
+        o.material.uniforms &&
+        o.material.uniforms.tRefl
+      )
+        refl = !!o.visible;
+    });
+    g.scene.traverse((o) => {
+      if (!o.userData || !o.userData.kit || !o.isInstancedMesh) return;
+      const dummy = new THREE.Object3D();
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, m);
+        dummy.matrix.copy(m);
+        dummy.matrix.decompose(dummy.position, dummy.quaternion, dummy.scale);
+        // Fascia sat on the balcony lip at z ≈ ±21.98. Columns sit nearer the rail at z ≈ ±21.55.
+        if (Math.abs(Math.abs(dummy.position.z) - 21.98) < 0.08 && dummy.position.y > 4) fascia++;
+        if (
+          Math.abs(dummy.position.y) < 0.05 &&
+          Math.abs(dummy.position.z) < 2 &&
+          Math.abs(dummy.position.x + 28) < 2
+        )
+          escSides++;
+        if (Math.abs(Math.abs(dummy.position.z) - 26) < 0.2 && dummy.position.y > 16) ceilTiles++;
+      }
+    });
+    return {
+      interiors,
+      shopMaps,
+      shopPlanes,
+      neonMaps,
+      waterVC,
+      fascia,
+      escSides,
+      ceilTiles,
+      kit,
+      kitInstances,
+      refl,
+      thr:
+        g.matBright && g.matBright.uniforms && g.matBright.uniforms.uThr
+          ? g.matBright.uniforms.uThr.value
+          : null,
+      reflect: g.POST && g.POST.reflect,
+      env: !!(g.M && g.M.floorA && g.M.floorA.envMap),
+      envI: g.M && g.M.floorA ? g.M.floorA.envMapIntensity : null,
+    };
+  });
+  ok(vis.thr === 1.15, 'bloom threshold stays at the live-game 1.15: ' + vis.thr);
+  ok(
+    vis.reflect === false && !vis.refl,
+    'floor reflector stays off so the magenta tile is not washed: ' + JSON.stringify(vis),
+  );
+  ok(
+    vis.interiors === 0 && vis.shopPlanes > 0 && vis.shopMaps === vis.shopPlanes,
+    'storefronts keep the original shop-window art',
+  );
+  ok(vis.neonMaps === 0, 'unlit neon trim is not multiplied by light maps');
+  ok(vis.waterVC === 0, 'fountain water keeps its original colour without AO vertex colours');
+  ok(
+    vis.fascia === 0 && vis.escSides === 0 && vis.ceilTiles === 0 && vis.kitInstances === 156,
+    'misplaced kit fascia, ceiling tiles and escalator slabs are gone: ' + JSON.stringify(vis),
+  );
+  ok(
+    vis.env && vis.envI >= 0.8,
+    'floors keep the live-game neon environment intensity: ' + vis.envI,
+  );
   const stereo = await p.evaluate(() => {
     const g = __game;
     const AC = window.AudioContext || window.webkitAudioContext;

@@ -2156,6 +2156,10 @@ const debugApi = {
   camera,
   scene,
   POST,
+  M,
+  get matBright() {
+    return matBright;
+  },
   A,
   renderer,
   LIGHTS,
