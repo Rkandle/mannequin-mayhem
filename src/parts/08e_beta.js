@@ -184,7 +184,11 @@ const DIFFS = {
     bossWave: 1.25,
   },
 };
+function betaDiffReady() {
+  return typeof BETA_READY !== 'undefined' && BETA_READY;
+}
 function loadDiffId() {
+  if (!betaDiffReady()) return (PREF && PREF.difficulty) || 'normal';
   try {
     const v = localStorage.getItem(LS.diff) || (PREF && PREF.difficulty) || 'normal';
     return DIFFS[v] ? v : 'normal';
@@ -193,9 +197,11 @@ function loadDiffId() {
   }
 }
 function diffNow() {
+  if (!betaDiffReady()) return { id: 'normal', label: 'Normal', dmg: 1, spd: 1, pick: 1, chase: 1.15, hp: 1, atk: 1, ranged: 1, wave: 1, spawn: 1, bossDmg: 1, bossCad: 1, bossWave: 1 };
   return DIFFS[loadDiffId()] || DIFFS.normal;
 }
 function diffMul(k, fallback = 1) {
+  if (!betaDiffReady()) return fallback;
   const d = diffNow();
   return d && d[k] != null ? d[k] : fallback;
 }
