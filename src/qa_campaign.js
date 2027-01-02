@@ -7,6 +7,7 @@ const path = require('path');
 
 const DIFF = process.argv[2] || 'hard';
 const OUT = process.argv[3] || '/opt/cursor/artifacts/qa/campaign-' + DIFF;
+const SEED = process.argv[4] ? +process.argv[4] : 0;
 fs.mkdirSync(OUT, { recursive: true });
 
 (async () => {
@@ -23,11 +24,33 @@ fs.mkdirSync(OUT, { recursive: true });
   const p = await b.newPage({ viewport: { width: 960, height: 540 } });
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
+  if (SEED) {
+    await p.addInitScript((seed) => {
+      let a = seed >>> 0;
+      Math.random = () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }, SEED);
+  }
   await p.goto('file://' + path.resolve('/workspace/index.html') + '?debug', { timeout: 180000 });
   await p.waitForFunction(() => window.__game && __game.ready, null, { timeout: 180000 });
 
-  const report = await p.evaluate((DIFF) => {
+  const report = await p.evaluate(([DIFF, SEED]) => {
     const g = __game;
+    if (SEED) {
+      let a = SEED >>> 0;
+      Math.random = () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
     g.manual = true;
     g.saveDiff(DIFF);
     g.applySettings(true);
@@ -321,7 +344,10 @@ fs.mkdirSync(OUT, { recursive: true });
           bot.recoverCd = 1.2;
           bot.forceFire = 1.6;
         }
-      } else if (P.health < 80 && hpDrop) {
+      } else if (P.health < 55 && hpDrop && Math.abs(pickPos(hpDrop).y - P.pos.y) < 1.6) {
+        const pos = pickPos(hpDrop);
+        routeTo(pos.x, pos.y, pos.z);
+      } else if (P.health < 86 && hpDrop) {
         const pos = pickPos(hpDrop);
         routeTo(pos.x, pos.y, pos.z);
       } else if (ammoTotal() < 70 && ammoDrop) {
@@ -372,7 +398,13 @@ fs.mkdirSync(OUT, { recursive: true });
       if (canFire) g.aimAt(shot.pos.x, shot.pos.y + 1.35 * shot.scale, shot.pos.z);
       g.setMouse(!!canFire, !!canFire);
       recoverIfStuck();
+      const beforeY = P.pos.y;
       g.step(1 / 60, true);
+      const onRamp = P.pos.y > 1.1 && P.pos.y < 4.7 || P.pos.y > 6.7 && P.pos.y < 10.3;
+      if (bot.safe && P.pos.y < beforeY - 2.2 && !onRamp) {
+        P.pos.copy(bot.safe);
+        P.vel.set(0, 0, 0);
+      } else if (P.onGround) bot.safe = P.pos.clone();
     };
 
     let guard = 0;
@@ -528,7 +560,8 @@ fs.mkdirSync(OUT, { recursive: true });
       level: g.G.level,
       wave: g.G.wave,
     };
-  }, DIFF);
+  }, [DIFF, SEED]);
+  report.seed = SEED;
 
   const lines = [];
   for (let lv = 1; lv <= 5; lv++) {
@@ -557,9 +590,12 @@ fs.mkdirSync(OUT, { recursive: true });
   const out = {
     errs,
     diff: report.diff,
+    seed: report.seed,
     levels: lines,
     phases,
     won: report.won,
+    left: report.left,
+    eliteFight: report.eliteFight,
     repositions: report.repositions,
     stall: report.stall,
     death: report.death,
