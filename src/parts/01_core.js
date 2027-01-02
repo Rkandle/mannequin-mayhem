@@ -241,7 +241,7 @@ function initPost() {
       uniforms: {
         tIn: { value: null },
         uTexel: { value: new THREE.Vector2(1 / w, 1 / h) },
-        uThr: { value: 0.82 },
+        uThr: { value: 1.15 },
       },
     });
     matBlur = new THREE.ShaderMaterial({
@@ -344,34 +344,20 @@ function renderFrame(time) {
       renderer.render(wScene, wCamera);
     }
     if (POST.bloom) {
-      const levels = bloomLevelCount();
+      // Match the live game: one quarter-resolution bright pass and blur, threshold 1.15.
       quad.material = matBright;
       matBright.uniforms.tIn.value = rtScene.texture;
-      renderer.setRenderTarget(bloomMips[0].a);
+      renderer.setRenderTarget(rtB1);
       renderer.render(quadScene, quadCam);
-      blurTarget(bloomMips[0].a, bloomMips[0].a, bloomMips[0].b);
-      for (let i = 1; i < levels; i++) {
-        quad.material = matBlur;
-        matBlur.uniforms.tIn.value = bloomMips[i - 1].a.texture;
-        matBlur.uniforms.uDir.value.set(1 / bloomMips[i].a.width, 0);
-        renderer.setRenderTarget(bloomMips[i].a);
-        renderer.render(quadScene, quadCam);
-        blurTarget(bloomMips[i].a, bloomMips[i].a, bloomMips[i].b);
-      }
-      // Upsample coarser mips back onto the finest bloom target.
-      for (let i = levels - 1; i > 0; i--) {
-        quad.material = matBlur;
-        matBlur.uniforms.tIn.value = bloomMips[i].a.texture;
-        matBlur.uniforms.uDir.value.set(1.2 / bloomMips[i - 1].a.width, 0);
-        renderer.setRenderTarget(bloomMips[i - 1].b);
-        renderer.render(quadScene, quadCam);
-        matBlur.uniforms.tIn.value = bloomMips[i - 1].b.texture;
-        matBlur.uniforms.uDir.value.set(0, 1.2 / bloomMips[i - 1].a.height);
-        renderer.setRenderTarget(bloomMips[i - 1].a);
-        renderer.render(quadScene, quadCam);
-      }
+      const bw = rtB1.width,
+        bh = rtB1.height;
       quad.material = matBlur;
-      matBlur.uniforms.tIn.value = bloomMips[0].a.texture;
+      matBlur.uniforms.tIn.value = rtB1.texture;
+      matBlur.uniforms.uDir.value.set(1.6 / bw, 0);
+      renderer.setRenderTarget(rtB2);
+      renderer.render(quadScene, quadCam);
+      matBlur.uniforms.tIn.value = rtB2.texture;
+      matBlur.uniforms.uDir.value.set(0, 1.6 / bh);
       renderer.setRenderTarget(rtB1);
       renderer.render(quadScene, quadCam);
     }
