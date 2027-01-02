@@ -167,7 +167,7 @@ wFlash.position.set(0.15, -0.05, -0.9);
 wScene.add(wFlash);
 
 // ---- post processing (HDR target -> bloom on bright sources -> grade/vignette/grain/CA -> ACES) ----
-const POST = { ok: false, on: false, bloom: true, quality: 0, reflect: true, soft: true };
+const POST = { ok: false, on: false, bloom: true, quality: 0, reflect: false, soft: true };
 let rtScene, rtB1, rtB2, quadScene, quad, quadCam, matBright, matBlur, matFinal;
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 // Every post pass sanitises its inputs (NaN / Inf / negative -> 0, HDR capped below the half-float max of 65504) so a single
@@ -334,7 +334,12 @@ function renderFrame(time) {
       renderer.clear();
       renderer.render(scene, camera);
     } else if (typeof FXPLUS_READY !== 'undefined' && FXPLUS_READY) updateSoftFx(false);
-    if (typeof FXPLUS_READY !== 'undefined' && FXPLUS_READY && typeof renderFloorReflection === 'function')
+    if (
+      POST.reflect &&
+      typeof FXPLUS_READY !== 'undefined' &&
+      FXPLUS_READY &&
+      typeof renderFloorReflection === 'function'
+    )
       renderFloorReflection();
     renderer.setRenderTarget(rtScene);
     renderer.clear();

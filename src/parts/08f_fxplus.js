@@ -35,7 +35,7 @@ function ensureReflector() {
   scene.add(REFL.mesh);
 }
 function renderFloorReflection() {
-  const high = POST.quality === 0 && POST.reflect !== false && state !== 'intro';
+  const high = POST.quality === 0 && POST.reflect === true && state !== 'intro';
   if (!high) {
     if (REFL.mesh) REFL.mesh.visible = false;
     return;

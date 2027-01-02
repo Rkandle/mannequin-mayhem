@@ -596,7 +596,7 @@ wFlash.position.set(0.15, -0.05, -0.9);
 wScene.add(wFlash);
 
 // ---- post processing (HDR target -> bloom on bright sources -> grade/vignette/grain/CA -> ACES) ----
-const POST = { ok: false, on: false, bloom: true, quality: 0, reflect: true, soft: true };
+const POST = { ok: false, on: false, bloom: true, quality: 0, reflect: false, soft: true };
 let rtScene, rtB1, rtB2, quadScene, quad, quadCam, matBright, matBlur, matFinal;
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 // Every post pass sanitises its inputs (NaN / Inf / negative -> 0, HDR capped below the half-float max of 65504) so a single
@@ -763,7 +763,12 @@ function renderFrame(time) {
       renderer.clear();
       renderer.render(scene, camera);
     } else if (typeof FXPLUS_READY !== 'undefined' && FXPLUS_READY) updateSoftFx(false);
-    if (typeof FXPLUS_READY !== 'undefined' && FXPLUS_READY && typeof renderFloorReflection === 'function')
+    if (
+      POST.reflect &&
+      typeof FXPLUS_READY !== 'undefined' &&
+      FXPLUS_READY &&
+      typeof renderFloorReflection === 'function'
+    )
       renderFloorReflection();
     renderer.setRenderTarget(rtScene);
     renderer.clear();
@@ -27467,7 +27472,7 @@ function ensureReflector() {
   scene.add(REFL.mesh);
 }
 function renderFloorReflection() {
-  const high = POST.quality === 0 && POST.reflect !== false && state !== 'intro';
+  const high = POST.quality === 0 && POST.reflect === true && state !== 'intro';
   if (!high) {
     if (REFL.mesh) REFL.mesh.visible = false;
     return;
@@ -27586,7 +27591,7 @@ async function prepareBetaAssets() {
   await applyLightmaps();
   applyPropAO();
   dressModularKit();
-  await applyReflectionPanos();
+  // Keep main's neon floor env. The panorama reflections washed the magenta tile toward pale grey.
   // Keep main's shop-window art. The interior atlas shader drew blank glass in Firefox and Chromium.
 }
 function lightmapCanvas(tex) {
@@ -27758,7 +27763,7 @@ async function applyReflectionPanos() {
       for (const m of [M.floorA, M.floorW, M.floorF]) {
         if (!m) continue;
         m.envMap = env;
-        m.envMapIntensity = 0.72;
+        m.envMapIntensity = 0.85;
         m.needsUpdate = true;
       }
       if (typeof LIVED !== 'undefined') LIVED.env = env;
@@ -27785,7 +27790,7 @@ function updateReflectionZone(dt) {
     }
   }
   const m = M.floorA;
-  if (m) m.envMapIntensity = 0.42 + 0.3 * E.blend;
+  if (m) m.envMapIntensity = 0.7 + 0.15 * E.blend;
 }
 function interiorMaterial(atlas) {
   return new THREE.ShaderMaterial({

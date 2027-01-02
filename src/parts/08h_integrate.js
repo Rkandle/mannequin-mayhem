@@ -11,7 +11,7 @@ async function prepareBetaAssets() {
   await applyLightmaps();
   applyPropAO();
   dressModularKit();
-  await applyReflectionPanos();
+  // Keep main's neon floor env. The panorama reflections washed the magenta tile toward pale grey.
   // Keep main's shop-window art. The interior atlas shader drew blank glass in Firefox and Chromium.
 }
 function lightmapCanvas(tex) {
@@ -183,7 +183,7 @@ async function applyReflectionPanos() {
       for (const m of [M.floorA, M.floorW, M.floorF]) {
         if (!m) continue;
         m.envMap = env;
-        m.envMapIntensity = 0.72;
+        m.envMapIntensity = 0.85;
         m.needsUpdate = true;
       }
       if (typeof LIVED !== 'undefined') LIVED.env = env;
@@ -210,7 +210,7 @@ function updateReflectionZone(dt) {
     }
   }
   const m = M.floorA;
-  if (m) m.envMapIntensity = 0.42 + 0.3 * E.blend;
+  if (m) m.envMapIntensity = 0.7 + 0.15 * E.blend;
 }
 function interiorMaterial(atlas) {
   return new THREE.ShaderMaterial({
