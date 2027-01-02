@@ -37,8 +37,11 @@ fs.mkdirSync(OUT, { recursive: true });
 
     const ammoTotal = () => g.WDEF.reduce((n, w) => n + w.st.mag + w.st.res, 0);
     const live = () => g.enemies.filter((e) => !e.dead);
+    const posOf = (o) => (o && o.pos) || (o && o.g && o.g.position) || null;
     const nearest = (list) =>
-      list.slice().sort((a, b) => a.pos.distanceTo(g.player.pos) - b.pos.distanceTo(g.player.pos))[0];
+      list
+        .filter((o) => posOf(o))
+        .sort((a, b) => posOf(a).distanceTo(g.player.pos) - posOf(b).distanceTo(g.player.pos))[0];
 
     const levels = {};
     const ensureLv = (lv) => {
@@ -67,7 +70,9 @@ fs.mkdirSync(OUT, { recursive: true });
     const seenPick = new Set();
     const notePickups = (L) => {
       for (const q of g.pickups) {
-        const id = q.type + ':' + q.g.position.x.toFixed(1) + ':' + q.g.position.z.toFixed(1);
+        const qp = posOf(q);
+        if (!qp) continue;
+        const id = q.type + ':' + qp.x.toFixed(1) + ':' + qp.z.toFixed(1);
         if (seenPick.has(id)) continue;
         seenPick.add(id);
         if (q.type === 'health') L.healthPickupsSeen++;
@@ -80,22 +85,43 @@ fs.mkdirSync(OUT, { recursive: true });
       g.mouseDown = false;
     };
 
+    const floorOf = (y) => (y < 3 ? 0 : y < 8.5 ? 1 : 2);
+    const huntGoal = (target) => {
+      const pf = floorOf(g.player.pos.y),
+        tf = floorOf(target.y);
+      if (pf === tf) return target;
+      let best = null,
+        bd = 1e9;
+      for (const c of g.CONNS || []) {
+        const goesUp = tf > pf && c.fa === pf;
+        const goesDown = tf < pf && c.fb === pf;
+        if (!goesUp && !goesDown) continue;
+        const end = goesUp ? c.hi : c.lo;
+        const d = Math.hypot(end.x - g.player.pos.x, end.z - g.player.pos.z);
+        if (d < bd) {
+          bd = d;
+          best = end;
+        }
+      }
+      return best || target;
+    };
+
     const botStep = (bossMode) => {
       const P = g.player;
       if (g.RES && g.RES.on && typeof g.continueResults === 'function') g.continueResults();
       clearKeys();
-      const L = ensureLv(Math.max(g.G.level, 1));
+      const L = bossMode ? { minHp: 100, minAmmo: 0, kills: 0 } : ensureLv(Math.max(g.G.level, 1));
       notePickups(L);
       L.minHp = Math.min(L.minHp, P.health);
       L.minAmmo = Math.min(L.minAmmo, ammoTotal());
 
       const hpDrop = nearest(g.pickups.filter((q) => q.type === 'health'));
       const ammoDrop = nearest(g.pickups.filter((q) => q.type === 'ammo'));
-      if (P.health < 72 && hpDrop) {
+      if (P.health < 88 && hpDrop) {
         g.aimAt(hpDrop.g.position.x, P.pos.y + 1.2, hpDrop.g.position.z);
         g.keys.KeyW = true;
         g.keys.ShiftLeft = true;
-      } else if (ammoTotal() < 40 && ammoDrop) {
+      } else if (ammoTotal() < 80 && ammoDrop) {
         g.aimAt(ammoDrop.g.position.x, P.pos.y + 1.2, ammoDrop.g.position.z);
         g.keys.KeyW = true;
       }
@@ -147,33 +173,36 @@ fs.mkdirSync(OUT, { recursive: true });
         }
       } else {
         const foes = live().filter((e) => !e.boss);
-        if (foes.length && !(P.health < 72 && hpDrop)) {
+        if (foes.length && !(P.health < 80 && hpDrop) && !(ammoTotal() < 80 && ammoDrop)) {
           const e = nearest(foes);
           g.aimAt(e.pos.x, e.pos.y + 1.35 * e.scale, e.pos.z);
           const d = e.pos.distanceTo(P.pos);
-          if (d < 3.4) {
+          if (d < 4.2) {
             g.keys.KeyS = true;
             g.keys.KeyA = true;
             g.keys.ShiftLeft = true;
-          } else if (d > 16) {
+          } else if (d > 11) {
             g.keys.KeyW = true;
+            g.keys.ShiftLeft = d > 18;
           } else {
-            g.keys.KeyA = Math.floor(g.G.played * 2) % 2 === 0;
+            g.keys.KeyA = Math.floor(g.G.played * 1.4) % 2 === 0;
             g.keys.KeyD = !g.keys.KeyA;
           }
         }
       }
 
       const w = g.WDEF[g.gun.idx];
-      if (w.st.mag <= 0) g.startReload();
+      if (w.st.mag <= 0 && w.st.res > 0) g.startReload();
       else if (w.st.mag + w.st.res <= 0) {
         const alt = g.WDEF.findIndex((x) => x.st.mag + x.st.res > 0);
         if (alt >= 0) g.selectWeapon(alt);
-      } else {
-        g.mouseDown = true;
-        g.fire();
       }
+      const canFire = g.WDEF[g.gun.idx].st.mag > 0 && !g.gun.reloading;
+      if (typeof g.setMouse === 'function') g.setMouse(canFire, canFire);
+      else g.mouseDown = canFire;
       g.step(1 / 60, true);
+      L.kills = g.G.kills;
+      L.minHp = Math.min(L.minHp, g.player.health);
     };
 
     // ---- five levels ----
@@ -207,7 +236,7 @@ fs.mkdirSync(OUT, { recursive: true });
     if (lastLv && levels[lastLv] && !levels[lastLv].died) {
       levels[lastLv].endHp = g.player.health;
       levels[lastLv].endAmmo = ammoTotal();
-      levels[lastLv].cleared = g.G.level >= 5 && (g.G.bossPending > 0 || g.G.boss || g.G.wave >= 10);
+      levels[lastLv].cleared = !levels[lastLv].died && (g.G.bossPending > 0 || g.G.boss || g.G.wave >= 10 || g.G.level > lastLv);
       levels[lastLv].kills = g.G.kills;
     }
 
@@ -222,10 +251,11 @@ fs.mkdirSync(OUT, { recursive: true });
 
     // If the campaign bot stalled before the boss, still start the boss with the carried supplies
     // so every Colossus phase can be judged. A failed campaign remains a fail.
-    if (!g.G.boss && g.state === 'playing') {
+    const campaignCleared = !!(levels[5] && levels[5].cleared);
+    if (!g.G.boss && g.state === 'playing' && campaignCleared) {
       if (g.G.bossPending > 0) {
         while (g.G.bossPending > 0 && g.state === 'playing') g.step(1 / 60, true);
-      } else if (campaignAlive) {
+      } else {
         g.startBoss();
       }
     }
