@@ -329,10 +329,12 @@ function renderFrame(time) {
   if (typeof distCull === 'function') distCull();
   if (POST.on) {
     if (POST.soft && POST.quality === 0 && rtDepth && typeof FXPLUS_READY !== 'undefined' && FXPLUS_READY) {
-      updateSoftFx(true);
+      // Soft particles must not sample the depth target while that target is being written.
+      updateSoftFx(false);
       renderer.setRenderTarget(rtDepth);
       renderer.clear();
       renderer.render(scene, camera);
+      updateSoftFx(true);
     } else if (typeof FXPLUS_READY !== 'undefined' && FXPLUS_READY) updateSoftFx(false);
     if (
       POST.reflect &&

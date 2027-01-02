@@ -5028,18 +5028,10 @@ function buildVolumetrics() {
   const VS =
     'varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vD; void main(){ vUv = uv; vN = normalMatrix * normal; vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; vD = -mv.z; gl_Position = projectionMatrix * mv; }';
   const FS =
-    'uniform vec3 col; uniform float op; uniform float uSoft; uniform sampler2D tDepth; uniform vec2 uRes; uniform float uNear; uniform float uFar; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vD; float lin(float z){ float n=uNear, f=uFar; return (2.0*n*f)/(f+n-z*(f-n)); } void main(){ vec3 n = vN / max(length(vN), 1e-5); vec3 e = vV / max(length(vV), 1e-5); float c = clamp(abs(dot(n, e)), 1e-4, 1.0); float f = pow(c, 2.2); float y = clamp(vUv.y, 1e-4, 1.0); float v = pow(y, 1.6) * smoothstep(0.0, 0.08, 1.02 - y); float d = smoothstep(1.5, 6.0, max(vD, 0.0)) * (1.0 - smoothstep(38.0, 85.0, max(vD, 0.0))); float soft = 1.0; if(uSoft>0.5){ float sceneZ = lin(texture2D(tDepth, gl_FragCoord.xy/uRes).x); float partZ = lin(gl_FragCoord.z); soft = clamp((sceneZ - partZ) / 1.4, 0.0, 1.0); } gl_FragColor = vec4(clamp(col * (op * f * v * d * soft), 0.0, 4.0), 1.0); }';
+    'uniform vec3 col; uniform float op; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vD; void main(){ vec3 n = vN / max(length(vN), 1e-5); vec3 e = vV / max(length(vV), 1e-5); float c = clamp(abs(dot(n, e)), 1e-4, 1.0); float f = pow(c, 2.2); float y = clamp(vUv.y, 1e-4, 1.0); float v = pow(y, 1.6) * smoothstep(0.0, 0.08, 1.02 - y); float d = smoothstep(1.5, 6.0, max(vD, 0.0)) * (1.0 - smoothstep(38.0, 85.0, max(vD, 0.0))); gl_FragColor = vec4(clamp(col * (op * f * v * d), 0.0, 4.0), 1.0); }';
   const mkCone = (colr, op) => {
     const m = new THREE.ShaderMaterial({
-      uniforms: {
-        col: { value: new THREE.Color(colr) },
-        op: { value: op },
-        uSoft: { value: 0 },
-        tDepth: { value: null },
-        uRes: { value: new THREE.Vector2(1, 1) },
-        uNear: { value: 0.05 },
-        uFar: { value: 450 },
-      },
+      uniforms: { col: { value: new THREE.Color(colr) }, op: { value: op } },
       vertexShader: VS,
       fragmentShader: FS,
       transparent: true,
@@ -5165,14 +5157,6 @@ function updateVolumetrics(dt, time) {
   VOL.coneMats.forEach((m, i) => {
     m.uniforms.op.value =
       m.userData.base * (0.9 + 0.1 * Math.sin(time * 0.7 + i)) * Math.min(1, pw + 0.2);
-    if (m.uniforms.uSoft) {
-      const high = typeof POST !== 'undefined' && POST.quality === 0 && POST.on;
-      m.uniforms.uSoft.value = high ? 1 : 0;
-      m.uniforms.tDepth.value = high && typeof rtDepth !== 'undefined' && rtDepth ? rtDepth.depthTexture : null;
-      m.uniforms.uNear.value = camera.near;
-      m.uniforms.uFar.value = camera.far;
-      m.uniforms.uRes.value.set(renderer.domElement.width, renderer.domElement.height);
-    }
   });
   const D = VOL.dust;
   if (D) {
