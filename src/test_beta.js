@@ -469,8 +469,11 @@ const ok = (c, m) => {
     'Mayhem HUD label stays a steady glow (' + pulse.hudAnim + ')',
   );
   await p.emulateMedia({ reducedMotion: 'reduce' });
-  const reduced = await p.evaluate(() => getComputedStyle(document.querySelector('#tDiff button[data-v="mayhem"]')).animationName);
-  ok(reduced === 'none', 'Mayhem menu pulse falls back to a steady glow when reduced motion is set');
+  await p.waitForFunction(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const reduced = await p.evaluate(
+    () => getComputedStyle(document.querySelector('#tDiff button[data-v="mayhem"]')).animationName,
+  );
+  ok(reduced === 'none', 'Mayhem menu pulse falls back to a steady glow when reduced motion is set (' + reduced + ')');
   await p.emulateMedia({ reducedMotion: 'no-preference' });
 
   await p.evaluate(() => __game.saveDiff('normal'));
