@@ -321,7 +321,7 @@ fs.mkdirSync(OUT, { recursive: true });
           bot.recoverCd = 1.2;
           bot.forceFire = 1.6;
         }
-      } else if (P.health < 86 && hpDrop) {
+      } else if (P.health < 80 && hpDrop) {
         const pos = pickPos(hpDrop);
         routeTo(pos.x, pos.y, pos.z);
       } else if (ammoTotal() < 70 && ammoDrop) {
