@@ -1021,7 +1021,7 @@ class Mannequin {
       this.attackCd <= 0 &&
       !this.meleePend
     ) {
-      this.attackCd = MANNEQUIN.MELEE_COOLDOWN;
+      this.attackCd = MANNEQUIN.MELEE_COOLDOWN * (typeof diffMul === 'function' ? diffMul('atk') : 1);
       this.attackT = MANNEQUIN.MELEE_WINDUP;
       this.meleePend = true;
       this.flash = MANNEQUIN.MELEE_WINDUP;
@@ -1223,7 +1223,7 @@ class Mannequin {
     this.standStill(dt);
     const sees = typeof enemySeesPlayer === 'function' ? enemySeesPlayer(this) : true;
     if (sees && dist < 28 && dist > 4 && this.throwCd <= 0 && Math.abs(dy) < 8) {
-      this.throwCd = 2.4 + Math.random() * 0.8;
+      this.throwCd = (2.4 + Math.random() * 0.8) * (typeof diffMul === 'function' ? diffMul('ranged') : 1);
       this.attackT = 0.4;
       this.flash = 0.4;
       this.setEmissive(0.6);

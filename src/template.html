@@ -85,6 +85,14 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 .seg button{padding:9px 0;border-radius:7px;border:1px solid rgba(63,240,255,.35);background:rgba(255,255,255,.03);color:var(--g);font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .15s}
 .seg button:hover{color:var(--w);border-color:rgba(63,240,255,.8)}
 .seg button.on{color:#0b0618;background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 16px rgba(63,240,255,.55)}
+#tDiff{grid-template-columns:repeat(4,1fr)}
+#tDiff button{letter-spacing:1px;font-size:11px;padding:9px 2px}
+#tDiff button[data-v=mayhem]{color:#ff7aa8;border-color:rgba(255,42,106,.55)}
+#tDiff button[data-v=mayhem]:hover{color:#fff;border-color:#ff2a6a}
+#tDiff button[data-v=mayhem].on{color:#fff;background:linear-gradient(90deg,#ff2a6a,#ff3fb4);border-color:#ff2a6a;box-shadow:0 0 18px rgba(255,42,106,.7)}
+#diffDesc{margin-top:8px;font-size:12px;letter-spacing:.04em;color:var(--g);min-height:1.2em}
+#diffHud{display:block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:var(--cyan);text-shadow:0 0 8px rgba(63,240,255,.6)}
+#diffHud.mayhem{color:#ff4d8d;text-shadow:0 0 10px rgba(255,42,106,.85)}
 .hintq{margin-top:8px;font-size:11px;color:rgba(220,212,245,.5);letter-spacing:1px}
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
@@ -296,7 +304,7 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
   <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
   <div class="panel" id="score"><div class="lbl">Score</div><span id="scoreVal">000000</span><div class="hbest" id="bestHud">Best 000000</div><div id="combo"><b id="comboX">&times;1</b><em id="comboN">combo</em><i><u id="comboBar"></u></i></div></div>
-  <div class="panel" id="wave"><div class="lbl" id="waveLbl">Level 1 &middot; Wave</div><b id="waveVal">1</b><small id="waveInfo"></small></div>
+  <div class="panel" id="wave"><div class="lbl" id="waveLbl">Level 1 &middot; Wave</div><b id="waveVal">1</b><small id="waveInfo"></small><small id="diffHud">Normal</small></div>
   <div id="mm"><canvas id="mmc" width="240" height="240"></canvas></div>
   <div class="panel" id="hp"><div class="row"><span class="lbl">Health</span><span class="num" id="hpVal">100</span></div><div class="bar"><div class="fill" id="hpFill"></div></div></div>
   <div class="panel" id="wlist"></div>
@@ -393,7 +401,7 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
     <div class="set"><label for="sMus">Music volume <output id="oMus"></output></label><input type="range" id="sMus" min="0" max="1" step="0.01"></div>
     <div class="set"><label for="sSfx">Sound effects volume <output id="oSfx"></output></label><input type="range" id="sSfx" min="0" max="1" step="0.01"></div>
     <div class="set"><label>Graphics quality <output id="oQual"></output></label><div class="seg" id="sQual"><button data-q="auto">Auto</button><button data-q="0">High</button><button data-q="1">Medium</button><button data-q="2">Low</button></div><div class="hintq">Auto starts on High and steps down if the frame rate drops.</div></div>
-    <div class="set"><label>Difficulty</label><div class="seg" id="tDiff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div></div>
+    <div class="set"><label>Difficulty</label><div class="seg" id="tDiff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="mayhem">Mayhem</button></div><div id="diffDesc">The intended mall crawl.</div></div>
     <div class="set"><label>Invert Y axis</label><div class="tog" id="tInvert"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="set"><label>Always skip intro</label><div class="tog" id="tSkip"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="set"><label>Retro VHS / CRT filter</label><div class="tog" id="tRetro"><button data-v="0">Off</button><button data-v="1">On</button></div></div>

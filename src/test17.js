@@ -344,7 +344,10 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
   await W(() => __game.state === 'title');
   ok(await sh('title'), 'pause > Main Menu returns to the title');
   // ---- 7. score, combo, high score ----
-  await p.evaluate(() => localStorage.removeItem('mmneon_beta_best'));
+  await p.evaluate(() => {
+    localStorage.removeItem('mmneon_beta_best');
+    localStorage.removeItem('mmneon_beta_best_normal');
+  });
   await load();
   const C1 = await p.evaluate(() => {
     const g = __game;
@@ -388,7 +391,10 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
     g.step(1 / 60, true);
     const hud = document.getElementById('bestHud').textContent;
     g.saveBest();
-    return { hud, ls: +localStorage.getItem('mmneon_beta_best') };
+    return {
+      hud,
+      ls: +(localStorage.getItem('mmneon_beta_best_normal') || localStorage.getItem('mmneon_beta_best')),
+    };
   });
   ok(
     /012345/.test(H1.hud) && H1.ls === 12345,
@@ -431,7 +437,9 @@ const URL = 'file://' + path.join(ROOT, process.argv[2] || 'index.html') + '?deb
         '/' +
         document.getElementById('hud').className,
       st: g.RES.stats,
-      lb: JSON.parse(localStorage.getItem('mmneon_beta_lvbest') || '{}'),
+      lb: JSON.parse(
+        localStorage.getItem('mmneon_beta_lvbest_normal') || localStorage.getItem('mmneon_beta_lvbest') || '{}',
+      ),
     };
   });
   ok(RS.on && RS.show, 'results card appears after clearing a level');

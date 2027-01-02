@@ -947,7 +947,10 @@ function enemyStats(n, ft) {
     boost = chaseBoost(n);
   return {
     type,
-    hp: (70 + n * 14) * (elite ? 4.2 : big ? 2.6 : fast ? 0.8 : ranged ? 0.9 : 1),
+    hp:
+      (70 + n * 14) *
+      (elite ? 4.2 : big ? 2.6 : fast ? 0.8 : ranged ? 0.9 : 1) *
+      (typeof diffMul === 'function' ? diffMul('hp') : 1),
     walk: Math.min(1.25 + n * 0.12, 2.8) * (fast ? 1.4 : 1) * (big ? 0.8 : 1) * boost,
     run: Math.min(
       Math.min(3.3 + n * 0.25, 6.0) * (fast ? 1.25 : 1) * (big ? 0.75 : 1) * boost,
@@ -1020,15 +1023,15 @@ function startWave(n, opt) {
     newLevel = lv !== G.level;
   G.wave = n;
   G.level = lv;
-  G.toSpawn = 6 + n * 4;
-  G.spawnT = 2.5;
+  G.toSpawn = Math.round((6 + n * 4) * (typeof diffMul === 'function' ? diffMul('wave') : 1));
+  G.spawnT = 2.5 * (typeof diffMul === 'function' ? diffMul('spawn') : 1);
   A.intensity = clamp(0.2 + 0.45 * ((n - 1) % WAVES_PER_LEVEL) + lv * 0.08, 0, 1);
   const disp = Math.min(4 + n, 12);
   for (let i = 0; i < disp && G.toSpawn > 0; i++) if (spawnEnemy(true)) G.toSpawn--;
   const L = LEVELS[lv];
   if (n > 1 && !keepAmmo) {
     spawnPickup('health');
-    if (n % 2 === 0) spawnPickup('health');
+    if (n % 2 === 0 && !(typeof diffNow === 'function' && diffNow().pick < 0.65)) spawnPickup('health');
     if (typeof diffNow === 'function' && diffNow().pick > 1.2) spawnPickup('health');
     spawnPickup('ammo');
     spawnPickup('ammo');
@@ -1105,7 +1108,10 @@ function updateWaves(dt) {
     if (!spawned) spawned = spawnEnemy(false);
     if (spawned) G.toSpawn--;
     const base = Math.max(0.6, 2.4 - G.wave * 0.15);
-    G.spawnT = base * (typeof directorSpawnMul === 'function' ? directorSpawnMul() : 1);
+    G.spawnT =
+      base *
+      (typeof directorSpawnMul === 'function' ? directorSpawnMul() : 1) *
+      (typeof diffMul === 'function' ? diffMul('spawn') : 1);
   }
   if (G.eliteFight) return;
   if (G.toSpawn <= 0 && enemies.length === 0 && G.wave >= FINAL_WAVE) {
@@ -1350,14 +1356,19 @@ function restartLevel(noLock) {
 }
 const getBest = () => {
     try {
-      return +localStorage.getItem('mmneon_beta_best') || 0;
+      const id = typeof loadDiffId === 'function' ? loadDiffId() : 'normal';
+      const keyed = localStorage.getItem('mmneon_beta_best_' + id);
+      if (keyed != null && keyed !== '') return +keyed || 0;
+      if (id === 'normal') return +localStorage.getItem('mmneon_beta_best') || 0;
+      return 0;
     } catch (e) {
       return 0;
     }
   },
   setBest = (v) => {
     try {
-      localStorage.setItem('mmneon_beta_best', v);
+      const id = typeof loadDiffId === 'function' ? loadDiffId() : 'normal';
+      localStorage.setItem('mmneon_beta_best_' + id, v);
     } catch (e) {}
   };
 let pausedAt = 0;
@@ -1506,8 +1517,19 @@ function gameOver(win) {
     tile(G.kills, 'Mannequins cleared') +
     tile(acc + '%', 'Accuracy') +
     tile(G.heads, 'Clean hits') +
-    tile(tm, win ? 'Clear time' : 'Time survived');
-  $('bestLine').textContent = 'Wave ' + Math.max(G.wave, 1) + '  ·  Best score ' + fmt(best);
+    tile(tm, win ? 'Clear time' : 'Time survived') +
+    tile(
+      typeof diffNow === 'function' ? diffNow().label : 'Normal',
+      'Difficulty',
+      typeof loadDiffId === 'function' && loadDiffId() === 'mayhem',
+    );
+  $('bestLine').textContent =
+    'Wave ' +
+    Math.max(G.wave, 1) +
+    '  ·  ' +
+    (typeof diffNow === 'function' ? diffNow().label : 'Normal') +
+    '  ·  Best score ' +
+    fmt(best);
   $('newBest').classList.toggle('on', G.score > prevBest && G.score > 0);
   showScreen('over');
   if (typeof refreshOverShare === 'function') refreshOverShare();
@@ -1712,6 +1734,13 @@ function updateHUD(dt) {
             : remaining + ' MANNEQUINS LEFT',
   );
   setText(hud.waveLbl, 'wl2', 'Level ' + Math.max(G.level, 1) + '  ·  Wave');
+  if ($('diffHud') && typeof diffNow === 'function') {
+    const lab = diffNow().label;
+    if ($('diffHud').textContent !== lab) {
+      $('diffHud').textContent = lab;
+      $('diffHud').classList.toggle('mayhem', loadDiffId() === 'mayhem');
+    }
+  }
   const hp = Math.ceil(player.health);
   if (last.hp !== hp) {
     last.hp = hp;

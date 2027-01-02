@@ -55,7 +55,11 @@ function levelStart(lv) {
 }
 const lvBest = () => {
   try {
-    return JSON.parse(localStorage.getItem('mmneon_beta_lvbest') || '{}') || {};
+    const id = typeof loadDiffId === 'function' ? loadDiffId() : 'normal';
+    const keyed = localStorage.getItem('mmneon_beta_lvbest_' + id);
+    if (keyed) return JSON.parse(keyed) || {};
+    if (id === 'normal') return JSON.parse(localStorage.getItem('mmneon_beta_lvbest') || '{}') || {};
+    return {};
   } catch (e) {
     return {};
   }
@@ -74,7 +78,8 @@ function showResults(lv, sub) {
   if (lscore > prevLv) {
     lb[lv] = lscore;
     try {
-      localStorage.setItem('mmneon_beta_lvbest', JSON.stringify(lb));
+      const id = typeof loadDiffId === 'function' ? loadDiffId() : 'normal';
+      localStorage.setItem('mmneon_beta_lvbest_' + id, JSON.stringify(lb));
     } catch (e) {}
   }
   const fmt = (v) => Number(v).toLocaleString('en-US'),
@@ -87,7 +92,8 @@ function showResults(lv, sub) {
     tile(kills, 'Shards (mannequins)') +
     tile(fmt(lscore), 'Level score', true) +
     tile(fmt(G.score), 'Total score') +
-    tile(fmt(Math.max(HS.best, G.score)), 'Best');
+    tile(fmt(Math.max(HS.best, G.score)), 'Best') +
+    tile(typeof diffNow === 'function' ? diffNow().label : 'Normal', 'Difficulty');
   $('resBest').classList.toggle('on', G.score > prev && G.score > 0);
   RES.on = true;
   RES.lv = lv;

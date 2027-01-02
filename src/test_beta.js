@@ -209,7 +209,7 @@ const ok = (c, m) => {
     return !!(
       s &&
       s.snap &&
-      localStorage.getItem('mmneon_beta_save') &&
+      (localStorage.getItem('mmneon_beta_save_normal') || localStorage.getItem('mmneon_beta_save')) &&
       !localStorage.getItem('mmneon_save')
     );
   });
@@ -352,6 +352,102 @@ const ok = (c, m) => {
     __game.G.cine = null;
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
   });
+
+  await p.evaluate(() => {
+    if (__game.state !== 'title') __game.quitToTitle();
+    if (__game.unlockMenu) __game.unlockMenu();
+  });
+  const mayhemUi = await p.evaluate(() => {
+    const btns = [...document.querySelectorAll('#tDiff button')].map((b) => b.dataset.v);
+    return {
+      order: btns.join(','),
+      desc: !!document.getElementById('diffDesc'),
+      hud: !!document.getElementById('diffHud'),
+    };
+  });
+  ok(
+    mayhemUi.order === 'easy,normal,hard,mayhem' && mayhemUi.desc && mayhemUi.hud,
+    'Mayhem is the fourth difficulty preset after Hard',
+  );
+
+  await p.click('#settingsBtn');
+  await p.waitForFunction(() => document.getElementById('settings').classList.contains('show'));
+  await p.click('#tDiff button[data-v="mayhem"]');
+  const picked = await p.evaluate(() => ({
+    id: __game.diffNow().id,
+    on: document.querySelector('#tDiff button[data-v="mayhem"]').classList.contains('on'),
+    desc: document.getElementById('diffDesc').textContent,
+    ls: localStorage.getItem('mmneon_beta_diff'),
+    hard: __game.DIFFS.hard,
+    mayhem: __game.DIFFS.mayhem,
+  }));
+  ok(picked.id === 'mayhem' && picked.on && /scarce health/i.test(picked.desc), 'Mayhem is selectable in the difficulty menu');
+  ok(
+    picked.mayhem.dmg > picked.hard.dmg &&
+      picked.mayhem.hp > picked.hard.hp &&
+      picked.mayhem.spd > picked.hard.spd &&
+      picked.mayhem.chase > picked.hard.chase &&
+      picked.mayhem.pick < picked.hard.pick &&
+      picked.mayhem.atk < picked.hard.atk &&
+      picked.mayhem.ranged < picked.hard.ranged &&
+      picked.mayhem.wave > picked.hard.wave &&
+      picked.mayhem.spawn < picked.hard.spawn &&
+      picked.mayhem.bossDmg > picked.hard.bossDmg &&
+      picked.mayhem.bossCad < picked.hard.bossCad &&
+      picked.mayhem.bossWave > picked.hard.bossWave,
+    'Mayhem multipliers are harder than Hard',
+  );
+  ok(picked.ls === 'mayhem', 'Mayhem saves to mmneon_beta_diff');
+
+  await p.evaluate(() => {
+    localStorage.setItem('mmneon_beta_best_hard', '111');
+    localStorage.setItem('mmneon_beta_best_mayhem', '222');
+    __game.saveDiff('hard');
+    __game.applySettings(true);
+  });
+  const hardBest = await p.evaluate(() => __game.HS.best);
+  await p.evaluate(() => {
+    __game.saveDiff('mayhem');
+    __game.applySettings(true);
+  });
+  const mayhemBest = await p.evaluate(() => __game.HS.best);
+  ok(hardBest === 111 && mayhemBest === 222, 'best scores stay separate per difficulty');
+
+  await p.reload({ timeout: 120000 });
+  await p.waitForFunction(() => window.__game && __game.ready, null, { timeout: 120000 });
+  await p.evaluate(() => {
+    if (__game.unlockMenu) __game.unlockMenu();
+  });
+  const persisted = await p.evaluate(() => ({
+    id: __game.diffNow().id,
+    ls: localStorage.getItem('mmneon_beta_diff'),
+    on: document.querySelector('#tDiff button[data-v="mayhem"]').classList.contains('on'),
+    hud: document.getElementById('diffHud').textContent,
+  }));
+  ok(
+    persisted.id === 'mayhem' && persisted.ls === 'mayhem' && persisted.on,
+    'Mayhem persists across reload',
+  );
+
+  await p.evaluate(() => {
+    __game.saveDiff('hard');
+    __game.applySettings(true);
+    if (__game.state !== 'title') __game.quitToTitle();
+    if (__game.unlockMenu) __game.unlockMenu();
+  });
+  await p.click('#settingsBtn');
+  await p.waitForFunction(() => document.getElementById('settings').classList.contains('show'));
+  const keyed = await p.evaluate(() => {
+    const rows = [...document.querySelectorAll('#settings .set')];
+    const di = rows.findIndex((r) => r.querySelector('#tDiff'));
+    for (let i = 0; i < di; i++)
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowDown', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight', bubbles: true }));
+    return __game.diffNow().id;
+  });
+  ok(keyed === 'mayhem', 'keyboard settings navigation can reach Mayhem (' + keyed + ')');
+
+  await p.evaluate(() => __game.saveDiff('normal'));
 
   ok(errs.length === 0, 'no page errors: ' + JSON.stringify(errs.slice(0, 3)));
   console.log('RESULT ' + pass + ' passed, ' + fail + ' failed');

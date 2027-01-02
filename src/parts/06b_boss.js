@@ -609,7 +609,8 @@ class Boss extends Mannequin {
   }
   releaseWave(i) {
     const W = BOSS_WAVES[i],
-      need = W.n,
+      mul = typeof diffMul === 'function' ? diffMul('bossWave') : 1,
+      need = Math.max(W.n, Math.round(W.n * mul)),
       types = W.types || [];
     const made = this.spawnMinions(need, types);
     this.stats.waves++;
@@ -706,7 +707,7 @@ class Boss extends Mannequin {
     else k = 'blade';
     this.lastKinds.unshift(k);
     this.lastKinds.length = 3;
-    const tele = k === 'summon' ? 1.2 : P.tele + (k === 'blade' ? 0.3 : 0);
+    const tele = Math.max(1.1, k === 'summon' ? 1.2 : P.tele + (k === 'blade' ? 0.3 : 0));
     this.act = {
       k,
       t: 0,
@@ -741,25 +742,25 @@ class Boss extends Mannequin {
       const hitAt = [a.tele + 0.12, ...(this.ph === 3 ? [a.tele + 0.82] : [])];
       while (a.fired < hitAt.length && a.t >= hitAt[a.fired]) {
         a.fired++;
-        this.slamImpact(P.slam);
+        this.slamImpact(P.slam * (typeof diffMul === 'function' ? diffMul('bossDmg') : 1));
       }
     } else if (a.k === 'blade') {
       if (a.warn) a.warn.m.material.opacity = 0.22 + 0.33 * Math.abs(Math.sin(a.t * 10));
       if (!a.fired && a.t >= a.tele) {
         a.fired = 1;
-        this.throwBlade(a.zone, P.blade);
+        this.throwBlade(a.zone, P.blade * (typeof diffMul === 'function' ? diffMul('bossDmg') : 1));
         if (a.warn) a.warn.life = 0.45;
       }
     } else if (a.k === 'summon') {
       if (!a.fired && a.t >= a.tele) {
         a.fired = 1;
-        this.summon(this.ph === 3 ? 3 : 4);
+        this.summon(Math.round((this.ph === 3 ? 3 : 4) * (typeof diffMul === 'function' ? diffMul('bossWave') : 1)));
       }
     }
     if (a.t >= a.dur) {
       if (a.warn) a.warn.life = Math.min(a.warn.life, 0.2);
       this.act = null;
-      this.cd = P.cad * rand(0.85, 1.1);
+      this.cd = P.cad * rand(0.85, 1.1) * (typeof diffMul === 'function' ? diffMul('bossCad') : 1);
     }
   }
   slamImpact(dmg) {

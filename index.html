@@ -85,6 +85,14 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radiu
 .seg button{padding:9px 0;border-radius:7px;border:1px solid rgba(63,240,255,.35);background:rgba(255,255,255,.03);color:var(--g);font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .15s}
 .seg button:hover{color:var(--w);border-color:rgba(63,240,255,.8)}
 .seg button.on{color:#0b0618;background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 16px rgba(63,240,255,.55)}
+#tDiff{grid-template-columns:repeat(4,1fr)}
+#tDiff button{letter-spacing:1px;font-size:11px;padding:9px 2px}
+#tDiff button[data-v=mayhem]{color:#ff7aa8;border-color:rgba(255,42,106,.55)}
+#tDiff button[data-v=mayhem]:hover{color:#fff;border-color:#ff2a6a}
+#tDiff button[data-v=mayhem].on{color:#fff;background:linear-gradient(90deg,#ff2a6a,#ff3fb4);border-color:#ff2a6a;box-shadow:0 0 18px rgba(255,42,106,.7)}
+#diffDesc{margin-top:8px;font-size:12px;letter-spacing:.04em;color:var(--g);min-height:1.2em}
+#diffHud{display:block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:3px;text-transform:uppercase;color:var(--cyan);text-shadow:0 0 8px rgba(63,240,255,.6)}
+#diffHud.mayhem{color:#ff4d8d;text-shadow:0 0 10px rgba(255,42,106,.85)}
 .hintq{margin-top:8px;font-size:11px;color:rgba(220,212,245,.5);letter-spacing:1px}
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:10;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
@@ -296,7 +304,7 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
   <div id="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
   <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
   <div class="panel" id="score"><div class="lbl">Score</div><span id="scoreVal">000000</span><div class="hbest" id="bestHud">Best 000000</div><div id="combo"><b id="comboX">&times;1</b><em id="comboN">combo</em><i><u id="comboBar"></u></i></div></div>
-  <div class="panel" id="wave"><div class="lbl" id="waveLbl">Level 1 &middot; Wave</div><b id="waveVal">1</b><small id="waveInfo"></small></div>
+  <div class="panel" id="wave"><div class="lbl" id="waveLbl">Level 1 &middot; Wave</div><b id="waveVal">1</b><small id="waveInfo"></small><small id="diffHud">Normal</small></div>
   <div id="mm"><canvas id="mmc" width="240" height="240"></canvas></div>
   <div class="panel" id="hp"><div class="row"><span class="lbl">Health</span><span class="num" id="hpVal">100</span></div><div class="bar"><div class="fill" id="hpFill"></div></div></div>
   <div class="panel" id="wlist"></div>
@@ -393,7 +401,7 @@ h1.neon .l2{animation:tubeflick 9s linear infinite}
     <div class="set"><label for="sMus">Music volume <output id="oMus"></output></label><input type="range" id="sMus" min="0" max="1" step="0.01"></div>
     <div class="set"><label for="sSfx">Sound effects volume <output id="oSfx"></output></label><input type="range" id="sSfx" min="0" max="1" step="0.01"></div>
     <div class="set"><label>Graphics quality <output id="oQual"></output></label><div class="seg" id="sQual"><button data-q="auto">Auto</button><button data-q="0">High</button><button data-q="1">Medium</button><button data-q="2">Low</button></div><div class="hintq">Auto starts on High and steps down if the frame rate drops.</div></div>
-    <div class="set"><label>Difficulty</label><div class="seg" id="tDiff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button></div></div>
+    <div class="set"><label>Difficulty</label><div class="seg" id="tDiff"><button data-v="easy">Easy</button><button data-v="normal">Normal</button><button data-v="hard">Hard</button><button data-v="mayhem">Mayhem</button></div><div id="diffDesc">The intended mall crawl.</div></div>
     <div class="set"><label>Invert Y axis</label><div class="tog" id="tInvert"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="set"><label>Always skip intro</label><div class="tog" id="tSkip"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     <div class="set"><label>Retro VHS / CRT filter</label><div class="tog" id="tRetro"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
@@ -14688,7 +14696,7 @@ class Mannequin {
       this.attackCd <= 0 &&
       !this.meleePend
     ) {
-      this.attackCd = MANNEQUIN.MELEE_COOLDOWN;
+      this.attackCd = MANNEQUIN.MELEE_COOLDOWN * (typeof diffMul === 'function' ? diffMul('atk') : 1);
       this.attackT = MANNEQUIN.MELEE_WINDUP;
       this.meleePend = true;
       this.flash = MANNEQUIN.MELEE_WINDUP;
@@ -14890,7 +14898,7 @@ class Mannequin {
     this.standStill(dt);
     const sees = typeof enemySeesPlayer === 'function' ? enemySeesPlayer(this) : true;
     if (sees && dist < 28 && dist > 4 && this.throwCd <= 0 && Math.abs(dy) < 8) {
-      this.throwCd = 2.4 + Math.random() * 0.8;
+      this.throwCd = (2.4 + Math.random() * 0.8) * (typeof diffMul === 'function' ? diffMul('ranged') : 1);
       this.attackT = 0.4;
       this.flash = 0.4;
       this.setEmissive(0.6);
@@ -15674,7 +15682,8 @@ class Boss extends Mannequin {
   }
   releaseWave(i) {
     const W = BOSS_WAVES[i],
-      need = W.n,
+      mul = typeof diffMul === 'function' ? diffMul('bossWave') : 1,
+      need = Math.max(W.n, Math.round(W.n * mul)),
       types = W.types || [];
     const made = this.spawnMinions(need, types);
     this.stats.waves++;
@@ -15771,7 +15780,7 @@ class Boss extends Mannequin {
     else k = 'blade';
     this.lastKinds.unshift(k);
     this.lastKinds.length = 3;
-    const tele = k === 'summon' ? 1.2 : P.tele + (k === 'blade' ? 0.3 : 0);
+    const tele = Math.max(1.1, k === 'summon' ? 1.2 : P.tele + (k === 'blade' ? 0.3 : 0));
     this.act = {
       k,
       t: 0,
@@ -15806,25 +15815,25 @@ class Boss extends Mannequin {
       const hitAt = [a.tele + 0.12, ...(this.ph === 3 ? [a.tele + 0.82] : [])];
       while (a.fired < hitAt.length && a.t >= hitAt[a.fired]) {
         a.fired++;
-        this.slamImpact(P.slam);
+        this.slamImpact(P.slam * (typeof diffMul === 'function' ? diffMul('bossDmg') : 1));
       }
     } else if (a.k === 'blade') {
       if (a.warn) a.warn.m.material.opacity = 0.22 + 0.33 * Math.abs(Math.sin(a.t * 10));
       if (!a.fired && a.t >= a.tele) {
         a.fired = 1;
-        this.throwBlade(a.zone, P.blade);
+        this.throwBlade(a.zone, P.blade * (typeof diffMul === 'function' ? diffMul('bossDmg') : 1));
         if (a.warn) a.warn.life = 0.45;
       }
     } else if (a.k === 'summon') {
       if (!a.fired && a.t >= a.tele) {
         a.fired = 1;
-        this.summon(this.ph === 3 ? 3 : 4);
+        this.summon(Math.round((this.ph === 3 ? 3 : 4) * (typeof diffMul === 'function' ? diffMul('bossWave') : 1)));
       }
     }
     if (a.t >= a.dur) {
       if (a.warn) a.warn.life = Math.min(a.warn.life, 0.2);
       this.act = null;
-      this.cd = P.cad * rand(0.85, 1.1);
+      this.cd = P.cad * rand(0.85, 1.1) * (typeof diffMul === 'function' ? diffMul('bossCad') : 1);
     }
   }
   slamImpact(dmg) {
@@ -22563,7 +22572,10 @@ function enemyStats(n, ft) {
     boost = chaseBoost(n);
   return {
     type,
-    hp: (70 + n * 14) * (elite ? 4.2 : big ? 2.6 : fast ? 0.8 : ranged ? 0.9 : 1),
+    hp:
+      (70 + n * 14) *
+      (elite ? 4.2 : big ? 2.6 : fast ? 0.8 : ranged ? 0.9 : 1) *
+      (typeof diffMul === 'function' ? diffMul('hp') : 1),
     walk: Math.min(1.25 + n * 0.12, 2.8) * (fast ? 1.4 : 1) * (big ? 0.8 : 1) * boost,
     run: Math.min(
       Math.min(3.3 + n * 0.25, 6.0) * (fast ? 1.25 : 1) * (big ? 0.75 : 1) * boost,
@@ -22636,15 +22648,15 @@ function startWave(n, opt) {
     newLevel = lv !== G.level;
   G.wave = n;
   G.level = lv;
-  G.toSpawn = 6 + n * 4;
-  G.spawnT = 2.5;
+  G.toSpawn = Math.round((6 + n * 4) * (typeof diffMul === 'function' ? diffMul('wave') : 1));
+  G.spawnT = 2.5 * (typeof diffMul === 'function' ? diffMul('spawn') : 1);
   A.intensity = clamp(0.2 + 0.45 * ((n - 1) % WAVES_PER_LEVEL) + lv * 0.08, 0, 1);
   const disp = Math.min(4 + n, 12);
   for (let i = 0; i < disp && G.toSpawn > 0; i++) if (spawnEnemy(true)) G.toSpawn--;
   const L = LEVELS[lv];
   if (n > 1 && !keepAmmo) {
     spawnPickup('health');
-    if (n % 2 === 0) spawnPickup('health');
+    if (n % 2 === 0 && !(typeof diffNow === 'function' && diffNow().pick < 0.65)) spawnPickup('health');
     if (typeof diffNow === 'function' && diffNow().pick > 1.2) spawnPickup('health');
     spawnPickup('ammo');
     spawnPickup('ammo');
@@ -22721,7 +22733,10 @@ function updateWaves(dt) {
     if (!spawned) spawned = spawnEnemy(false);
     if (spawned) G.toSpawn--;
     const base = Math.max(0.6, 2.4 - G.wave * 0.15);
-    G.spawnT = base * (typeof directorSpawnMul === 'function' ? directorSpawnMul() : 1);
+    G.spawnT =
+      base *
+      (typeof directorSpawnMul === 'function' ? directorSpawnMul() : 1) *
+      (typeof diffMul === 'function' ? diffMul('spawn') : 1);
   }
   if (G.eliteFight) return;
   if (G.toSpawn <= 0 && enemies.length === 0 && G.wave >= FINAL_WAVE) {
@@ -22966,14 +22981,19 @@ function restartLevel(noLock) {
 }
 const getBest = () => {
     try {
-      return +localStorage.getItem('mmneon_beta_best') || 0;
+      const id = typeof loadDiffId === 'function' ? loadDiffId() : 'normal';
+      const keyed = localStorage.getItem('mmneon_beta_best_' + id);
+      if (keyed != null && keyed !== '') return +keyed || 0;
+      if (id === 'normal') return +localStorage.getItem('mmneon_beta_best') || 0;
+      return 0;
     } catch (e) {
       return 0;
     }
   },
   setBest = (v) => {
     try {
-      localStorage.setItem('mmneon_beta_best', v);
+      const id = typeof loadDiffId === 'function' ? loadDiffId() : 'normal';
+      localStorage.setItem('mmneon_beta_best_' + id, v);
     } catch (e) {}
   };
 let pausedAt = 0;
@@ -23122,8 +23142,19 @@ function gameOver(win) {
     tile(G.kills, 'Mannequins cleared') +
     tile(acc + '%', 'Accuracy') +
     tile(G.heads, 'Clean hits') +
-    tile(tm, win ? 'Clear time' : 'Time survived');
-  $('bestLine').textContent = 'Wave ' + Math.max(G.wave, 1) + '  ·  Best score ' + fmt(best);
+    tile(tm, win ? 'Clear time' : 'Time survived') +
+    tile(
+      typeof diffNow === 'function' ? diffNow().label : 'Normal',
+      'Difficulty',
+      typeof loadDiffId === 'function' && loadDiffId() === 'mayhem',
+    );
+  $('bestLine').textContent =
+    'Wave ' +
+    Math.max(G.wave, 1) +
+    '  ·  ' +
+    (typeof diffNow === 'function' ? diffNow().label : 'Normal') +
+    '  ·  Best score ' +
+    fmt(best);
   $('newBest').classList.toggle('on', G.score > prevBest && G.score > 0);
   showScreen('over');
   if (typeof refreshOverShare === 'function') refreshOverShare();
@@ -23328,6 +23359,13 @@ function updateHUD(dt) {
             : remaining + ' MANNEQUINS LEFT',
   );
   setText(hud.waveLbl, 'wl2', 'Level ' + Math.max(G.level, 1) + '  ·  Wave');
+  if ($('diffHud') && typeof diffNow === 'function') {
+    const lab = diffNow().label;
+    if ($('diffHud').textContent !== lab) {
+      $('diffHud').textContent = lab;
+      $('diffHud').classList.toggle('mayhem', loadDiffId() === 'mayhem');
+    }
+  }
   const hp = Math.ceil(player.health);
   if (last.hp !== hp) {
     last.hp = hp;
@@ -25421,7 +25459,11 @@ function levelStart(lv) {
 }
 const lvBest = () => {
   try {
-    return JSON.parse(localStorage.getItem('mmneon_beta_lvbest') || '{}') || {};
+    const id = typeof loadDiffId === 'function' ? loadDiffId() : 'normal';
+    const keyed = localStorage.getItem('mmneon_beta_lvbest_' + id);
+    if (keyed) return JSON.parse(keyed) || {};
+    if (id === 'normal') return JSON.parse(localStorage.getItem('mmneon_beta_lvbest') || '{}') || {};
+    return {};
   } catch (e) {
     return {};
   }
@@ -25440,7 +25482,8 @@ function showResults(lv, sub) {
   if (lscore > prevLv) {
     lb[lv] = lscore;
     try {
-      localStorage.setItem('mmneon_beta_lvbest', JSON.stringify(lb));
+      const id = typeof loadDiffId === 'function' ? loadDiffId() : 'normal';
+      localStorage.setItem('mmneon_beta_lvbest_' + id, JSON.stringify(lb));
     } catch (e) {}
   }
   const fmt = (v) => Number(v).toLocaleString('en-US'),
@@ -25453,7 +25496,8 @@ function showResults(lv, sub) {
     tile(kills, 'Shards (mannequins)') +
     tile(fmt(lscore), 'Level score', true) +
     tile(fmt(G.score), 'Total score') +
-    tile(fmt(Math.max(HS.best, G.score)), 'Best');
+    tile(fmt(Math.max(HS.best, G.score)), 'Best') +
+    tile(typeof diffNow === 'function' ? diffNow().label : 'Normal', 'Difficulty');
   $('resBest').classList.toggle('on', G.score > prev && G.score > 0);
   RES.on = true;
   RES.lv = lv;
@@ -26659,11 +26703,77 @@ function wireContextLoss() {
   );
 }
 const DIFFS = {
-  easy: { id: 'easy', label: 'Easy', dmg: 0.65, spd: 0.82, pick: 1.4, chase: 1.05 },
+  easy: {
+    id: 'easy',
+    label: 'Easy',
+    desc: 'Lighter hits and more health drops.',
+    dmg: 0.65,
+    spd: 0.82,
+    pick: 1.4,
+    chase: 1.05,
+    hp: 1,
+    atk: 1,
+    ranged: 1,
+    wave: 1,
+    spawn: 1,
+    bossDmg: 1,
+    bossCad: 1,
+    bossWave: 1,
+  },
   // Normal is the intended baseline: full incoming damage, a modest chase boost, standard pickup rates.
   // The previous comments marked PLAYER_DAMAGE_SCALE 0.8 and CHASE_BOOST_L1 1.35 as a faster test build.
-  normal: { id: 'normal', label: 'Normal', dmg: 1.0, spd: 1.0, pick: 1.0, chase: 1.15 },
-  hard: { id: 'hard', label: 'Hard', dmg: 1.3, spd: 1.12, pick: 0.72, chase: 1.28 },
+  normal: {
+    id: 'normal',
+    label: 'Normal',
+    desc: 'The intended mall crawl.',
+    dmg: 1.0,
+    spd: 1.0,
+    pick: 1.0,
+    chase: 1.15,
+    hp: 1,
+    atk: 1,
+    ranged: 1,
+    wave: 1,
+    spawn: 1,
+    bossDmg: 1,
+    bossCad: 1,
+    bossWave: 1,
+  },
+  hard: {
+    id: 'hard',
+    label: 'Hard',
+    desc: 'Heavier hits, faster chase, fewer pickups.',
+    dmg: 1.3,
+    spd: 1.12,
+    pick: 0.72,
+    chase: 1.28,
+    hp: 1,
+    atk: 1,
+    ranged: 1,
+    wave: 1,
+    spawn: 1,
+    bossDmg: 1,
+    bossCad: 1,
+    bossWave: 1,
+  },
+  // Mayhem sits after Hard: tougher numbers, same telegraphs, still finishable with careful play.
+  mayhem: {
+    id: 'mayhem',
+    label: 'Mayhem',
+    desc: 'Relentless waves, scarce health, and a harder Colossus.',
+    dmg: 1.45,
+    spd: 1.16,
+    pick: 0.6,
+    chase: 1.32,
+    hp: 1.15,
+    atk: 0.9,
+    ranged: 0.82,
+    wave: 1.12,
+    spawn: 0.9,
+    bossDmg: 1.08,
+    bossCad: 0.9,
+    bossWave: 1.25,
+  },
 };
 function loadDiffId() {
   try {
@@ -26676,6 +26786,36 @@ function loadDiffId() {
 function diffNow() {
   return DIFFS[loadDiffId()] || DIFFS.normal;
 }
+function diffMul(k, fallback = 1) {
+  const d = diffNow();
+  return d && d[k] != null ? d[k] : fallback;
+}
+function diffStoreKey(base, id) {
+  return base + '_' + (id || loadDiffId());
+}
+function migrateBetaDiffStores() {
+  try {
+    const legacyBest = localStorage.getItem('mmneon_beta_best');
+    if (legacyBest != null && localStorage.getItem('mmneon_beta_best_normal') == null)
+      localStorage.setItem('mmneon_beta_best_normal', legacyBest);
+    const legacyLv = localStorage.getItem('mmneon_beta_lvbest');
+    if (legacyLv != null && localStorage.getItem('mmneon_beta_lvbest_normal') == null)
+      localStorage.setItem('mmneon_beta_lvbest_normal', legacyLv);
+    const legacyDeaths = localStorage.getItem('mmneon_beta_deaths');
+    if (legacyDeaths != null && localStorage.getItem('mmneon_beta_deaths_normal') == null)
+      localStorage.setItem('mmneon_beta_deaths_normal', legacyDeaths);
+    const legacySave = localStorage.getItem('mmneon_beta_save');
+    if (legacySave) {
+      let id = 'normal';
+      try {
+        const parsed = JSON.parse(legacySave);
+        if (parsed && DIFFS[parsed.diff]) id = parsed.diff;
+      } catch (e) {}
+      if (localStorage.getItem('mmneon_beta_save_' + id) == null)
+        localStorage.setItem('mmneon_beta_save_' + id, legacySave);
+    }
+  } catch (e) {}
+}
 function saveDiff(id) {
   if (!DIFFS[id]) id = 'normal';
   PREF.difficulty = id;
@@ -26683,7 +26823,11 @@ function saveDiff(id) {
     localStorage.setItem(LS.diff, id);
   } catch (e) {}
   savePrefs();
+  if (typeof HS !== 'undefined') HS.best = getBest();
+  if (typeof refreshBest === 'function') refreshBest();
+  if (typeof refreshContinue === 'function') refreshContinue();
 }
+migrateBetaDiffStores();
 PREF.difficulty = loadDiffId();
 
 const MELEE_CAP = 10;
@@ -26871,7 +27015,7 @@ function persistSave() {
   if (!G.levelSnap || DAILY.on) return;
   try {
     localStorage.setItem(
-      LS.save,
+      diffStoreKey(LS.save),
       JSON.stringify({
         snap: G.levelSnap,
         diff: loadDiffId(),
@@ -26884,14 +27028,20 @@ function persistSave() {
 }
 function readSave() {
   try {
-    return JSON.parse(localStorage.getItem(LS.save) || 'null');
+    const keyed = localStorage.getItem(diffStoreKey(LS.save));
+    if (keyed) return JSON.parse(keyed);
+    const legacy = JSON.parse(localStorage.getItem(LS.save) || 'null');
+    if (legacy && (!legacy.diff || legacy.diff === loadDiffId())) return legacy;
+    return null;
   } catch (e) {
     return null;
   }
 }
 function clearSave() {
   try {
-    localStorage.removeItem(LS.save);
+    localStorage.removeItem(diffStoreKey(LS.save));
+    const legacy = JSON.parse(localStorage.getItem(LS.save) || 'null');
+    if (legacy && (!legacy.diff || legacy.diff === loadDiffId())) localStorage.removeItem(LS.save);
   } catch (e) {}
   refreshContinue();
 }
@@ -26983,7 +27133,7 @@ function resultText() {
     '\nLevel: ' +
     r.level +
     '\nDifficulty: ' +
-    r.diff +
+    ((DIFFS[r.diff] && DIFFS[r.diff].label) || r.diff) +
     '\n' +
     r.link
   );
@@ -27028,6 +27178,9 @@ function downloadResultImage() {
   g.fillText('SCORE  ' + r.score, 48, 230);
   g.fillText('TIME   ' + r.time, 48, 274);
   g.fillText('LEVEL  ' + r.level, 48, 318);
+  g.fillStyle = r.diff === 'mayhem' ? '#ff2a6a' : '#ffd84a';
+  g.font = '700 22px sans-serif';
+  g.fillText('DIFFICULTY  ' + ((DIFFS[r.diff] && DIFFS[r.diff].label) || r.diff).toUpperCase(), 48, 362);
   g.fillStyle = '#3ff0ff';
   g.font = '600 16px sans-serif';
   g.fillText(r.link, 48, 480);
@@ -27040,9 +27193,9 @@ function downloadResultImage() {
 function noteDeath() {
   const lv = Math.max(G.level, 1);
   try {
-    const d = JSON.parse(localStorage.getItem(LS.deaths) || '{}') || {};
+    const d = JSON.parse(localStorage.getItem(diffStoreKey(LS.deaths)) || '{}') || {};
     d[lv] = (d[lv] || 0) + 1;
-    localStorage.setItem(LS.deaths, JSON.stringify(d));
+    localStorage.setItem(diffStoreKey(LS.deaths), JSON.stringify(d));
     DEATHS.lv = lv;
     DEATHS.n = d[lv];
   } catch (e) {
@@ -28062,7 +28215,62 @@ if (_betaTick) {
 hookBetaRuntime();
 
 // ================= NEON EDITION: settings, menu flow, loading hand-off =================
-let settingsFrom = 'title';
+let settingsFrom = 'title',
+  settingsSel = 0;
+function settingsRows() {
+  return [...document.querySelectorAll('#settings .set'), $('setBack')].filter(Boolean);
+}
+function settingsFocus(d) {
+  const rows = settingsRows();
+  if (!rows.length) return null;
+  settingsSel = (settingsSel + (d || 0) + rows.length) % rows.length;
+  rows.forEach((el, i) => el.classList.toggle('padf', i === settingsSel));
+  if (rows[settingsSel].scrollIntoView) rows[settingsSel].scrollIntoView({ block: 'nearest' });
+  return rows[settingsSel];
+}
+function settingsNudge(nx) {
+  const el = settingsRows()[settingsSel];
+  if (!el || !nx) return;
+  const r = el.querySelector('input[type=range]');
+  if (r) {
+    const st = (+r.max - +r.min) / 20;
+    r.value = clamp(+r.value + nx * st, +r.min, +r.max);
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  const bs = [...el.querySelectorAll('button')];
+  if (!bs.length) return;
+  const i = Math.max(
+    0,
+    bs.findIndex((b) => b.classList.contains('on')),
+  );
+  bs[clamp(i + nx, 0, bs.length - 1)].click();
+}
+function settingsKey(e) {
+  if (e.code === 'Escape' || e.code === 'Backspace') {
+    e.preventDefault();
+    closeSettings();
+    return;
+  }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+    e.preventDefault();
+    settingsFocus(1);
+  } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+    e.preventDefault();
+    settingsFocus(-1);
+  } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+    e.preventDefault();
+    settingsNudge(1);
+  } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+    e.preventDefault();
+    settingsNudge(-1);
+  } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+    e.preventDefault();
+    const el = settingsRows()[settingsSel];
+    if (el === $('setBack')) el.click();
+    else settingsNudge(1);
+  }
+}
 function applySettings(save) {
   if (A.master) A.master.gain.value = A.muted ? 0 : PREF.vol;
   if (A.sfx) A.sfx.gain.value = PREF.sfx;
@@ -28107,6 +28315,14 @@ function applySettings(save) {
   document
     .querySelectorAll('#tDiff button')
     .forEach((b) => b.classList.toggle('on', b.dataset.v === (PREF.difficulty || loadDiffId())));
+  const diff = typeof diffNow === 'function' ? diffNow() : null;
+  if ($('diffDesc') && diff) $('diffDesc').textContent = diff.desc || '';
+  if ($('diffHud') && diff) {
+    $('diffHud').textContent = diff.label;
+    $('diffHud').classList.toggle('mayhem', diff.id === 'mayhem');
+  }
+  if (typeof HS !== 'undefined' && typeof getBest === 'function') HS.best = getBest();
+  if (typeof refreshBest === 'function') refreshBest();
   applyRetroClass();
   if (save) savePrefs();
 }
@@ -28114,6 +28330,8 @@ function openSettings() {
   settingsFrom = state === 'paused' ? 'pause' : state === 'over' ? 'over' : 'title';
   applySettings(false);
   showScreen('settings');
+  settingsSel = 0;
+  settingsFocus(0);
   SFX.ui();
 }
 function closeSettings() {
@@ -28334,6 +28552,8 @@ addEventListener('keydown', (e) => {
     if ((e.code === 'Escape' || e.code === 'Backspace') && vis !== 'settings') {
       e.preventDefault();
       menuAct('back');
+    } else if (vis === 'settings') {
+      settingsKey(e);
     }
     return;
   }
@@ -28369,7 +28589,9 @@ $('menuBtn').addEventListener('click', () => {
   quitToTitle();
 });
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && $('settings').classList.contains('show')) closeSettings();
+  if (!$('settings').classList.contains('show')) return;
+  if (state === 'title') return;
+  settingsKey(e);
 });
 // first interaction on the title screen starts the title track (browsers require a gesture before audio)
 applySettings(false);
@@ -28392,6 +28614,7 @@ Object.assign(debugApi, {
   BETA,
   LS,
   DIFFS,
+  diffMul,
   DAILY,
   bolts,
   DIR,

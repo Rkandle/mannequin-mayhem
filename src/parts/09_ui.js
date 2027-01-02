@@ -1,5 +1,60 @@
 // ================= NEON EDITION: settings, menu flow, loading hand-off =================
-let settingsFrom = 'title';
+let settingsFrom = 'title',
+  settingsSel = 0;
+function settingsRows() {
+  return [...document.querySelectorAll('#settings .set'), $('setBack')].filter(Boolean);
+}
+function settingsFocus(d) {
+  const rows = settingsRows();
+  if (!rows.length) return null;
+  settingsSel = (settingsSel + (d || 0) + rows.length) % rows.length;
+  rows.forEach((el, i) => el.classList.toggle('padf', i === settingsSel));
+  if (rows[settingsSel].scrollIntoView) rows[settingsSel].scrollIntoView({ block: 'nearest' });
+  return rows[settingsSel];
+}
+function settingsNudge(nx) {
+  const el = settingsRows()[settingsSel];
+  if (!el || !nx) return;
+  const r = el.querySelector('input[type=range]');
+  if (r) {
+    const st = (+r.max - +r.min) / 20;
+    r.value = clamp(+r.value + nx * st, +r.min, +r.max);
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  const bs = [...el.querySelectorAll('button')];
+  if (!bs.length) return;
+  const i = Math.max(
+    0,
+    bs.findIndex((b) => b.classList.contains('on')),
+  );
+  bs[clamp(i + nx, 0, bs.length - 1)].click();
+}
+function settingsKey(e) {
+  if (e.code === 'Escape' || e.code === 'Backspace') {
+    e.preventDefault();
+    closeSettings();
+    return;
+  }
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+    e.preventDefault();
+    settingsFocus(1);
+  } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+    e.preventDefault();
+    settingsFocus(-1);
+  } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+    e.preventDefault();
+    settingsNudge(1);
+  } else if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+    e.preventDefault();
+    settingsNudge(-1);
+  } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+    e.preventDefault();
+    const el = settingsRows()[settingsSel];
+    if (el === $('setBack')) el.click();
+    else settingsNudge(1);
+  }
+}
 function applySettings(save) {
   if (A.master) A.master.gain.value = A.muted ? 0 : PREF.vol;
   if (A.sfx) A.sfx.gain.value = PREF.sfx;
@@ -44,6 +99,14 @@ function applySettings(save) {
   document
     .querySelectorAll('#tDiff button')
     .forEach((b) => b.classList.toggle('on', b.dataset.v === (PREF.difficulty || loadDiffId())));
+  const diff = typeof diffNow === 'function' ? diffNow() : null;
+  if ($('diffDesc') && diff) $('diffDesc').textContent = diff.desc || '';
+  if ($('diffHud') && diff) {
+    $('diffHud').textContent = diff.label;
+    $('diffHud').classList.toggle('mayhem', diff.id === 'mayhem');
+  }
+  if (typeof HS !== 'undefined' && typeof getBest === 'function') HS.best = getBest();
+  if (typeof refreshBest === 'function') refreshBest();
   applyRetroClass();
   if (save) savePrefs();
 }
@@ -51,6 +114,8 @@ function openSettings() {
   settingsFrom = state === 'paused' ? 'pause' : state === 'over' ? 'over' : 'title';
   applySettings(false);
   showScreen('settings');
+  settingsSel = 0;
+  settingsFocus(0);
   SFX.ui();
 }
 function closeSettings() {
@@ -271,6 +336,8 @@ addEventListener('keydown', (e) => {
     if ((e.code === 'Escape' || e.code === 'Backspace') && vis !== 'settings') {
       e.preventDefault();
       menuAct('back');
+    } else if (vis === 'settings') {
+      settingsKey(e);
     }
     return;
   }
@@ -306,7 +373,9 @@ $('menuBtn').addEventListener('click', () => {
   quitToTitle();
 });
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && $('settings').classList.contains('show')) closeSettings();
+  if (!$('settings').classList.contains('show')) return;
+  if (state === 'title') return;
+  settingsKey(e);
 });
 // first interaction on the title screen starts the title track (browsers require a gesture before audio)
 applySettings(false);
@@ -329,6 +398,7 @@ Object.assign(debugApi, {
   BETA,
   LS,
   DIFFS,
+  diffMul,
   DAILY,
   bolts,
   DIR,

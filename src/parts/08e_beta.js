@@ -112,11 +112,77 @@ function wireContextLoss() {
   );
 }
 const DIFFS = {
-  easy: { id: 'easy', label: 'Easy', dmg: 0.65, spd: 0.82, pick: 1.4, chase: 1.05 },
+  easy: {
+    id: 'easy',
+    label: 'Easy',
+    desc: 'Lighter hits and more health drops.',
+    dmg: 0.65,
+    spd: 0.82,
+    pick: 1.4,
+    chase: 1.05,
+    hp: 1,
+    atk: 1,
+    ranged: 1,
+    wave: 1,
+    spawn: 1,
+    bossDmg: 1,
+    bossCad: 1,
+    bossWave: 1,
+  },
   // Normal is the intended baseline: full incoming damage, a modest chase boost, standard pickup rates.
   // The previous comments marked PLAYER_DAMAGE_SCALE 0.8 and CHASE_BOOST_L1 1.35 as a faster test build.
-  normal: { id: 'normal', label: 'Normal', dmg: 1.0, spd: 1.0, pick: 1.0, chase: 1.15 },
-  hard: { id: 'hard', label: 'Hard', dmg: 1.3, spd: 1.12, pick: 0.72, chase: 1.28 },
+  normal: {
+    id: 'normal',
+    label: 'Normal',
+    desc: 'The intended mall crawl.',
+    dmg: 1.0,
+    spd: 1.0,
+    pick: 1.0,
+    chase: 1.15,
+    hp: 1,
+    atk: 1,
+    ranged: 1,
+    wave: 1,
+    spawn: 1,
+    bossDmg: 1,
+    bossCad: 1,
+    bossWave: 1,
+  },
+  hard: {
+    id: 'hard',
+    label: 'Hard',
+    desc: 'Heavier hits, faster chase, fewer pickups.',
+    dmg: 1.3,
+    spd: 1.12,
+    pick: 0.72,
+    chase: 1.28,
+    hp: 1,
+    atk: 1,
+    ranged: 1,
+    wave: 1,
+    spawn: 1,
+    bossDmg: 1,
+    bossCad: 1,
+    bossWave: 1,
+  },
+  // Mayhem sits after Hard: tougher numbers, same telegraphs, still finishable with careful play.
+  mayhem: {
+    id: 'mayhem',
+    label: 'Mayhem',
+    desc: 'Relentless waves, scarce health, and a harder Colossus.',
+    dmg: 1.45,
+    spd: 1.16,
+    pick: 0.6,
+    chase: 1.32,
+    hp: 1.15,
+    atk: 0.9,
+    ranged: 0.82,
+    wave: 1.12,
+    spawn: 0.9,
+    bossDmg: 1.08,
+    bossCad: 0.9,
+    bossWave: 1.25,
+  },
 };
 function loadDiffId() {
   try {
@@ -129,6 +195,36 @@ function loadDiffId() {
 function diffNow() {
   return DIFFS[loadDiffId()] || DIFFS.normal;
 }
+function diffMul(k, fallback = 1) {
+  const d = diffNow();
+  return d && d[k] != null ? d[k] : fallback;
+}
+function diffStoreKey(base, id) {
+  return base + '_' + (id || loadDiffId());
+}
+function migrateBetaDiffStores() {
+  try {
+    const legacyBest = localStorage.getItem('mmneon_beta_best');
+    if (legacyBest != null && localStorage.getItem('mmneon_beta_best_normal') == null)
+      localStorage.setItem('mmneon_beta_best_normal', legacyBest);
+    const legacyLv = localStorage.getItem('mmneon_beta_lvbest');
+    if (legacyLv != null && localStorage.getItem('mmneon_beta_lvbest_normal') == null)
+      localStorage.setItem('mmneon_beta_lvbest_normal', legacyLv);
+    const legacyDeaths = localStorage.getItem('mmneon_beta_deaths');
+    if (legacyDeaths != null && localStorage.getItem('mmneon_beta_deaths_normal') == null)
+      localStorage.setItem('mmneon_beta_deaths_normal', legacyDeaths);
+    const legacySave = localStorage.getItem('mmneon_beta_save');
+    if (legacySave) {
+      let id = 'normal';
+      try {
+        const parsed = JSON.parse(legacySave);
+        if (parsed && DIFFS[parsed.diff]) id = parsed.diff;
+      } catch (e) {}
+      if (localStorage.getItem('mmneon_beta_save_' + id) == null)
+        localStorage.setItem('mmneon_beta_save_' + id, legacySave);
+    }
+  } catch (e) {}
+}
 function saveDiff(id) {
   if (!DIFFS[id]) id = 'normal';
   PREF.difficulty = id;
@@ -136,7 +232,11 @@ function saveDiff(id) {
     localStorage.setItem(LS.diff, id);
   } catch (e) {}
   savePrefs();
+  if (typeof HS !== 'undefined') HS.best = getBest();
+  if (typeof refreshBest === 'function') refreshBest();
+  if (typeof refreshContinue === 'function') refreshContinue();
 }
+migrateBetaDiffStores();
 PREF.difficulty = loadDiffId();
 
 const MELEE_CAP = 10;
@@ -324,7 +424,7 @@ function persistSave() {
   if (!G.levelSnap || DAILY.on) return;
   try {
     localStorage.setItem(
-      LS.save,
+      diffStoreKey(LS.save),
       JSON.stringify({
         snap: G.levelSnap,
         diff: loadDiffId(),
@@ -337,14 +437,20 @@ function persistSave() {
 }
 function readSave() {
   try {
-    return JSON.parse(localStorage.getItem(LS.save) || 'null');
+    const keyed = localStorage.getItem(diffStoreKey(LS.save));
+    if (keyed) return JSON.parse(keyed);
+    const legacy = JSON.parse(localStorage.getItem(LS.save) || 'null');
+    if (legacy && (!legacy.diff || legacy.diff === loadDiffId())) return legacy;
+    return null;
   } catch (e) {
     return null;
   }
 }
 function clearSave() {
   try {
-    localStorage.removeItem(LS.save);
+    localStorage.removeItem(diffStoreKey(LS.save));
+    const legacy = JSON.parse(localStorage.getItem(LS.save) || 'null');
+    if (legacy && (!legacy.diff || legacy.diff === loadDiffId())) localStorage.removeItem(LS.save);
   } catch (e) {}
   refreshContinue();
 }
@@ -436,7 +542,7 @@ function resultText() {
     '\nLevel: ' +
     r.level +
     '\nDifficulty: ' +
-    r.diff +
+    ((DIFFS[r.diff] && DIFFS[r.diff].label) || r.diff) +
     '\n' +
     r.link
   );
@@ -481,6 +587,9 @@ function downloadResultImage() {
   g.fillText('SCORE  ' + r.score, 48, 230);
   g.fillText('TIME   ' + r.time, 48, 274);
   g.fillText('LEVEL  ' + r.level, 48, 318);
+  g.fillStyle = r.diff === 'mayhem' ? '#ff2a6a' : '#ffd84a';
+  g.font = '700 22px sans-serif';
+  g.fillText('DIFFICULTY  ' + ((DIFFS[r.diff] && DIFFS[r.diff].label) || r.diff).toUpperCase(), 48, 362);
   g.fillStyle = '#3ff0ff';
   g.font = '600 16px sans-serif';
   g.fillText(r.link, 48, 480);
@@ -493,9 +602,9 @@ function downloadResultImage() {
 function noteDeath() {
   const lv = Math.max(G.level, 1);
   try {
-    const d = JSON.parse(localStorage.getItem(LS.deaths) || '{}') || {};
+    const d = JSON.parse(localStorage.getItem(diffStoreKey(LS.deaths)) || '{}') || {};
     d[lv] = (d[lv] || 0) + 1;
-    localStorage.setItem(LS.deaths, JSON.stringify(d));
+    localStorage.setItem(diffStoreKey(LS.deaths), JSON.stringify(d));
     DEATHS.lv = lv;
     DEATHS.n = d[lv];
   } catch (e) {
