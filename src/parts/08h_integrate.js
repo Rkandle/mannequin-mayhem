@@ -126,9 +126,6 @@ function dressModularKit() {
   const geos = {};
   for (const name of Object.keys(pieces)) geos[name] = decodeCompactGeo(pieces[name][tier]);
   const colMat = (M.column || new THREE.MeshStandardMaterial({ color: 0xc8c4b8, roughness: 0.55 })).clone();
-  const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x2a2830, roughness: 0.42, metalness: 0.35 });
-  const ceilMat = (M.ceil || colMat).clone();
-  const escMat = new THREE.MeshStandardMaterial({ color: 0x8d939c, roughness: 0.32, metalness: 0.7 });
   const dummy = new THREE.Object3D();
   const addInstances = (geo, mat, spots, cast) => {
     if (!spots.length) return;
@@ -162,36 +159,8 @@ function dressModularKit() {
     }
   }
   addInstances(geos.column_beveled, colMat, colSpots, true);
-  if (!low) {
-    const fascia = [];
-    for (const r of RAILS) {
-      const alongX = Math.abs(r[1] - r[0]) > Math.abs(r[3] - r[2]);
-      const y = r[4];
-      if (y < 1) continue;
-      if (alongX) {
-        const z = (r[2] + r[3]) / 2;
-        if (Math.abs(Math.abs(z) - VZ) > 0.4) continue;
-        for (let x = r[0] + 4; x <= r[1] - 3.5; x += 8) {
-          fascia.push({ x, y: y - 0.02, z: z + (z > 0 ? -0.22 : 0.22), ry: z > 0 ? Math.PI : 0 });
-        }
-      }
-    }
-    addInstances(geos.balcony_fascia, fasciaMat, fascia, true);
-    const tiles = [];
-    for (let x = -96; x <= 136; x += 8) {
-      for (const z of [-26, 26]) tiles.push({ x, y: CEIL - 0.2, z });
-    }
-    addInstances(geos.ceiling_tile, ceilMat, tiles, false);
-    const sides = [];
-    for (const c of CONNS) {
-      if (c.kind && c.kind !== 'esc') continue;
-      const x = ((c.x0 || c.xa || 0) + (c.x1 || c.xb || 0)) / 2;
-      const z = c.z0 != null ? (c.z0 + c.z1) / 2 : c.zc || 0;
-      sides.push({ x, y: c.y0 || 0, z: z + 1.15, ry: Math.PI / 2 });
-      sides.push({ x, y: c.y0 || 0, z: z - 1.15, ry: Math.PI / 2 });
-    }
-    addInstances(geos.escalator_side, escMat, sides, true);
-  }
+  // balcony_fascia, ceiling_tile and escalator_side stay off: the fascia sat on the balcony floor and hid the rails,
+  // and the escalator panels used missing CONNS fields so they landed across the concourse and fountain.
 }
 async function applyReflectionPanos() {
   try {
